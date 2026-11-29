@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:P;src:local("Pretendard"),local("Pretendard Regular");}
+*{margin:0;box-sizing:border-box}
+body{width:1080px;height:1920px;overflow:hidden;background:#0b1026;font-family:Pretendard,"Malgun Gothic",sans-serif}
+.s{position:absolute;inset:0}
+#a{background:radial-gradient(1200px 900px at 50% 46%,#1c2550 0%,#0d1330 55%,#070a1c 100%)}
+#a .glow{position:absolute;left:50%;top:44%;width:1100px;height:700px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(212,170,95,.38),rgba(212,170,95,0) 70%);filter:blur(10px)}
+#a .hero{position:absolute;left:50%;top:44%;width:940px;transform:translate(-50%,-50%);border-radius:36px;overflow:hidden;box-shadow:0 60px 120px rgba(0,0,0,.6),0 0 0 2px rgba(212,170,95,.45);animation:zoom 3.4s linear both}
+#a .hero img{display:block;width:100%}
+#a .k{position:absolute;top:380px;width:100%;text-align:center;color:#d9b676;font-size:34px;letter-spacing:.5em;font-weight:500;animation:up .8s .15s cubic-bezier(.2,.7,.2,1) both}
+#a .t{position:absolute;top:1290px;width:100%;text-align:center;color:#f4ecdc;font-size:64px;font-weight:600;letter-spacing:-.01em;animation:up .8s .45s cubic-bezier(.2,.7,.2,1) both}
+#a .u{position:absolute;top:1400px;width:100%;text-align:center;color:#b9bfd6;font-size:34px;font-weight:400;letter-spacing:.02em;animation:up .8s .7s cubic-bezier(.2,.7,.2,1) both}
+#b{background:radial-gradient(1100px 1100px at 50% 42%,#fbf7ee 0%,#f1e9da 70%,#e9dfcc 100%);animation:fade .55s 3s ease both}
+#b .logo{position:absolute;left:50%;top:560px;width:800px;transform:translateX(-50%);animation:up .7s 3.25s cubic-bezier(.2,.7,.2,1) both}
+#b .en{position:absolute;top:1060px;width:100%;text-align:center;color:#1c2550;font-size:34px;letter-spacing:.55em;font-weight:500;animation:up .7s 3.4s cubic-bezier(.2,.7,.2,1) both}
+#b .ln{position:absolute;left:50%;top:1145px;width:120px;height:3px;margin-left:-60px;background:#b98d45;animation:fade .6s 3.5s both}
+#b .row{position:absolute;top:1240px;left:70px;right:70px;display:flex;gap:26px;animation:up .7s 3.55s cubic-bezier(.2,.7,.2,1) both}
+#b .row div{flex:1;height:380px;border-radius:26px;overflow:hidden;box-shadow:0 24px 50px rgba(60,40,10,.18)}
+#b .row img{width:100%;height:100%;object-fit:cover}
+@keyframes zoom{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.07)}}
+@keyframes up{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+#b .logo{--x:-50%}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+</style></head><body>
+<div class="s" id="a"><div class="glow"></div><div class="k">SECRET OF JUDANG</div><div class="hero"><img src="../runway/p_box.png"></div><div class="t">오늘 밤을 위한 준비</div><div class="u">정제 · 젤리스틱</div></div>
+<div class="s" id="b"><div style="position:absolute;left:0;right:0;top:740px;text-align:center" class="lw"><img style="width:800px" src="../logo/judang_logo_horizontal.png"></div><div class="en">SECRET OF JUDANG</div><div class="ln"></div>
+<div class="row"><div><img src="../runway/p_blister.png"></div><div><img src="../runway/p_box.png"></div><div><img src="../runway/p_stick.png"></div></div></div>
+<style>#b .lw{animation:up .7s 3.25s cubic-bezier(.2,.7,.2,1) both}</style>
+</body></html>
