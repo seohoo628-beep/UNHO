@@ -2,8 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 // 노션 '대표 투두' → 플랫폼 ceo_todos 단방향 동기화(노션이 원본).
 // 노션에서 가져온 행은 id 가 "notion_<페이지ID>" 이고 src 가 "notion" 이다.
-// 플랫폼에서 직접 만든 행(src 가 notion 이 아닌 행)은 건드리지 않는다.
-// 체크리스트·상단 고정·수동 정렬처럼 플랫폼에만 있는 값은 덮어쓰지 않는다.
+// CEO 투두는 노션 대표 투두만 담는다(대표 지시 2026-11-29): 노션에서 오지 않은 행은
+// 버전 기록(ceo_record_revisions)에 백업한 뒤 삭제한다. 플랫폼에서 직접 추가한 항목도
+// 다음 동기화 때 같은 방식으로 정리되므로, 새 할 일은 노션·슬랙·대화로 추가한다.
+// 노션 행의 체크리스트·상단 고정·수동 정렬처럼 플랫폼에만 있는 값은 덮어쓰지 않는다.
 
 export const NOTION_SRC = "notion";
 const DEFAULT_DATA_SOURCE_ID = "422d2aa8-e297-81c6-993d-000ba16c2415";
@@ -110,6 +112,14 @@ export interface NotionSyncResult {
   upserted?: number;
   removed?: number;
   skipped?: number;
+  purged?: number;
+}
+
+export const NOTION_ID_PREFIX = "notion_";
+
+// 노션에서 오지 않은 행(플랫폼 기존 항목)을 골라낸다.
+export function nonNotionIds(rows: { id: string }[]): string[] {
+  return rows.map((r) => String(r.id)).filter((id) => !id.startsWith(NOTION_ID_PREFIX));
 }
 
 export async function syncNotionCeoTodos(svc: SupabaseClient): Promise<NotionSyncResult> {
@@ -136,5 +146,19 @@ export async function syncNotionCeoTodos(svc: SupabaseClient): Promise<NotionSyn
     if (delErr) return { ok: false, error: delErr.message, fetched: got.pages.length, upserted: rows.length };
   }
 
-  return { ok: true, fetched: got.pages.length, upserted: rows.length, removed: stale.length, skipped: got.pages.length - rows.length };
+  // 노션에서 오지 않은 기존 행 정리: 전체 행을 버전 기록에 백업한 뒤에만 삭제한다.
+  const { data: all, error: allErr } = await svc.from("ceo_todos").select("*").limit(5000);
+  if (allErr) return { ok: false, error: allErr.message, fetched: got.pages.length, upserted: rows.length, removed: stale.length };
+  const legacyIds = new Set(nonNotionIds((all ?? []) as { id: string }[]));
+  const legacy = ((all ?? []) as Record<string, unknown>[]).filter((r) => legacyIds.has(String(r.id)));
+  if (legacy.length) {
+    const { error: bakErr } = await svc.from("ceo_record_revisions").insert(
+      legacy.map((r) => ({ entity: "ceo_todos", record_id: String(r.id), snapshot: r, note: "노션 전환 삭제 전" }))
+    );
+    if (bakErr) return { ok: false, error: `백업 실패로 기존 항목 삭제를 중단: ${bakErr.message}`, fetched: got.pages.length, upserted: rows.length, removed: stale.length };
+    const { error: purgeErr } = await svc.from("ceo_todos").delete().in("id", [...legacyIds]);
+    if (purgeErr) return { ok: false, error: purgeErr.message, fetched: got.pages.length, upserted: rows.length, removed: stale.length };
+  }
+
+  return { ok: true, fetched: got.pages.length, upserted: rows.length, removed: stale.length, skipped: got.pages.length - rows.length, purged: legacy.length };
 }

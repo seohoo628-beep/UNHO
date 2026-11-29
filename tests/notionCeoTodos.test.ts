@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mapNotionPage, mapPri } from "../src/lib/notionCeoTodos";
+import { mapNotionPage, mapPri, nonNotionIds } from "../src/lib/notionCeoTodos";
 
 const page = (over: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => ({
   id: "422d2aa8-e297-8120-a307-cc193fb8ff7f",
@@ -55,4 +55,9 @@ test("노션 투두: 우선순위 대응", () => {
   assert.equal(mapPri("예정"), "높음");
   assert.equal(mapPri("리마인드"), "중간");
   assert.equal(mapPri(null), "일반");
+});
+
+test("노션 투두: 노션에서 오지 않은 행만 정리 대상", () => {
+  assert.deepEqual(nonNotionIds([{ id: "c1" }, { id: "notion_422d2aa8e2978120a307cc193fb8ff7f" }, { id: "t_170000" }]), ["c1", "t_170000"]);
+  assert.deepEqual(nonNotionIds([{ id: "notion_a" }]), []);
 });
