@@ -6,13 +6,39 @@ export const MDT_STAGES = ["발굴", "제안", "샘플", "협상", "입점", "�
 export const MDT_OPEN_STAGES = ["발굴", "제안", "샘플", "협상"];
 export const MDT_LIVE_STAGES = ["입점", "판매중"];
 export const MDT_CHANNELS = ["공구", "편의점", "올리브영", "약국", "면세점", "백화점·몰", "라이브커머스", "프랜차이즈", "태국 수출", "몽골 수출", "중국(왕홍)", "온라인", "기타"];
-/** 영업현황 구분. 가격 설정은 구분마다 mdt_settings 한 줄(id)로 둔다. 기존 자료는 모두 무당티. */
-export const MDT_LINES = ["주비", "무당티", "기타 유통"] as const;
-export type MdtLine = (typeof MDT_LINES)[number];
+/**
+ * 영업현황 구분. 기본 구분 뒤에 직접 추가한 구분(app_settings 'mdt_lines')이 붙고 '기타'는 맨 뒤에 둔다.
+ * 가격 설정은 구분마다 mdt_settings 한 줄(id)로 둔다. 기존 자료는 모두 무당티.
+ */
+export const MDT_LINES = ["주비", "무당티", "코코보틀", "김치", "야채 및 청과류", "기타"] as const;
+export type MdtLine = string;
 export const MDT_DEFAULT_LINE: MdtLine = "무당티";
-export const MDT_LINE_SETTINGS_ID: Record<MdtLine, string> = { "주비": "jubi", "무당티": "main", "기타 유통": "etc" };
-export const MDT_LINE_DESC: Record<MdtLine, string> = { "주비": "주당의비결", "무당티": "무(無)당티 젤리스틱", "기타 유통": "그 밖의 유통 상품" };
-export const toLine = (v: unknown): MdtLine => ((MDT_LINES as readonly string[]).includes(String(v)) ? (v as MdtLine) : MDT_DEFAULT_LINE);
+export const MDT_LAST_LINE: MdtLine = "기타";
+export const MDT_LINES_KEY = "mdt_lines";
+const SETTINGS_ID: Record<string, string> = { "주비": "jubi", "무당티": "main", "기타": "etc" };
+export const settingsIdOf = (line: MdtLine) => SETTINGS_ID[line] ?? line;
+export const MDT_LINE_DESC: Record<string, string> = { "주비": "주당의비결", "무당티": "무(無)당티 젤리스틱", "코코보틀": "코코넛워터·코코넛음료", "김치": "100% 국내산 김치", "야채 및 청과류": "야채·과일 유통", "기타": "그 밖의 유통 상품" };
+/** 저장된 구분 값 정리. 비었으면 무당티, 예전 이름 '기타 유통'은 '기타'. */
+export const toLine = (v: unknown): MdtLine => {
+  const t = typeof v === "string" ? v.trim().slice(0, 20) : "";
+  return !t ? MDT_DEFAULT_LINE : t === "기타 유통" ? MDT_LAST_LINE : t;
+};
+/** 직접 추가한 구분 목록(JSON 문자열)을 읽는다. 기본 구분과 겹치는 이름은 뺀다. */
+export function parseCustomLines(raw: string | null | undefined): MdtLine[] {
+  try {
+    const arr = JSON.parse(raw || "[]");
+    if (!Array.isArray(arr)) return [];
+    const base = new Set<string>(MDT_LINES);
+    return [...new Set(arr.map((x) => (typeof x === "string" ? x.trim().slice(0, 20) : "")).filter((x) => x && x !== "기타 유통" && !base.has(x)))];
+  } catch {
+    return [];
+  }
+}
+/** 화면에 보일 구분 순서: 기본(기타 제외) → 직접 추가 → 자료에만 있는 구분 → 기타. */
+export function allLines(custom: MdtLine[], used: MdtLine[] = []): MdtLine[] {
+  const head = MDT_LINES.filter((l) => l !== MDT_LAST_LINE);
+  return [...new Set([...head, ...custom, ...used.filter((l) => l !== MDT_LAST_LINE)]), MDT_LAST_LINE];
+}
 
 export const MDT_SHIP_KINDS = ["샘플", "반품", "재발송", "기타"] as const;
 

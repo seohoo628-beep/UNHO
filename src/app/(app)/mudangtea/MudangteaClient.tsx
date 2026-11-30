@@ -4,11 +4,11 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
 import {
-  MDT_STAGES, MDT_CHANNELS, MDT_SHIP_KINDS, MDT_OPEN_STAGES, MDT_LIVE_STAGES, MDT_LINES, MDT_LINE_DESC, MDT_DEFAULT_LINE, type MdtLine,
+  MDT_STAGES, MDT_CHANNELS, MDT_SHIP_KINDS, MDT_OPEN_STAGES, MDT_LIVE_STAGES, MDT_LINE_DESC, MDT_DEFAULT_LINE, type MdtLine,
   supplyExVat, autoShipCost, cartons, saleCalc, totals, lotSold, lotStock, daysUntil, expiryLevel, lastMonths,
   type MdtAccount, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment,
 } from "@/lib/mudangtea";
-import { saveMdt, deleteMdt, saveMdtSettings, type MdtKind } from "./actions";
+import { saveMdt, deleteMdt, saveMdtSettings, addMdtLine, removeMdtLine, type MdtKind } from "./actions";
 
 // supabase/migrations/0099_mudangtea_distribution.sql 과 같은 내용
 const SETUP_SQL = `create table if not exists public.mdt_settings (
@@ -105,10 +105,20 @@ interface Props {
   dbReady: boolean; today: string; isOwner: boolean; settings: MdtSettings | null;
   accounts: MdtAccount[]; lots: MdtLot[]; sales: MdtSale[]; shipments: MdtShipment[];
 }
-interface PageProps extends Omit<Props, "settings"> { settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
+interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
 
 export default function MudangteaClient(p: PageProps) {
+  const router = useRouter();
   const [line, setLine] = useState<MdtLine>(MDT_DEFAULT_LINE);
+  const [newLine, setNewLine] = useState("");
+  const [lineErr, setLineErr] = useState("");
+  const [busy, startLine] = useTransition();
+  const lineAct = (pr: Promise<{ ok: boolean; error?: string }>, after?: () => void) =>
+    startLine(async () => {
+      const r = await pr;
+      if (!r.ok) setLineErr(r.error ?? "저장하지 못했습니다.");
+      else { setLineErr(""); after?.(); router.refresh(); }
+    });
   if (!p.dbReady) {
     return (
       <div>
@@ -136,11 +146,11 @@ export default function MudangteaClient(p: PageProps) {
       <div className="page-head">
         <div>
           <h1 style={{ margin: 0 }}>📊 영업현황</h1>
-          <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>주비 · 무당티 · 기타 유통의 판매처 제안, 판매, 재고, 배송비를 구분별로 봅니다.</p>
+          <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>판매처 제안, 판매, 재고, 배송비를 구분별로 봅니다. 구분은 직접 추가할 수 있습니다.</p>
         </div>
       </div>
-      <div role="tablist" aria-label="구분" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginBottom: 16 }}>
-        {MDT_LINES.map((l) => {
+      <div role="tablist" aria-label="구분" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
+        {p.lines.map((l) => {
           const d = pick(l);
           const month = totals(d.sales.filter((x) => x.saleDate.startsWith(ym)), d.settings);
           const live = d.accounts.filter((a) => MDT_LIVE_STAGES.includes(a.stage)).length;
@@ -149,13 +159,25 @@ export default function MudangteaClient(p: PageProps) {
           return (
             <button key={l} role="tab" aria-selected={on} onClick={() => setLine(l)} className="card"
               style={{ textAlign: "left", cursor: "pointer", padding: "12px 14px", minWidth: 0, font: "inherit", color: "inherit", border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "var(--accent-bg, var(--card))" : "var(--card)" }}>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>{l}</div>
+              <div style={{ fontWeight: 700, fontSize: 15, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
+                {p.customLines.includes(l) && d.accounts.length + d.lots.length + d.shipments.length === 0 && (
+                  <span role="button" tabIndex={0} aria-label={`${l} 구분 삭제`} title="구분 삭제" style={{ color: "var(--ink-2)", fontWeight: 400 }}
+                    onClick={(e) => { e.stopPropagation(); if (confirm(`'${l}' 구분을 지울까요?`)) lineAct(removeMdtLine(l), () => setLine(MDT_DEFAULT_LINE)); }}>✕</span>
+                )}
+              </div>
               <div style={{ fontWeight: 700, fontSize: 17, margin: "4px 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{short(month.revenue)}원</div>
               <div className="muted" style={{ fontSize: 11.5 }}>이번 달 매출 · 판매 중 {live} · 제안 {opened}</div>
             </button>
           );
         })}
+        <form className="card" onSubmit={(e) => { e.preventDefault(); const v = newLine.trim(); if (v) lineAct(addMdtLine(v), () => { setNewLine(""); setLine(v); }); }}
+          style={{ padding: "12px 14px", minWidth: 0, display: "grid", gap: 6, alignContent: "center", border: "2px dashed var(--line)" }}>
+          <input id="mdt-new-line" value={newLine} onChange={(e) => setNewLine(e.target.value)} maxLength={20} placeholder="구분 이름" aria-label="추가할 구분 이름" style={{ ...inputStyle, width: "100%", minWidth: 0 }} />
+          <button className="btn sm" disabled={busy || !newLine.trim()}>{busy ? "저장 중…" : "+ 구분 추가"}</button>
+        </form>
       </div>
+      {lineErr && <div className="card" style={{ padding: 10, marginBottom: 12, color: "var(--owner)", background: "var(--owner-bg)" }}>{lineErr}</div>}
       {!p.linesReady && line !== MDT_DEFAULT_LINE && (
         <div className="card" style={{ padding: 10, marginBottom: 12, background: "var(--warn-bg)", color: "var(--warn)", fontSize: 13 }}>
           {line} 자료를 저장하려면 Supabase SQL Editor에서 <span className="mono">supabase/migrations/0110_sales_lines.sql</span>을 먼저 실행하세요.
@@ -193,7 +215,7 @@ function Board({ line, today, isOwner, settings, accounts, lots, sales, shipment
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>{line}</h2>
           <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
-            {MDT_LINE_DESC[line]} · 판매처 {accounts.length}곳 · 판매 {sales.length}건{pending ? " · 저장 중…" : ""}
+            {MDT_LINE_DESC[line] ?? "직접 추가한 구분"} · 판매처 {accounts.length}곳 · 판매 {sales.length}건{pending ? " · 저장 중…" : ""}
           </p>
         </div>
       </div>

@@ -42,3 +42,14 @@ test("유통기한 일수·등급, 최근 월", () => {
   assert.equal(expiryLevel(400), "ok");
   assert.deepEqual(lastMonths("2026-02-10", 3), ["2025-12", "2026-01", "2026-02"]);
 });
+
+test("영업현황: 구분 — 기본 순서, 직접 추가, 예전 이름 정리", async () => {
+  const { toLine, allLines, parseCustomLines, settingsIdOf } = await import("../src/lib/mudangtea");
+  assert.equal(toLine(undefined), "무당티");
+  assert.equal(toLine("기타 유통"), "기타");
+  assert.equal(toLine(" 건어물 "), "건어물");
+  assert.deepEqual(parseCustomLines('["건어물","김치","건어물",3,""]'), ["건어물"]);
+  assert.deepEqual(parseCustomLines("깨진 값"), []);
+  assert.deepEqual(allLines(["건어물"], ["무당티", "수산", "기타"]), ["주비", "무당티", "코코보틀", "김치", "야채 및 청과류", "건어물", "수산", "기타"]);
+  assert.deepEqual([settingsIdOf("무당티"), settingsIdOf("주비"), settingsIdOf("기타"), settingsIdOf("김치")], ["main", "jubi", "etc", "김치"]);
+});

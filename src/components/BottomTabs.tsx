@@ -12,7 +12,7 @@ const TABS: { href: string; label: string; ico: string; badge?: "approvals"; own
   { href: "/ceo-todos", label: "CEO", ico: "🔒", ceo: true },
   { href: "/todos", label: "투두", ico: "📋", notCeo: true },
   { href: "/todos", label: "업무투두", ico: "📋", ceo: true }, // 지출·맛집은 '더보기'로 이동
-  { href: "/mudangtea", label: "영업현황", ico: "📊", finance: true }, // 영업현황: 주비·무당티·기타 유통(재무 권한자·대표)
+  { href: "/mudangtea", label: "영업현황", ico: "📊", finance: true }, // 영업현황: 구분별 판매처·판매(재무 권한자·대표)
   { href: "/thai-content", label: "태국", ico: "🇹🇭" }, // 태국 숏폼 채널(전 직원)
   { href: "/invoices", label: "계산서", ico: "🧾", ceo: true }, // 세금계산서 발행·관리(재무 직원은 메뉴로)
   { href: "/contracts", label: "계약서", ico: "📑", ceo: true }, // 계약서 관리(재무 직원은 메뉴로)

@@ -3,7 +3,8 @@ import { requireAppUser } from "@/lib/auth";
 import { canViewFinance } from "@/lib/finance";
 import { seoulToday } from "@/lib/time";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { MDT_LINES, MDT_LINE_SETTINGS_ID, toLine, type MdtAccount, type MdtLine, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment } from "@/lib/mudangtea";
+import { getSetting } from "@/lib/settings";
+import { MDT_LINES_KEY, allLines, parseCustomLines, settingsIdOf, toLine, type MdtAccount, type MdtLine, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment } from "@/lib/mudangtea";
 import MudangteaClient from "./MudangteaClient";
 
 export const dynamic = "force-dynamic";
@@ -38,9 +39,6 @@ export default async function Page() {
         }
       : null;
   const stRows = (st.data ?? []) as Record<string, unknown>[];
-  const settingsByLine = Object.fromEntries(
-    MDT_LINES.map((l) => [l, toSettings(stRows.find((r) => r.id === MDT_LINE_SETTINGS_ID[l]))])
-  ) as Record<MdtLine, MdtSettings | null>;
   // 0110 전에는 line 열이 없다 — 그때는 전부 무당티로 본다.
   const linesReady = !acc.data?.length || "line" in (acc.data[0] as object);
   const accounts: MdtAccount[] = (acc.data ?? []).map((r) => ({
@@ -54,11 +52,19 @@ export default async function Page() {
   }));
   const shipRows: MdtShipment[] = (ships.data ?? []).map((r) => ({ id: r.id, shipDate: s(r.ship_date), kind: s(r.kind), accountId: s(r.account_id), cost: Number(r.cost) || 0, note: s(r.note), line: toLine(r.line) }));
 
+  const customLines = parseCustomLines(await getSetting(MDT_LINES_KEY).catch(() => null));
+  const lines = allLines(customLines, [...accounts, ...lotRows, ...shipRows].map((x) => x.line ?? "무당티"));
+  const settingsByLine = Object.fromEntries(
+    lines.map((l) => [l, toSettings(stRows.find((r) => r.id === settingsIdOf(l)))])
+  ) as Record<MdtLine, MdtSettings | null>;
+
   return (
     <MudangteaClient
       dbReady={dbReady}
       today={seoulToday()}
       isOwner={user.role === "owner"}
+      lines={lines}
+      customLines={customLines}
       settingsByLine={settingsByLine}
       linesReady={linesReady}
       accounts={accounts}

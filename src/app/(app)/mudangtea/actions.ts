@@ -5,7 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import { canViewFinance } from "@/lib/finance";
 import { logAudit } from "@/lib/audit";
-import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINE_SETTINGS_ID, toLine } from "@/lib/mudangtea";
+import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINES, MDT_LINES_KEY, parseCustomLines, settingsIdOf, toLine } from "@/lib/mudangtea";
+import { getSetting, setSetting } from "@/lib/settings";
 
 type Result = { ok: boolean; error?: string };
 
@@ -33,7 +34,7 @@ export type MdtKind = keyof typeof TABLES;
 
 // 구분(line)은 무당티가 아닐 때만 넣는다 — 0110 적용 전에도 기존 무당티 화면이 그대로 저장되게.
 const lineCol = (d: Record<string, unknown>) => (toLine(d.line) === MDT_DEFAULT_LINE ? {} : { line: toLine(d.line) });
-const LINE_HINT = "주비·기타 유통을 쓰려면 Supabase SQL Editor에서 supabase/migrations/0110_sales_lines.sql을 먼저 실행하세요.";
+const LINE_HINT = "무당티 외 구분을 쓰려면 Supabase SQL Editor에서 supabase/migrations/0110_sales_lines.sql을 먼저 실행하세요.";
 const lineErr = (msg: string) => (/line/.test(msg) && /column|schema cache/i.test(msg) ? LINE_HINT : msg);
 
 function toRow(kind: MdtKind, d: Record<string, unknown>): { row?: Record<string, unknown>; error?: string } {
@@ -101,7 +102,7 @@ export async function saveMdtSettings(data: Record<string, unknown>): Promise<Re
   if (!u || u.role !== "owner") return { ok: false, error: "가격 설정은 대표 계정만 바꿀 수 있습니다." };
   const vat = Number(data.vatRate);
   const row = {
-    id: MDT_LINE_SETTINGS_ID[toLine(data.line)],
+    id: settingsIdOf(toLine(data.line)),
     supply_price_incl: int(data.supplyPriceIncl),
     vat_rate: Number.isFinite(vat) && vat >= 0 && vat < 1 ? vat : 0.1,
     retail_price: int(data.retailPrice),
@@ -113,6 +114,37 @@ export async function saveMdtSettings(data: Record<string, unknown>): Promise<Re
   const { error } = await supabase.from("mdt_settings").upsert(row);
   if (error) return { ok: false, error: error.message };
   await logAudit({ actorId: u.id, actorName: u.name, action: "updated", entity: "mudangtea", label: "가격 설정" });
+  revalidatePath("/mudangtea");
+  return { ok: true };
+}
+
+/** 구분 직접 추가. 목록은 app_settings 'mdt_lines'에 둔다. */
+export async function addMdtLine(name: string): Promise<Result> {
+  const u = await guard();
+  if (!u) return { ok: false, error: "권한이 없습니다." };
+  const line = String(name ?? "").trim().slice(0, 20);
+  if (!line) return { ok: false, error: "구분 이름을 입력하세요." };
+  const custom = parseCustomLines(await getSetting(MDT_LINES_KEY));
+  if ((MDT_LINES as readonly string[]).includes(line) || custom.includes(line)) return { ok: false, error: "이미 있는 구분입니다." };
+  await setSetting(MDT_LINES_KEY, JSON.stringify([...custom, line]));
+  await logAudit({ actorId: u.id, actorName: u.name, action: "created", entity: "mudangtea", label: `구분 ${line}` });
+  revalidatePath("/mudangtea");
+  return { ok: true };
+}
+
+/** 직접 추가한 구분 삭제. 자료가 남아 있으면 지우지 않는다. */
+export async function removeMdtLine(name: string): Promise<Result> {
+  const u = await guard();
+  if (!u) return { ok: false, error: "권한이 없습니다." };
+  const custom = parseCustomLines(await getSetting(MDT_LINES_KEY));
+  if (!custom.includes(name)) return { ok: false, error: "기본 구분은 지울 수 없습니다." };
+  const supabase = createSupabaseServerClient();
+  for (const t of ["mdt_accounts", "mdt_lots", "mdt_shipments"]) {
+    const { count } = await supabase.from(t).select("id", { count: "exact", head: true }).eq("line", name);
+    if (count) return { ok: false, error: "이 구분에 자료가 남아 있어 지울 수 없습니다. 자료를 먼저 옮기거나 지워 주세요." };
+  }
+  await setSetting(MDT_LINES_KEY, JSON.stringify(custom.filter((x) => x !== name)));
+  await logAudit({ actorId: u.id, actorName: u.name, action: "deleted", entity: "mudangtea", label: `구분 ${name}` });
   revalidatePath("/mudangtea");
   return { ok: true };
 }
