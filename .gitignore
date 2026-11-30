@@ -58,3 +58,6 @@ docs/handoff/
 docs/superpowers/
 
 Thumbs.db
+
+# 브라우저 도구가 남기는 작업 로그
+.playwright-mcp/
