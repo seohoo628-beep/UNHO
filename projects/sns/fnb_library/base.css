@@ -1,0 +1,23 @@
+@font-face{font-family:P;font-weight:400;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Regular.otf)}
+@font-face{font-family:P;font-weight:500;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Medium.otf)}
+@font-face{font-family:P;font-weight:600;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-SemiBold.otf)}
+@font-face{font-family:P;font-weight:700;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Bold.otf)}
+@page{size:A4;margin:0}*{margin:0;padding:0;box-sizing:border-box}
+body{width:210mm;height:297mm;font-family:P,"Malgun Gothic",sans-serif;color:#1b1d22;background:#fff;padding:13mm 14mm 11mm;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.2px solid #1b1d22;padding-bottom:5mm}
+.k{font-size:8.5pt;letter-spacing:.32em;color:#9a7b3c;font-weight:600}
+h1{font-size:23pt;font-weight:700;letter-spacing:-.02em;margin-top:2mm;line-height:1.2}
+.sub{font-size:10pt;color:#5b606b;margin-top:2mm}
+.meta{font-size:8.5pt;color:#5b606b;text-align:right;line-height:1.9}.meta i{display:inline-block;width:34mm;border-bottom:1px solid #b9bcc4;margin-left:2mm}
+.how{font-size:9pt;color:#3c4049;margin:4mm 0 3.5mm;line-height:1.6}.how b{font-weight:600;color:#1b1d22}
+.sec{border:1px solid #d9dbe0;border-radius:3mm;padding:3.6mm 4.4mm;margin-bottom:3.4mm}
+.sh{display:flex;align-items:baseline;gap:2.4mm;margin-bottom:1.6mm}.sn{font-size:10pt;font-weight:700;color:#9a7b3c}.st{font-size:12pt;font-weight:700}
+.sd{font-size:8.4pt;color:#6a6f7a;margin-bottom:2mm}
+table{width:100%;border-collapse:collapse;font-size:8.8pt}th,td{border:1px solid #d9dbe0;padding:1.6mm 2mm;text-align:left;vertical-align:top}th{background:#f6f3ec;font-weight:600}
+.line{border-bottom:1px solid #b9bcc4;height:7.2mm}
+.box{flex:none;display:inline-block;width:3.6mm;height:3.6mm;border:1.2px solid #1b1d22;border-radius:.7mm;margin-right:2.4mm;vertical-align:-.6mm}
+.r{font-size:9pt;line-height:1.5;padding:1.5mm 0;border-top:1px solid #eceef1}
+.q{background:#f6f3ec;border-radius:2mm;padding:2.6mm 3.2mm;font-size:8.9pt;line-height:1.55;margin-top:1.6mm;white-space:pre-line}
+.q b{color:#9a7b3c}
+.foot{margin-top:auto;padding-top:3mm;display:flex;justify-content:space-between;font-size:7.6pt;color:#8a8f99}
+.cta{background:#1b1d22;color:#d6d8de;border-radius:3mm;padding:3.4mm 4.6mm;font-size:8.8pt;line-height:1.6;margin-top:1mm}.cta b{color:#e2c07a}
