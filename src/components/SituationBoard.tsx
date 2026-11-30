@@ -56,7 +56,9 @@ export default function SituationBoard({ s, compact = false }: { s: Situation; c
           sub={c ? `7일 순현금 ${krw(net7)}${c.payOverdue > 0 ? ` · 지연 ${krw(c.payOverdue)}` : ""}` : undefined} tone={c && net7 < 0 ? "owner" : undefined} />
         <Tile href="/inventory" label="재고 위험" value={s.stock ? `${s.stock.total}품목` : NA}
           sub={s.stock?.risky.length ? s.stock.risky.slice(0, 2).map((r) => `${r.item} ${r.days}일`).join(" · ") : s.stock ? "리드타임 안쪽 품목 없음" : undefined} tone={s.stock?.total ? "owner" : "ok"} />
-        <Tile href="/mudangtea" label="무당티 유통기한" value={s.expiry ? `${s.expiry.soon}로트` : NA} sub="90일 이내 임박" tone={s.expiry?.soon ? "warn" : undefined} />
+        <Tile href="/sales" label="영업현황 · 이번 달" value={s.sales ? krw(s.sales.total) : NA}
+          sub={s.sales ? (s.sales.byLine.length ? s.sales.byLine.slice(0, 3).map((x) => `${x.line} ${krw(x.revenue)}`).join(" · ") : "이번 달 판매 기록 없음") : undefined} tone="accent" />
+        <Tile href="/sales" label="무당티 유통기한" value={s.expiry ? `${s.expiry.soon}로트` : NA} sub="90일 이내 임박" tone={s.expiry?.soon ? "warn" : undefined} />
         <Tile href="/e-approval" label="결재 대기" value={s.approvals === null ? NA : `${s.approvals}건`} tone={s.approvals ? "warn" : undefined} />
         <Tile href="/todos" label="업무" value={s.todos ? `지연 ${s.todos.overdue}` : NA} sub={s.todos ? `오늘 마감 ${s.todos.dueToday}건` : undefined} tone={s.todos?.overdue ? "owner" : undefined} />
         <Tile href="/agent-routines#review" label="AI 결과 검토" value={s.ai ? `${s.ai.review}건` : NA} sub={s.ai ? (s.ai.failed ? `실패 ${s.ai.failed}건` : "실패 없음") : "0100 마이그레이션 필요"} tone={s.ai?.failed ? "owner" : s.ai?.review ? "warn" : undefined} />

@@ -124,7 +124,7 @@ export default function Nav({
     if (items.length) rebuilt.push({ title: g.title, items });
   }
   const groups: Group[] =
-    (isCeo && !isGuest && ceoItems.length ? [{ title: "🔒 나만 보는 폴더", items: ceoItems }] : []).concat(rebuilt);
+    (isCeo && !isGuest && ceoItems.length ? [{ title: "나만 보는 폴더", items: ceoItems }] : []).concat(rebuilt);
 
   // 카테고리 이동: 폴더별 그룹 override(홈과 공유하는 folderGroups).
   const titles = groups.map((g) => g.title);

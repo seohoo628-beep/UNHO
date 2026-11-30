@@ -53,3 +53,20 @@ test("영업현황: 구분 — 기본 순서, 직접 추가, 예전 이름 정�
   assert.deepEqual(allLines(["건어물"], ["무당티", "수산", "기타"]), ["주비", "무당티", "코코보틀", "김치", "야채 및 청과류", "건어물", "수산", "기타"]);
   assert.deepEqual([settingsIdOf("무당티"), settingsIdOf("주비"), settingsIdOf("기타"), settingsIdOf("김치")], ["main", "jubi", "etc", "김치"]);
 });
+
+test("영업현황: 수량 단위 — 저장값 우선, 없으면 김치·청과는 kg", async () => {
+  const { parseUnits, unitOf } = await import("../src/lib/mudangtea");
+  const saved = parseUnits('{"김치":"포기","주비":" ","x":3}');
+  assert.deepEqual(saved, { "김치": "포기" });
+  assert.deepEqual([unitOf("김치", saved), unitOf("야채 및 청과류", saved), unitOf("무당티", saved), unitOf("새구분")], ["포기", "kg", "박스", "박스"]);
+  assert.deepEqual(parseUnits("깨진 값"), {});
+});
+
+test("상황판: 영업현황 이번 달 매출을 구분별로 합친다", async () => {
+  const { salesByLine } = await import("../src/lib/situation");
+  const r = salesByLine(
+    [{ account_id: "a", qty: 2, unit_price: 1000 }, { account_id: "b", qty: 1, unit_price: 5000 }, { account_id: "c", qty: 3, unit_price: 1000 }, { account_id: "없음", qty: 1, unit_price: 100 }],
+    [{ id: "a", line: "주비" }, { id: "b", line: "김치" }, { id: "c" }]
+  );
+  assert.deepEqual(r, { total: 10100, byLine: [{ line: "김치", revenue: 5000 }, { line: "무당티", revenue: 3100 }, { line: "주비", revenue: 2000 }] });
+});

@@ -2939,3 +2939,135 @@ table.tbl tbody tr:hover td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 카드의 보조 버튼 묶음(⋯). 평소에는 접어 두고 누르면 카드 안에서 한 줄로 펼친다. */
+.card-more {
+  display: contents;
+}
+.card-more > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 3px 10px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.card-more > summary::-webkit-details-marker {
+  display: none;
+}
+.card-more[open] > summary {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+.card-more-row {
+  flex-basis: 100%;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* 긴 카드 접기(CardGridEnhancer 가 data-tc 를 붙인다): 격자 안에서 한 카드가 줄 전체를 늘리지 않게. */
+.todo-cards > [data-tc="clip"] {
+  max-height: 230px;
+  overflow: hidden;
+  position: relative;
+}
+.todo-cards > [data-tc="clip"]::after {
+  content: "펼치기 ▾";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: linear-gradient(to bottom, transparent, var(--surface) 62%);
+  cursor: pointer;
+}
+.todo-cards > [data-tc="clip"]:focus-within {
+  max-height: none;
+  overflow: visible;
+}
+.todo-cards > [data-tc="clip"]:focus-within::after {
+  display: none;
+}
+.todo-cards > [data-tc="open"]::after {
+  content: "접기 ▴";
+  display: block;
+  text-align: center;
+  padding-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* 휴대폰에서 표를 카드로(.tbl-stack): 행 하나가 카드 한 장, 칸마다 왼쪽에 열 이름. */
+@media (max-width: 640px) {
+  table.tbl-stack thead {
+    display: none;
+  }
+  table.tbl-stack,
+  table.tbl-stack tbody,
+  table.tbl-stack tr,
+  table.tbl-stack td {
+    display: block;
+    width: 100%;
+  }
+  table.tbl-stack {
+    min-width: 0 !important;
+  }
+  table.tbl-stack tbody tr {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 8px 12px;
+    margin-bottom: 8px;
+  }
+  table.tbl-stack tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    text-align: right !important;
+    white-space: normal !important;
+    min-width: 0;
+  }
+  table.tbl-stack tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+  }
+  table.tbl-stack tbody td[data-label=""]::before,
+  table.tbl-stack tbody td:not([data-label])::before {
+    content: none;
+  }
+  table.tbl-stack tbody td:empty {
+    display: none;
+  }
+  table.tbl-stack tfoot {
+    display: block;
+  }
+  table.tbl-stack tfoot tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 8px 12px;
+  }
+  table.tbl-stack tfoot td {
+    width: auto;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+}

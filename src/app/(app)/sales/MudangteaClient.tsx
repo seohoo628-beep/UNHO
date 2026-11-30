@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { createContext, useContext, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
 import {
@@ -8,7 +8,7 @@ import {
   supplyExVat, autoShipCost, cartons, saleCalc, totals, lotSold, lotStock, daysUntil, expiryLevel, lastMonths,
   type MdtAccount, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment,
 } from "@/lib/mudangtea";
-import { saveMdt, deleteMdt, saveMdtSettings, addMdtLine, removeMdtLine, type MdtKind } from "./actions";
+import { saveMdt, deleteMdt, saveMdtSettings, addMdtLine, removeMdtLine, saveMdtUnit, type MdtKind } from "./actions";
 
 // supabase/migrations/0099_mudangtea_distribution.sql 과 같은 내용
 const SETUP_SQL = `create table if not exists public.mdt_settings (
@@ -91,6 +91,13 @@ begin
   end loop;
 end $$;`;
 
+// 수량 단위(구분마다 다름: 박스·kg·상자 등). 화면 문구의 "박스"를 그 구분의 단위로 바꿔 보여 준다.
+const UnitCtx = createContext("박스");
+const useU = () => {
+  const unit = useContext(UnitCtx);
+  return (t: string) => (unit === "박스" ? t : t.replaceAll("박스", unit));
+};
+
 type Tab = "overview" | "accounts" | "sales" | "lots" | "ship" | "settings";
 const TABS: { key: Tab; label: string }[] = [
   { key: "overview", label: "요약" }, { key: "accounts", label: "판매처·제안" }, { key: "sales", label: "판매 기록" },
@@ -105,7 +112,7 @@ interface Props {
   dbReady: boolean; today: string; isOwner: boolean; settings: MdtSettings | null;
   accounts: MdtAccount[]; lots: MdtLot[]; sales: MdtSale[]; shipments: MdtShipment[];
 }
-interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
+interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; units: Record<MdtLine, string>; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
 
 export default function MudangteaClient(p: PageProps) {
   const router = useRouter();
@@ -183,7 +190,9 @@ export default function MudangteaClient(p: PageProps) {
           {line} 자료를 저장하려면 Supabase SQL Editor에서 <span className="mono">supabase/migrations/0110_sales_lines.sql</span>을 먼저 실행하세요.
         </div>
       )}
-      <Board key={line} line={line} dbReady today={p.today} isOwner={p.isOwner} {...cur} />
+      <UnitCtx.Provider value={p.units[line] ?? "박스"}>
+        <Board key={line} line={line} dbReady today={p.today} isOwner={p.isOwner} {...cur} />
+      </UnitCtx.Provider>
     </div>
   );
 }
@@ -271,7 +280,7 @@ function Board({ line, today, isOwner, settings, accounts, lots, sales, shipment
         </Section>
       )}
 
-      {tab === "settings" && <SettingsView settings={settings} isOwner={isOwner} pending={pending} onSave={(d) => run(saveMdtSettings({ ...d, line }))} />}
+      {tab === "settings" && <SettingsView settings={settings} isOwner={isOwner} pending={pending} onSave={(d) => run(saveMdtSettings({ ...d, line }))} onUnit={(unit) => run(saveMdtUnit(line, unit))} />}
     </div>
   );
 }
@@ -330,7 +339,7 @@ function Overview({ today, settings, accounts, lots, sales, shipments, ym, other
         <Section title="유통기한 확인" hint="재고 남은 로트, 가까운 순">
           {exp.length ? exp.map(({ l, d }) => (
             <div key={l.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
-              <span style={{ fontFamily: "monospace", minWidth: 90 }}>{l.lotNo}</span><ExpiryPill d={d} /><span className="muted">{l.expiry}</span><b style={{ marginLeft: "auto" }}>{qty(lotStock(l, sales))}박스</b>
+              <span style={{ fontFamily: "monospace", minWidth: 90 }}>{l.lotNo}</span><ExpiryPill d={d} /><span className="muted">{l.expiry}</span><b style={{ marginLeft: "auto" }}><U>{`${qty(lotStock(l, sales))}박스`}</U></b>
             </div>
           )) : <Empty>재고가 남은 로트가 없습니다. 입고되면 '재고·유통기한'에 로트를 추가하세요.</Empty>}
         </Section>
@@ -431,7 +440,8 @@ function SalesTable({ sales, accounts, settings, accName, lotNo, onEdit }: { sal
 }
 
 function ShipView({ sales, shipments, accName, onEdit }: { sales: MdtSale[]; shipments: MdtShipment[]; accName: (id: string) => string; onEdit: (k: MdtKind, id: string) => void }) {
-  const fromSales = sales.filter((s) => (s.shipCost || 0) > 0).map((s) => ({ key: "s" + s.id, date: s.saleDate, kind: "판매 출고", acc: accName(s.accountId), what: `${qty(s.qty)}박스`, cost: s.shipCost || 0, open: () => onEdit("sales", s.id) }));
+  const u = useU();
+  const fromSales = sales.filter((s) => (s.shipCost || 0) > 0).map((s) => ({ key: "s" + s.id, date: s.saleDate, kind: "판매 출고", acc: accName(s.accountId), what: u(`${qty(s.qty)}박스`), cost: s.shipCost || 0, open: () => onEdit("sales", s.id) }));
   const other = shipments.map((x) => ({ key: "x" + x.id, date: x.shipDate, kind: x.kind, acc: x.accountId ? accName(x.accountId) : "-", what: x.note, cost: x.cost, open: () => onEdit("shipments", x.id) }));
   const rows = [...fromSales, ...other].sort((a, b) => b.date.localeCompare(a.date));
   const sum = (arr: { cost: number }[]) => arr.reduce((a, x) => a + x.cost, 0);
@@ -483,6 +493,7 @@ function Editor({ kind, rec, accounts, lots, settings, today, pending, onClose, 
   kind: MdtKind; rec: Record<string, unknown> | MdtAccount | MdtSale | MdtLot | MdtShipment | null; accounts: MdtAccount[]; lots: MdtLot[];
   settings: MdtSettings | null; today: string; pending: boolean; onClose: () => void; onSave: (d: Record<string, unknown>) => void; onDelete: (id: string) => void;
 }) {
+  const u = useU();
   const defaults: Record<string, unknown> = kind === "sales" ? { saleDate: today } : kind === "shipments" ? { shipDate: today, kind: "샘플" } : kind === "accounts" ? { stage: "발굴", channel: MDT_CHANNELS[0] } : {};
   const init = Object.fromEntries(FIELDS[kind].map((f) => [f.key, (rec as Record<string, unknown> | null)?.[f.key] ?? defaults[f.key] ?? ""]));
   const [f, setF] = useState<Record<string, unknown>>(init);
@@ -509,7 +520,7 @@ function Editor({ kind, rec, accounts, lots, settings, today, pending, onClose, 
       <b style={{ gridColumn: "1 / -1" }}>{TITLE[kind]} {rec ? "수정" : "추가"}</b>
       {FIELDS[kind].map((fd) => (
         <label key={fd.key} style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--ink-2)", gridColumn: fd.full ? "1 / -1" : undefined }}>
-          {fd.label}{fd.req ? " *" : ""}
+          {u(fd.label)}{fd.req ? " *" : ""}
           <FieldInput fd={fd} value={String(f[fd.key] ?? "")} onChange={(v) => set(fd.key, v)} accounts={accounts} lots={lots} />
         </label>
       ))}
@@ -537,7 +548,10 @@ function FieldInput({ fd, value, onChange, accounts, lots }: { fd: Field; value:
 }
 
 /* ---------------- settings ---------------- */
-function SettingsView({ settings, isOwner, pending, onSave }: { settings: MdtSettings | null; isOwner: boolean; pending: boolean; onSave: (d: Record<string, unknown>) => void }) {
+function SettingsView({ settings, isOwner, pending, onSave, onUnit }: { settings: MdtSettings | null; isOwner: boolean; pending: boolean; onSave: (d: Record<string, unknown>) => void; onUnit: (unit: string) => void }) {
+  const u = useU();
+  const curUnit = useContext(UnitCtx);
+  const [unit, setUnit] = useState(curUnit);
   const [f, setF] = useState({
     supplyPriceIncl: settings?.supplyPriceIncl ?? "", vatRate: settings?.vatRate ?? 0.1, retailPrice: settings?.retailPrice ?? "",
     shipPerCarton: settings?.shipPerCarton ?? "", boxesPerCarton: settings?.boxesPerCarton ?? "",
@@ -548,20 +562,26 @@ function SettingsView({ settings, isOwner, pending, onSave }: { settings: MdtSet
     <Section title="가격 설정" hint={isOwner ? "원가·이익·배송비 계산의 기준" : "대표 계정만 바꿀 수 있습니다"}>
       <form onSubmit={(e) => { e.preventDefault(); onSave(f); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px 12px" }}>
         {fields.map(([k, label]) => (
-          <label key={k} style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--ink-2)" }}>{label}
+          <label key={k} style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--ink-2)" }}>{u(label)}
             <input id={`mdt-set-${k}`} value={String(f[k])} disabled={!isOwner} inputMode="decimal" onChange={(e) => setF({ ...f, [k]: e.target.value })} style={inputStyle} />
           </label>
         ))}
         <div style={{ gridColumn: "1 / -1", fontSize: 13 }}>
-          {ex != null ? <>원가 계산에 쓰는 공급가(VAT 별도) <b>{won(ex)}</b>{settings?.boxesPerCarton ? ` · ${qty(settings.boxesPerCarton)}박스까지 배송 1건` : ""}</> : <span className="muted">공급가가 아직 없습니다.</span>}
+          {ex != null ? <>원가 계산에 쓰는 공급가(VAT 별도) <b>{won(ex)}</b>{settings?.boxesPerCarton ? ` · ${qty(settings.boxesPerCarton)}${curUnit}까지 배송 1건` : ""}</> : <span className="muted">공급가가 아직 없습니다.</span>}
         </div>
         {isOwner && <div style={{ gridColumn: "1 / -1" }}><button className="btn primary" type="submit" disabled={pending}>저장</button></div>}
       </form>
+      <h3 style={{ fontSize: 14, margin: "18px 0 6px" }}>수량 단위</h3>
+      <form onSubmit={(e) => { e.preventDefault(); onUnit(unit); }} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <input id="mdt-unit" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={6} aria-label="수량 단위" placeholder="박스" style={{ ...inputStyle, width: 110 }} />
+        <button className="btn" type="submit" disabled={pending || !unit.trim() || unit.trim() === curUnit}>단위 저장</button>
+        <span className="muted" style={{ fontSize: 12 }}>이 구분의 수량·가격 표기에 쓰입니다. 예: 박스, kg, 상자, 포기</span>
+      </form>
       <h3 style={{ fontSize: 14, margin: "18px 0 6px" }}>계산 규칙</h3>
       <ul className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 13, display: "grid", gap: 3 }}>
-        <li>매출 = 판매 수량(박스) × 판매가(박스당, VAT 별도)</li>
+        <li>{u("매출 = 판매 수량(박스) × 판매가(박스당, VAT 별도)")}</li>
         <li>원가 = 판매 수량 × 공급가(VAT 별도). 공급가는 VAT 포함으로 입력하고 ÷ (1 + 부가세율)로 환산, 판매 1건마다 원 단위 반올림</li>
-        <li>판매 배송비 = 올림(수량 ÷ 1건당 박스 수) × 건당 배송비. 판매 기록에서 직접 고칠 수 있음</li>
+        <li>{u("판매 배송비 = 올림(수량 ÷ 1건당 박스 수) × 건당 배송비. 판매 기록에서 직접 고칠 수 있음")}</li>
         <li>이익 = 매출 − 원가 − 배송비 / 배송비 합계 = 판매 배송비 + 기타 배송비(샘플·반품 등)</li>
         <li>재고 = 로트 입고 − 그 로트로 기록한 판매 / 유통기한: 지남 · 90일 이내 임박 · 180일 이내 주의 · 그 이후 정상</li>
       </ul>
@@ -581,7 +601,9 @@ function Section({ title, hint, action, children }: { title: string; hint?: stri
     </section>
   );
 }
-function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
+function Stat({ label: label0, value: value0, sub: sub0, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
+  const u = useU();
+  const label = u(label0), value = u(value0), sub = sub0 === undefined ? undefined : u(sub0);
   return (
     <div className="card" style={{ padding: "12px 14px", background: accent ? "var(--accent)" : undefined, color: accent ? "var(--accent-ink)" : undefined }}>
       <div style={{ fontSize: 12, opacity: accent ? 0.85 : 1, color: accent ? undefined : "var(--ink-2)" }}>{label}</div>
@@ -590,7 +612,9 @@ function Stat({ label, value, sub, accent }: { label: string; value: string; sub
     </div>
   );
 }
-function Table({ head, num = [], rows, empty, foot, badge }: { head: string[]; num?: number[]; rows: { key: string; onClick?: () => void; cells: React.ReactNode[] }[]; empty: string; foot?: React.ReactNode[]; badge?: number }) {
+function Table({ head: head0, num = [], rows, empty: empty0, foot, badge }: { head: string[]; num?: number[]; rows: { key: string; onClick?: () => void; cells: React.ReactNode[] }[]; empty: string; foot?: React.ReactNode[]; badge?: number }) {
+  const u = useU();
+  const head = head0.map(u), empty = u(empty0);
   const align = (i: number): "right" | "left" => (num.includes(i) ? "right" : "left");
   const blank = (c: React.ReactNode) => c === null || c === undefined || c === "" || c === "-";
   return (
@@ -635,6 +659,7 @@ function Table({ head, num = [], rows, empty, foot, badge }: { head: string[]; n
     </>
   );
 }
+function U({ children }: { children: string }) { return <>{useU()(children)}</>; }
 function Empty({ children }: { children: React.ReactNode }) { return <div className="muted" style={{ padding: "16px 4px", textAlign: "center", fontSize: 13 }}>{children}</div>; }
 function StagePill({ stage }: { stage: string }) {
   const tone = stage === "판매중" ? ["var(--ok-bg)", "var(--ok)"] : stage === "입점" ? ["var(--accent-bg)", "var(--ink)"] : stage === "협상" ? ["var(--warn-bg)", "var(--warn)"] : ["var(--surface-2)", "var(--ink-2)"];

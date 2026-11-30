@@ -34,6 +34,20 @@ export function parseCustomLines(raw: string | null | undefined): MdtLine[] {
     return [];
   }
 }
+/** 구분별 수량 단위. 저장값(app_settings 'mdt_units')이 없으면 김치·청과는 kg, 나머지는 박스. */
+export const MDT_UNITS_KEY = "mdt_units";
+const DEFAULT_UNITS: Record<string, string> = { "김치": "kg", "야채 및 청과류": "kg" };
+export function parseUnits(raw: string | null | undefined): Record<string, string> {
+  try {
+    const o = JSON.parse(raw || "{}");
+    if (!o || typeof o !== "object" || Array.isArray(o)) return {};
+    return Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === "string" && (v as string).trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 6)]));
+  } catch {
+    return {};
+  }
+}
+export const unitOf = (line: MdtLine, saved: Record<string, string> = {}) => saved[line] ?? DEFAULT_UNITS[line] ?? "박스";
+
 /** 화면에 보일 구분 순서: 기본(기타 제외) → 직접 추가 → 자료에만 있는 구분 → 기타. */
 export function allLines(custom: MdtLine[], used: MdtLine[] = []): MdtLine[] {
   const head = MDT_LINES.filter((l) => l !== MDT_LAST_LINE);

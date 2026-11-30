@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import { canViewFinance } from "@/lib/finance";
 import { logAudit } from "@/lib/audit";
-import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINES, MDT_LINES_KEY, parseCustomLines, settingsIdOf, toLine } from "@/lib/mudangtea";
+import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINES, MDT_LINES_KEY, MDT_UNITS_KEY, parseCustomLines, parseUnits, settingsIdOf, toLine } from "@/lib/mudangtea";
 import { getSetting, setSetting } from "@/lib/settings";
 
 type Result = { ok: boolean; error?: string };
@@ -76,7 +76,7 @@ export async function saveMdt(kind: MdtKind, id: string | null, data: Record<str
     : await supabase.from(table).insert({ ...row, created_by: u.id });
   if (res.error) return { ok: false, error: lineErr(res.error.message) };
   await logAudit({ actorId: u.id, actorName: u.name, action: id ? "updated" : "created", entity: "mudangtea", label: `${LABEL[kind]} ${String(row.name ?? row.lot_no ?? row.sale_date ?? row.ship_date ?? "")}` });
-  revalidatePath("/mudangtea");
+  revalidatePath("/sales");
   return { ok: true };
 }
 
@@ -93,7 +93,7 @@ export async function deleteMdt(kind: MdtKind, id: string): Promise<Result> {
     return { ok: false, error: error.message };
   }
   await logAudit({ actorId: u.id, actorName: u.name, action: "deleted", entity: "mudangtea", label: LABEL[kind] });
-  revalidatePath("/mudangtea");
+  revalidatePath("/sales");
   return { ok: true };
 }
 
@@ -114,7 +114,7 @@ export async function saveMdtSettings(data: Record<string, unknown>): Promise<Re
   const { error } = await supabase.from("mdt_settings").upsert(row);
   if (error) return { ok: false, error: error.message };
   await logAudit({ actorId: u.id, actorName: u.name, action: "updated", entity: "mudangtea", label: "가격 설정" });
-  revalidatePath("/mudangtea");
+  revalidatePath("/sales");
   return { ok: true };
 }
 
@@ -128,7 +128,7 @@ export async function addMdtLine(name: string): Promise<Result> {
   if ((MDT_LINES as readonly string[]).includes(line) || custom.includes(line)) return { ok: false, error: "이미 있는 구분입니다." };
   await setSetting(MDT_LINES_KEY, JSON.stringify([...custom, line]));
   await logAudit({ actorId: u.id, actorName: u.name, action: "created", entity: "mudangtea", label: `구분 ${line}` });
-  revalidatePath("/mudangtea");
+  revalidatePath("/sales");
   return { ok: true };
 }
 
@@ -145,6 +145,19 @@ export async function removeMdtLine(name: string): Promise<Result> {
   }
   await setSetting(MDT_LINES_KEY, JSON.stringify(custom.filter((x) => x !== name)));
   await logAudit({ actorId: u.id, actorName: u.name, action: "deleted", entity: "mudangtea", label: `구분 ${name}` });
-  revalidatePath("/mudangtea");
+  revalidatePath("/sales");
+  return { ok: true };
+}
+
+/** 구분의 수량 단위 저장(박스·kg·상자 등). */
+export async function saveMdtUnit(line: string, unit: string): Promise<Result> {
+  const u = await guard();
+  if (!u) return { ok: false, error: "권한이 없습니다." };
+  const v = String(unit ?? "").trim().slice(0, 6);
+  if (!v) return { ok: false, error: "단위를 입력하세요." };
+  const units = parseUnits(await getSetting(MDT_UNITS_KEY));
+  await setSetting(MDT_UNITS_KEY, JSON.stringify({ ...units, [toLine(line)]: v }));
+  await logAudit({ actorId: u.id, actorName: u.name, action: "updated", entity: "mudangtea", label: `${toLine(line)} 수량 단위 ${v}` });
+  revalidatePath("/sales");
   return { ok: true };
 }

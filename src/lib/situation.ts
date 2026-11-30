@@ -1,6 +1,7 @@
 // 대표 통합 상황판: 돈·재고·업무·AI·고객을 한 번에 모은다.
 // 각 항목은 실패해도 null로 두고 화면에서 "데이터 없음"으로 보인다(한 곳 오류가 전체를 막지 않게).
 import { addDays } from "@/lib/agentRoutines";
+import { toLine } from "@/lib/mudangtea";
 
 type Client = { from: (t: string) => any };
 
@@ -10,6 +11,7 @@ export type Situation = {
   cash: null | { recvOpen: number; recvOverdue: number; recvOverdueN: number; recv7: number; pay7: number; payOverdue: number };
   stock: null | { risky: { item: string; days: number; need: number }[]; total: number };
   expiry: null | { soon: number }; // 무당티 유통기한 90일 이내 로트
+  sales: null | { total: number; byLine: { line: string; revenue: number }[] }; // 영업현황 이번 달 매출(구분별, VAT 별도)
   approvals: number | null;
   todos: null | { overdue: number; dueToday: number };
   ai: null | { review: number; failed: number; report: string | null; reportAt: string | null };
@@ -46,7 +48,7 @@ export function reportHeadline(note: string | null): string | null {
 
 export async function buildSituation(db: Client, today: string): Promise<Situation> {
   const in7 = addDays(today, 7);
-  const [pnl, cash, stock, expiry, approvals, todos, ai, cs] = await Promise.all([
+  const [pnl, cash, stock, expiry, sales, approvals, todos, ai, cs] = await Promise.all([
     safe(async () => {
       const { data, error } = await db.from("pnl_snapshots").select("snapshot_date, revenue, op_profit, margin_pct, roas").order("snapshot_date", { ascending: false }).limit(14);
       if (error || !data?.length) return null;
@@ -91,6 +93,14 @@ export async function buildSituation(db: Client, today: string): Promise<Situati
       return { soon: (data ?? []).length };
     }),
     safe(async () => {
+      const [sl, ac] = await Promise.all([
+        db.from("mdt_sales").select("account_id, qty, unit_price").gte("sale_date", today.slice(0, 8) + "01").limit(2000),
+        db.from("mdt_accounts").select("*").limit(2000),
+      ]);
+      if (sl.error || ac.error) return null;
+      return salesByLine((sl.data ?? []) as any[], (ac.data ?? []) as any[]);
+    }),
+    safe(async () => {
       const { count, error } = await db.from("approval_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
       return error ? null : count ?? 0;
     }),
@@ -119,5 +129,20 @@ export async function buildSituation(db: Client, today: string): Promise<Situati
       return { open: c.count ?? 0, delayed: s.count ?? 0 };
     }),
   ]);
-  return { today, pnl, cash, stock, expiry, approvals, todos, ai, cs };
+  return { today, pnl, cash, stock, expiry, sales, approvals, todos, ai, cs };
+}
+
+/** 영업현황 이번 달 매출을 구분별로 합친다. 판매 기록의 구분은 판매처를 따른다(구분 없는 옛 자료는 무당티). */
+export function salesByLine(
+  sales: { account_id: string; qty: unknown; unit_price: unknown }[],
+  accounts: { id: string; line?: unknown }[]
+): { total: number; byLine: { line: string; revenue: number }[] } {
+  const lineOf = new Map(accounts.map((a) => [a.id, toLine(a.line)]));
+  const by = new Map<string, number>();
+  for (const x of sales) {
+    const l = lineOf.get(x.account_id) ?? toLine(null);
+    by.set(l, (by.get(l) ?? 0) + num(x.qty) * num(x.unit_price));
+  }
+  const byLine = [...by.entries()].map(([line, revenue]) => ({ line, revenue })).filter((x) => x.revenue > 0).sort((a, b) => b.revenue - a.revenue);
+  return { total: byLine.reduce((a, x) => a + x.revenue, 0), byLine };
 }

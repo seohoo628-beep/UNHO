@@ -142,7 +142,7 @@ function Board({ rows, today, settleReady, taxReady, vendors, popbill = null }: 
     <div>
       <div className="page-head" style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ margin: 0 }}>🔒 미수금 내역</h1>
+          <h1 style={{ margin: 0 }}>미수금 내역</h1>
           <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
             거래처 {rows.length}건 · <span style={{ color: "var(--ok, #16a34a)" }}>DB 공유</span>
             {pending ? " · 저장 중…" : ""}
@@ -183,7 +183,7 @@ function Board({ rows, today, settleReady, taxReady, vendors, popbill = null }: 
       </div>
 
       <div className="card" style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5, minWidth: 880 }}>
+        <table className="tbl-stack" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5, minWidth: 880 }}>
           <thead>
             <tr style={{ textAlign: "left", color: "var(--ink-2)" }}>
               <th style={th}>거래처</th>

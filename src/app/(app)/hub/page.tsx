@@ -314,7 +314,7 @@ export default async function Page() {
     }
     return { title: g.title, items };
   }).filter((g) => g.items.length > 0);
-  const groups = (ceoItems.length ? [{ title: "🔒 나만 보는 폴더", items: ceoItems }] : []).concat(normalGroups);
+  const groups = (ceoItems.length ? [{ title: "나만 보는 폴더", items: ceoItems }] : []).concat(normalGroups);
 
   return (
     <div>

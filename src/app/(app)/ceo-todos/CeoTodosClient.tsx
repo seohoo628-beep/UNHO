@@ -413,7 +413,7 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
     <>
       <div className="page-head" style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ margin: 0 }}>🔒 CEO 투두</h1>
+          <h1 style={{ margin: 0 }}>CEO 투두</h1>
           <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
             최운호 대표 개인 마스터 투두 · 총 {total}개 · 완료 {done} · 남은 {total - done}
             {" · "}
@@ -582,14 +582,19 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
                       onPointerUp={onHandlePointerUp}
                       style={{ cursor: "grab", color: "var(--ink-2)", fontSize: 16, marginRight: "auto", userSelect: "none", touchAction: "none", padding: "0 4px" }}
                     >⠿</span>
-                    <button className="btn" onClick={() => togglePin(i.id)} title={i.pinned ? "고정 해제" : "상단 고정"} style={{ padding: "3px 8px", fontSize: 13, ...(i.pinned ? { background: "var(--accent)", color: "var(--accent-ink)", borderColor: "var(--accent)" } : {}) }}>📌</button>
-                    <button className="btn" onClick={() => moveTop(i.id)} disabled={idx === 0 || pending} title="맨 위로" style={{ padding: "3px 8px", fontSize: 12 }}>⤒</button>
-                    <button className="btn" onClick={() => move(i.id, "up")} disabled={idx === 0 || pending} title="위로" style={{ padding: "3px 8px", fontSize: 12 }}>↑</button>
-                    <button className="btn" onClick={() => move(i.id, "down")} disabled={idx === rows.length - 1 || pending} title="아래로" style={{ padding: "3px 8px", fontSize: 12 }}>↓</button>
                     <button className="btn" onClick={() => setModal(i)} title="수정" style={{ padding: "3px 9px", fontSize: 12 }}>수정</button>
-                    <button className="btn" onClick={() => moveToReminder(i.id)} title="리마인드 폴더로 이동" style={{ padding: "3px 8px", fontSize: 12 }}>🔔</button>
-                    <button className="btn" onClick={() => setHistTodo(i)} title="버전 기록·복원" style={{ padding: "3px 8px", fontSize: 12 }}>🕘</button>
-                    <button className="btn" onClick={() => { if (confirm("삭제할까요?")) remove(i.id); }} title="삭제" style={{ padding: "3px 8px", fontSize: 12, color: "var(--owner)" }}>✕</button>
+                    <details className="card-more">
+                      <summary className="btn" title="더 보기(고정·순서·리마인드·기록·삭제)" aria-label="더 보기">⋯</summary>
+                      <div className="card-more-row">
+                        <button className="btn" onClick={() => togglePin(i.id)} title={i.pinned ? "고정 해제" : "상단 고정"} style={{ padding: "3px 8px", fontSize: 13, ...(i.pinned ? { background: "var(--accent)", color: "var(--accent-ink)", borderColor: "var(--accent)" } : {}) }}>📌</button>
+                        <button className="btn" onClick={() => moveTop(i.id)} disabled={idx === 0 || pending} title="맨 위로" style={{ padding: "3px 8px", fontSize: 12 }}>⤒</button>
+                        <button className="btn" onClick={() => move(i.id, "up")} disabled={idx === 0 || pending} title="위로" style={{ padding: "3px 8px", fontSize: 12 }}>↑</button>
+                        <button className="btn" onClick={() => move(i.id, "down")} disabled={idx === rows.length - 1 || pending} title="아래로" style={{ padding: "3px 8px", fontSize: 12 }}>↓</button>
+                        <button className="btn" onClick={() => moveToReminder(i.id)} title="리마인드 폴더로 이동" style={{ padding: "3px 8px", fontSize: 12 }}>🔔</button>
+                        <button className="btn" onClick={() => setHistTodo(i)} title="버전 기록·복원" style={{ padding: "3px 8px", fontSize: 12 }}>🕘</button>
+                        <button className="btn" onClick={() => { if (confirm("삭제할까요?")) remove(i.id); }} title="삭제" style={{ padding: "3px 8px", fontSize: 12, color: "var(--owner)" }}>✕</button>
+                      </div>
+                    </details>
                   </div>
                 </div>
               ))}
