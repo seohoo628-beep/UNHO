@@ -37,6 +37,7 @@ export const FOLDER_GROUPS: FolderGroup[] = [
     title: "돈·재고",
     items: [
       { href: "/pnl", label: "💰 손익 (P&L)", desc: "브랜드별·통합 P&L" },
+      { href: "/channel-sales", label: "🛒 채널 매출 연동", finance: true, desc: "스마트스토어·카페24·쿠팡 일 매출 자동 수집" },
       { href: "/receivables", label: "📥 미수금 (받을 돈)", finance: true },
       { href: "/payables", label: "📤 미지급금 (줄 돈)", finance: true },
       { href: "/invoices", label: "🧾 세금계산서 발행·관리", finance: true, desc: "미발행·기한·팝빌 즉시 발행" },

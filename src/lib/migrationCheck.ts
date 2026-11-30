@@ -440,6 +440,20 @@ create unique index if not exists ledger_entries_recurring_uniq on public.ledger
     checks: [{ kind: "column", table: "mdt_accounts", column: "line" }],
     sql: `-- supabase/migrations/0110_sales_lines.sql 전체를 SQL Editor에서 실행하세요.`,
   },
+  {
+    id: "0111",
+    name: "영업현황 판매 기록 품목",
+    feature: "판매 기록에 품목을 적어 품목별 공급가로 원가 계산",
+    checks: [{ kind: "column", table: "mdt_sales", column: "product" }],
+    sql: `-- supabase/migrations/0111_sales_products.sql 전체를 SQL Editor에서 실행하세요.`,
+  },
+  {
+    id: "0112",
+    name: "판매 채널 매출 연동",
+    feature: "스마트스토어·카페24·쿠팡 주문을 매일 가져와 채널별 일 매출 표시",
+    checks: [{ kind: "table", table: "channel_sales_daily" }, { kind: "table", table: "channel_sync_log" }],
+    sql: `-- supabase/migrations/0112_channel_sales.sql 전체를 SQL Editor에서 실행하세요.`,
+  },
 ];
 
 export type MigrationStatus = { def: MigrationDef; applied: boolean };

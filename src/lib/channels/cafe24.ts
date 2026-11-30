@@ -1,0 +1,67 @@
+import { getSetting, setSetting } from "@/lib/settings";
+import { kstDate, okJson, type Fetcher, type OrderLine } from "@/lib/channelSales";
+import { readKeys } from "./config";
+
+/**
+ * 카페24 Admin API(자사몰) — 결제일 기준 주문 목록을 읽는다.
+ * 인증은 OAuth: 대표가 /api/cafe24/start 에서 한 번 승인하면 refresh token 을 app_settings 에 두고,
+ * access token(약 2시간)이 끝나면 자동으로 다시 받는다. refresh token 은 쓸 때마다 새 값으로 바뀌므로 매번 저장한다.
+ */
+export const CAFE24_API_VERSION = "2025-06-01";
+export const CAFE24_SCOPE = "mall.read_order";
+const base = (mall: string) => `https://${mall}.cafe24api.com/api/v2`;
+const basic = (id: string, secret: string) => "Basic " + Buffer.from(`${id}:${secret}`).toString("base64");
+
+async function saveTokens(j: Record<string, unknown>) {
+  if (!j.access_token || !j.refresh_token) throw new Error("카페24 토큰 응답에 access_token·refresh_token 이 없습니다.");
+  await setSetting("cafe24_access_token", String(j.access_token));
+  await setSetting("cafe24_refresh_token", String(j.refresh_token));
+  await setSetting("cafe24_access_expires", String(j.expires_at ?? new Date(Date.now() + 110 * 60000).toISOString()));
+}
+
+/** 승인 코드 → 토큰 저장. /api/cafe24/callback 에서 부른다. */
+export async function exchangeCafe24Code(code: string, redirectUri: string): Promise<void> {
+  const k = await readKeys("cafe24");
+  if (!k) throw new Error("카페24 키 미설정");
+  const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri });
+  const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/oauth/token`, { method: "POST", headers: { Authorization: basic(k.cafe24_client_id, k.cafe24_client_secret), "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" }), "카페24 토큰 발급");
+  await saveTokens(j);
+}
+
+async function accessToken(k: Record<string, string>): Promise<string> {
+  const [tk, exp, refresh] = await Promise.all([getSetting("cafe24_access_token"), getSetting("cafe24_access_expires"), getSetting("cafe24_refresh_token")]);
+  if (tk && exp && Date.parse(exp) - Date.now() > 5 * 60000) return tk;
+  if (!refresh) throw new Error("카페24 승인이 필요합니다. 채널 매출 연동 화면에서 ‘카페24 연결’을 누르세요.");
+  const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh });
+  const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/oauth/token`, { method: "POST", headers: { Authorization: basic(k.cafe24_client_id, k.cafe24_client_secret), "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" }), "카페24 토큰 갱신(2주 넘게 쓰지 않았다면 다시 연결)");
+  await saveTokens(j);
+  return String(j.access_token);
+}
+
+export const cafe24: Fetcher = {
+  configured: async () => !!(await readKeys("cafe24")) && !!(await getSetting("cafe24_refresh_token")),
+  async fetch(from, to) {
+    const k = await readKeys("cafe24");
+    if (!k) throw new Error("카페24 키 미설정");
+    const tk = await accessToken(k);
+    const lines: OrderLine[] = [];
+    for (let offset = 0; offset <= 8000; offset += 100) {
+      const qs = new URLSearchParams({ start_date: from, end_date: to, date_type: "pay_date", limit: "100", offset: String(offset), embed: "items" });
+      const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/admin/orders?${qs}`, { headers: { Authorization: `Bearer ${tk}`, "content-type": "application/json", "X-Cafe24-Api-Version": CAFE24_API_VERSION }, cache: "no-store" }), "카페24 주문 조회");
+      const orders = (j.orders ?? []) as Record<string, any>[];
+      for (const o of orders) {
+        const when = String(o.payment_date ?? o.order_date ?? "");
+        if (!when) continue;
+        const items = (o.items ?? []) as Record<string, any>[];
+        const first = String(items[0]?.product_name ?? "주문");
+        lines.push({
+          orderId: String(o.order_id ?? ""), date: kstDate(when), name: items.length > 1 ? `${first} 외 ${items.length - 1}` : first,
+          qty: items.reduce((a, it) => a + (Number(it.quantity) || 0), 0) || 1,
+          amount: Number(o.actual_order_amount?.payment_amount ?? o.payment_amount) || 0, canceled: o.canceled === "T",
+        });
+      }
+      if (orders.length < 100) break;
+    }
+    return lines;
+  },
+};
