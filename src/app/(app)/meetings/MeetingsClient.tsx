@@ -460,7 +460,7 @@ export default function MeetingsClient({
                   <div style={{ fontSize: 12.5, fontWeight: 800, color: sec.type === "외부" ? "#b45309" : "var(--accent)", margin: "0 2px 8px" }}>
                     {sec.type} 미팅 · {sec.items.length}
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div className="todo-cards">
                     {sec.items.map((m) => (
                       <div key={m.id} className="card" style={{ padding: 16 }}>
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>

@@ -154,7 +154,7 @@ export default async function InventoryPage() {
           <div className="empty">등록된 품목이 없습니다. &ldquo;+ 품목 등록&rdquo;으로 추가하세요.</div>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {verdicts.map(({ i, v, e }) => (
             <div key={i.id} className="card" style={{ padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>

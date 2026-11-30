@@ -155,7 +155,7 @@ export default function CommerceLecturesClient({ items, dbReady }: { items: Lect
       {items.length === 0 ? (
         <div className="card"><div className="empty">등록된 강의 자료가 없습니다. &ldquo;+ 강의 자료 추가&rdquo;로 파일이나 링크를 올리세요.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {items.map((l) => <Row key={l.id} l={l} />)}
         </div>
       )}

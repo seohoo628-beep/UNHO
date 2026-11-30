@@ -347,7 +347,7 @@ export default function FoodPlacesClient({ items, dbReady }: { items: FoodPlace[
       {filtered.length === 0 ? (
         <div className="card"><div className="empty">{q ? "검색 결과가 없습니다." : "저장된 맛집이 없습니다. “+ 맛집 추가”로 시작하세요."}</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {filtered.map((p) => <Row key={p.id} p={p} />)}
         </div>
       )}

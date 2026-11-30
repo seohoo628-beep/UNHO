@@ -124,7 +124,7 @@ export default async function ProductDevPage() {
           <div className="empty">진행 중인 개발건이 없습니다. &ldquo;+ 개발건 등록&rdquo;으로 추가하세요.</div>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {active.map((p) => {
             const overdue = p.target_date && p.target_date < today;
             return (

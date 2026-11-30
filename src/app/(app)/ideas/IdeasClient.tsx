@@ -252,7 +252,7 @@ export default function IdeasClient({ items, dbReady }: { items: Idea[]; dbReady
       {filtered.length === 0 ? (
         <div className="card"><div className="empty">{q || status !== "전체" ? "해당 결과가 없습니다." : "아이디어가 없습니다. “+ 아이디어 추가”로 시작하세요."}</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {filtered.map((i) => (
             editId === i.id
               ? <IdeaForm key={i.id} initial={i} onSaved={() => setEditId(null)} onCancel={() => setEditId(null)} />

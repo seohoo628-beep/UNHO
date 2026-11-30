@@ -533,7 +533,7 @@ export default function BusinessCardsClient({ items, dbReady, canEdit }: { items
       ) : (
         <>
           <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>총 {filtered.length}건</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="todo-cards">
             {filtered.map((c) => (
               editId === c.id
                 ? <CardForm key={c.id} initial={c} onCancel={() => setEditId(null)} onSaved={() => { setEditId(null); router.refresh(); }} />

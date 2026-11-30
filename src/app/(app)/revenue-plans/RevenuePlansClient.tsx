@@ -219,7 +219,7 @@ export default function RevenuePlansClient({ items, today, dbReady }: { items: R
       {filtered.length === 0 ? (
         <div className="card"><div className="empty">등록된 플랜이 없습니다. &ldquo;+ 플랜 등록&rdquo;으로 추가하세요.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {filtered.map((p) => <Row key={p.id} p={p} today={today} />)}
         </div>
       )}

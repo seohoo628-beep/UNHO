@@ -2923,7 +2923,7 @@ table.tbl tbody tr:hover td {
 }
 .mdt-card-grid > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* 투두 카드 격자(CEO 투두·업무투두 공용): 넓은 화면은 한 줄에 3칸 이상, 휴대폰은 1칸. */
+/* 카드 격자(투두와 모든 폴더 목록 공용): 넓은 화면은 한 줄에 3칸 이상, 휴대폰은 1칸. */
 .todo-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 31%), 1fr));

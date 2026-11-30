@@ -141,7 +141,7 @@ export default function PartnerBoard({
       {posts.length === 0 ? (
         <div className="card"><div className="empty">공유된 자료가 없습니다.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {posts.map((p) => (
             <div key={p.id} className="card" style={{ padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>

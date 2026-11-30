@@ -312,7 +312,7 @@ export default function RemindersClient({ items, dbReady }: { items: Reminder[];
       {visible.length === 0 ? (
         <div className="card"><div className="empty">{dbReady ? "리마인드가 없습니다. “+ 리마인드 추가”로 시작하세요." : ""}</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="todo-cards">
           {visible.map((r) => (
             <Row
               key={r.id} r={r}

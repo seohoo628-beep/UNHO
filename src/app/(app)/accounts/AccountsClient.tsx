@@ -96,7 +96,7 @@ function Board({ rows }: { rows: Account[] }) {
       {list.length === 0 ? (
         <div className="card"><div className="muted" style={{ padding: 24, textAlign: "center" }}>등록된 계정이 없습니다. ‘+ 계정 추가’로 등록하세요.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {list.map((a) => (
             <div key={a.id} className="card" style={{ padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>

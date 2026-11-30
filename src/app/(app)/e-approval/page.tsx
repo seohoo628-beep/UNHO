@@ -123,7 +123,7 @@ export default async function EApprovalPage() {
       {pending.length === 0 ? (
         <div className="card"><div className="empty">대기 중인 결재가 없습니다.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {pending.map((r) => <Card key={r.id} r={r} />)}
         </div>
       )}
@@ -132,7 +132,7 @@ export default async function EApprovalPage() {
       {decided.length === 0 ? (
         <div className="card"><div className="empty">아직 없습니다.</div></div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="todo-cards">
           {decided.map((r) => <Card key={r.id} r={r} />)}
         </div>
       )}

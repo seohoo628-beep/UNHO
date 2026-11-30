@@ -564,7 +564,7 @@ export default function ContactsClient({ items, dbReady }: { items: Contact[]; d
       ) : (
         <>
           <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>총 {filtered.length}명</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="todo-cards">
             {filtered.map((c) => <Row key={c.id} c={c} />)}
           </div>
         </>
