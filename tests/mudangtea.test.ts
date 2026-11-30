@@ -70,3 +70,21 @@ test("상황판: 영업현황 이번 달 매출을 구분별로 합친다", asyn
   );
   assert.deepEqual(r, { total: 10100, byLine: [{ line: "김치", revenue: 5000 }, { line: "무당티", revenue: 3100 }, { line: "주비", revenue: 2000 }] });
 });
+
+test("영업현황: 판매 구성 손익 — 무료배송 기준 이상만 본사 배송비, 품목 공급가로 원가", async () => {
+  const { parseCatalogs, bundleCalc, productCosts, saleCalc } = await import("../src/lib/mudangtea");
+  const c = parseCatalogs(JSON.stringify({ "주비": { products: [{ name: "앰플", cost: 5900 }, { name: "", cost: 1 }], bundles: [
+    { name: "1세트", product: "앰플", qty: 1, retail: 55000, price: 29900, supplyIncl: 16400 },
+    { name: "5세트", product: "앰플", qty: 5, retail: 275000, price: 135900, supplyIncl: 82000 },
+    { name: "가격 없음" }], freeShipOver: 100000 } }))["주비"];
+  assert.equal(c.products.length, 1);
+  assert.equal(c.bundles.length, 2);
+  const one = bundleCalc(c.bundles[0], c, 3000);
+  assert.deepEqual([one.supplyEx, one.cost, one.ship, one.margin], [14909, 5900, 0, 9009]);
+  const five = bundleCalc(c.bundles[1], c, 3000);
+  assert.deepEqual([five.supplyEx, five.cost, five.ship, five.margin], [74545, 29500, 3000, 42045]);
+  const s = { supplyPriceIncl: null, vatRate: 0.1, retailPrice: null, shipPerCarton: 3000, boxesPerCarton: 9999, productCosts: productCosts(c) };
+  assert.deepEqual(saleCalc({ qty: 10, unitPrice: 14909, shipCost: 3000, product: "앰플" }, s), { revenue: 149090, cost: 59000, ship: 3000, profit: 87090 });
+  assert.equal(saleCalc({ qty: 10, unitPrice: 14909, shipCost: 0 }, s).cost, 0);
+  assert.deepEqual(parseCatalogs("깨진 값"), {});
+});

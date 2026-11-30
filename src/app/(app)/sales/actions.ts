@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import { canViewFinance } from "@/lib/finance";
 import { logAudit } from "@/lib/audit";
-import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINES, MDT_LINES_KEY, MDT_UNITS_KEY, parseCustomLines, parseUnits, settingsIdOf, toLine } from "@/lib/mudangtea";
+import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINES, MDT_CATALOG_KEY, MDT_LINES_KEY, MDT_UNITS_KEY, EMPTY_CATALOG, parseCatalogs, type MdtCatalog, parseCustomLines, parseUnits, settingsIdOf, toLine } from "@/lib/mudangtea";
 import { getSetting, setSetting } from "@/lib/settings";
 
 type Result = { ok: boolean; error?: string };
@@ -35,7 +35,10 @@ export type MdtKind = keyof typeof TABLES;
 // 구분(line)은 무당티가 아닐 때만 넣는다 — 0110 적용 전에도 기존 무당티 화면이 그대로 저장되게.
 const lineCol = (d: Record<string, unknown>) => (toLine(d.line) === MDT_DEFAULT_LINE ? {} : { line: toLine(d.line) });
 const LINE_HINT = "무당티 외 구분을 쓰려면 Supabase SQL Editor에서 supabase/migrations/0110_sales_lines.sql을 먼저 실행하세요.";
-const lineErr = (msg: string) => (/line/.test(msg) && /column|schema cache/i.test(msg) ? LINE_HINT : msg);
+const lineErr = (msg: string) =>
+  /column|schema cache/i.test(msg) && /product/.test(msg)
+    ? "판매 기록에 품목을 적으려면 Supabase SQL Editor에서 supabase/migrations/0111_sales_products.sql을 먼저 실행하세요."
+    : /line/.test(msg) && /column|schema cache/i.test(msg) ? LINE_HINT : msg;
 
 function toRow(kind: MdtKind, d: Record<string, unknown>): { row?: Record<string, unknown>; error?: string } {
   if (kind === "accounts") {
@@ -53,7 +56,7 @@ function toRow(kind: MdtKind, d: Record<string, unknown>): { row?: Record<string
   if (kind === "sales") {
     const saleDate = date(d.saleDate), qty = int(d.qty), unitPrice = int(d.unitPrice), accountId = txt(d.accountId);
     if (!saleDate || !accountId || !qty || qty <= 0 || unitPrice === null) return { error: "날짜·판매처·수량(1 이상)·판매가를 입력하세요." };
-    return { row: { sale_date: saleDate, account_id: accountId, lot_id: txt(d.lotId), qty, unit_price: unitPrice, ship_cost: int(d.shipCost), note: txt(d.note) } };
+    return { row: { sale_date: saleDate, account_id: accountId, lot_id: txt(d.lotId), qty, unit_price: unitPrice, ship_cost: int(d.shipCost), note: txt(d.note), ...(txt(d.product) ? { product: txt(d.product) } : {}) } };
   }
   const shipDate = date(d.shipDate), cost = int(d.cost);
   if (!shipDate || cost === null) return { error: "날짜와 배송비를 입력하세요." };
@@ -158,6 +161,21 @@ export async function saveMdtUnit(line: string, unit: string): Promise<Result> {
   const units = parseUnits(await getSetting(MDT_UNITS_KEY));
   await setSetting(MDT_UNITS_KEY, JSON.stringify({ ...units, [toLine(line)]: v }));
   await logAudit({ actorId: u.id, actorName: u.name, action: "updated", entity: "mudangtea", label: `${toLine(line)} 수량 단위 ${v}` });
+  revalidatePath("/sales");
+  return { ok: true };
+}
+
+/** 구분의 품목·판매 구성 표 저장(통째로 교체). 값은 parseCatalogs 규칙으로 정리해서 넣는다. */
+export async function saveMdtCatalog(line: string, catalog: MdtCatalog): Promise<Result> {
+  const u = await guard();
+  if (!u) return { ok: false, error: "권한이 없습니다." };
+  const l = toLine(line);
+  const all = parseCatalogs(await getSetting(MDT_CATALOG_KEY));
+  const clean = parseCatalogs(JSON.stringify({ [l]: catalog }))[l] ?? EMPTY_CATALOG;
+  const names = clean.products.map((p) => p.name);
+  if (new Set(names).size !== names.length) return { ok: false, error: "같은 이름의 품목이 있습니다." };
+  await setSetting(MDT_CATALOG_KEY, JSON.stringify({ ...all, [l]: clean }));
+  await logAudit({ actorId: u.id, actorName: u.name, action: "updated", entity: "mudangtea", label: `${l} 품목·판매 구성` });
   revalidatePath("/sales");
   return { ok: true };
 }

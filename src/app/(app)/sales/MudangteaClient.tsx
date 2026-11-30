@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
 import {
   MDT_STAGES, MDT_CHANNELS, MDT_SHIP_KINDS, MDT_OPEN_STAGES, MDT_LIVE_STAGES, MDT_LINE_DESC, MDT_DEFAULT_LINE, type MdtLine,
+  bundleCalc, EMPTY_CATALOG, type MdtCatalog,
   supplyExVat, autoShipCost, cartons, saleCalc, totals, lotSold, lotStock, daysUntil, expiryLevel, lastMonths,
   type MdtAccount, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment,
 } from "@/lib/mudangtea";
-import { saveMdt, deleteMdt, saveMdtSettings, addMdtLine, removeMdtLine, saveMdtUnit, type MdtKind } from "./actions";
+import { saveMdt, deleteMdt, saveMdtSettings, addMdtLine, removeMdtLine, saveMdtUnit, saveMdtCatalog, type MdtKind } from "./actions";
 
 // supabase/migrations/0099_mudangtea_distribution.sql 과 같은 내용
 const SETUP_SQL = `create table if not exists public.mdt_settings (
@@ -98,9 +99,9 @@ const useU = () => {
   return (t: string) => (unit === "박스" ? t : t.replaceAll("박스", unit));
 };
 
-type Tab = "overview" | "accounts" | "sales" | "lots" | "ship" | "settings";
+type Tab = "overview" | "accounts" | "catalog" | "sales" | "lots" | "ship" | "settings";
 const TABS: { key: Tab; label: string }[] = [
-  { key: "overview", label: "요약" }, { key: "accounts", label: "판매처·제안" }, { key: "sales", label: "판매 기록" },
+  { key: "overview", label: "요약" }, { key: "accounts", label: "판매처·제안" }, { key: "catalog", label: "품목·구성" }, { key: "sales", label: "판매 기록" },
   { key: "lots", label: "재고·유통기한" }, { key: "ship", label: "배송비" }, { key: "settings", label: "설정" },
 ];
 
@@ -112,7 +113,7 @@ interface Props {
   dbReady: boolean; today: string; isOwner: boolean; settings: MdtSettings | null;
   accounts: MdtAccount[]; lots: MdtLot[]; sales: MdtSale[]; shipments: MdtShipment[];
 }
-interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; units: Record<MdtLine, string>; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
+interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; units: Record<MdtLine, string>; catalogs: Record<MdtLine, MdtCatalog>; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
 
 export default function MudangteaClient(p: PageProps) {
   const router = useRouter();
@@ -191,13 +192,13 @@ export default function MudangteaClient(p: PageProps) {
         </div>
       )}
       <UnitCtx.Provider value={p.units[line] ?? "박스"}>
-        <Board key={line} line={line} dbReady today={p.today} isOwner={p.isOwner} {...cur} />
+        <Board key={line} line={line} catalog={p.catalogs[line] ?? EMPTY_CATALOG} dbReady today={p.today} isOwner={p.isOwner} {...cur} />
       </UnitCtx.Provider>
     </div>
   );
 }
 
-function Board({ line, today, isOwner, settings, accounts, lots, sales, shipments }: Props & { line: MdtLine }) {
+function Board({ line, catalog, today, isOwner, settings, accounts, lots, sales, shipments }: Props & { line: MdtLine; catalog: MdtCatalog }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [tab, setTab] = useState<Tab>("overview");
@@ -239,9 +240,9 @@ function Board({ line, today, isOwner, settings, accounts, lots, sales, shipment
       </div>
 
       {err && <div className="card" style={{ padding: 10, marginBottom: 12, color: "var(--owner)", background: "var(--owner-bg)" }}>{err}</div>}
-      {!settings?.supplyPriceIncl && (
+      {!settings?.supplyPriceIncl && !catalog.products.length && (
         <div className="card" style={{ padding: 10, marginBottom: 12, background: "var(--warn-bg)", color: "var(--warn)", fontSize: 13 }}>
-          가격 설정이 비어 있어 원가·이익이 0으로 계산됩니다. 설정 탭에서 공급가를 입력하세요.
+          원가 기준이 없어 원가·이익이 0으로 계산됩니다. 품목·구성 탭에서 품목 공급가를 넣거나 설정 탭에서 공급가를 입력하세요.
         </div>
       )}
 
@@ -249,21 +250,23 @@ function Board({ line, today, isOwner, settings, accounts, lots, sales, shipment
 
       {tab === "accounts" && (
         <Section title="판매처·제안" hint="누르면 수정" action={<button className="btn primary" onClick={() => open("accounts")}>+ 판매처 추가</button>}>
-          {editor?.kind === "accounts" && <Editor key={editor.id ?? "new"} kind="accounts" rec={accounts.find((a) => a.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("accounts", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("accounts", id), () => setEditor(null))} />}
+          {editor?.kind === "accounts" && <Editor key={editor.id ?? "new"} kind="accounts" rec={accounts.find((a) => a.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} products={catalog.products} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("accounts", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("accounts", id), () => setEditor(null))} />}
           <AccountsTable {...{ accounts, sales, settings, today }} onEdit={(id) => open("accounts", id)} />
         </Section>
       )}
 
+      {tab === "catalog" && <CatalogView catalog={catalog} settings={settings} pending={pending} onSave={(c) => run(saveMdtCatalog(line, c))} />}
+
       {tab === "sales" && (
         <Section title="판매 기록" hint="출고·정산 단위로 한 줄씩" action={<button className="btn primary" onClick={() => open("sales")}>+ 판매 기록 추가</button>}>
-          {editor?.kind === "sales" && <Editor key={editor.id ?? "new"} kind="sales" rec={sales.find((s) => s.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("sales", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("sales", id), () => setEditor(null))} />}
+          {editor?.kind === "sales" && <Editor key={editor.id ?? "new"} kind="sales" rec={sales.find((s) => s.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} products={catalog.products} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("sales", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("sales", id), () => setEditor(null))} />}
           <SalesTable {...{ sales, accounts, settings, accName, lotNo }} onEdit={(id) => open("sales", id)} />
         </Section>
       )}
 
       {tab === "lots" && (
         <Section title="재고·유통기한" hint="재고 = 입고 − 그 로트로 기록한 판매" action={<button className="btn primary" onClick={() => open("lots")}>+ 입고 로트 추가</button>}>
-          {editor?.kind === "lots" && <Editor key={editor.id ?? "new"} kind="lots" rec={lots.find((l) => l.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("lots", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("lots", id), () => setEditor(null))} />}
+          {editor?.kind === "lots" && <Editor key={editor.id ?? "new"} kind="lots" rec={lots.find((l) => l.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} products={catalog.products} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("lots", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("lots", id), () => setEditor(null))} />}
           <Table head={["로트(제조번호)", "입고일", "유통기한", "남은 기간", "입고", "판매", "재고", "메모"]} num={[4, 5, 6]} badge={3}
             empty="아직 입고 로트가 없습니다. '입고 로트 추가'로 제조번호·유통기한·입고 수량을 적어 주세요."
             rows={[...lots].sort((a, b) => (a.expiry || "9").localeCompare(b.expiry || "9")).map((l) => ({
@@ -275,7 +278,7 @@ function Board({ line, today, isOwner, settings, accounts, lots, sales, shipment
 
       {tab === "ship" && (
         <Section title="배송비" hint="판매 기록의 배송비 + 샘플·반품 등 따로 쓴 배송비" action={<button className="btn primary" onClick={() => open("shipments")}>+ 기타 배송비 추가</button>}>
-          {editor?.kind === "shipments" && <Editor key={editor.id ?? "new"} kind="shipments" rec={shipments.find((x) => x.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("shipments", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("shipments", id), () => setEditor(null))} />}
+          {editor?.kind === "shipments" && <Editor key={editor.id ?? "new"} kind="shipments" rec={shipments.find((x) => x.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} products={catalog.products} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("shipments", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("shipments", id), () => setEditor(null))} />}
           <ShipView {...{ sales, shipments, accName }} onEdit={(kind, id) => open(kind, id, kind === "sales" ? "sales" : "ship")} />
         </Section>
       )}
@@ -460,6 +463,61 @@ function ShipView({ sales, shipments, accName, onEdit }: { sales: MdtSale[]; shi
   );
 }
 
+/* ---------------- 품목·판매 구성 ---------------- */
+function CatalogView({ catalog, settings, pending, onSave }: { catalog: MdtCatalog; settings: MdtSettings | null; pending: boolean; onSave: (c: MdtCatalog) => void }) {
+  const unit = useContext(UnitCtx);
+  const [np, setNp] = useState({ name: "", cost: "" });
+  const [nb, setNb] = useState({ name: "", product: "", qty: "1", retail: "", price: "", supplyIncl: "" });
+  const [free, setFree] = useState(catalog.freeShipOver == null ? "" : String(catalog.freeShipOver));
+  const n = (v: string) => Number(String(v).replace(/,/g, "")) || 0;
+  const pct = (v: number | null) => (v === null ? "-" : `${(v * 100).toFixed(1)}%`);
+  const ship = settings?.shipPerCarton ?? null;
+  const del = (label: string, next: MdtCatalog) => { if (confirm(`${label} 지울까요?`)) onSave(next); };
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <Section title="품목·공급가" hint={`1${unit}당 공급가(VAT 별도). 판매 기록에서 품목을 고르면 이 값이 원가가 됩니다`}>
+        <Table head={["품목", "공급가(VAT 별도)", ""]} num={[1]} empty="아직 품목이 없습니다. 아래에서 품목 이름과 공급가를 추가하세요."
+          rows={catalog.products.map((p) => ({ key: p.name, cells: [<b key="n">{p.name}</b>, won(p.cost),
+            <button key="d" className="btn sm" disabled={pending} onClick={() => del(`품목 '${p.name}'을(를)`, { ...catalog, products: catalog.products.filter((x) => x.name !== p.name) })}>삭제</button>] }))} />
+        <form onSubmit={(e) => { e.preventDefault(); if (!np.name.trim()) return; onSave({ ...catalog, products: [...catalog.products.filter((x) => x.name !== np.name.trim()), { name: np.name.trim(), cost: n(np.cost) }] }); setNp({ name: "", cost: "" }); }}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          <input id="cat-p-name" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} placeholder="품목 이름" aria-label="품목 이름" style={{ ...inputStyle, flex: "1 1 150px", width: "auto" }} />
+          <input id="cat-p-cost" value={np.cost} onChange={(e) => setNp({ ...np, cost: e.target.value })} inputMode="numeric" placeholder="공급가(원)" aria-label="공급가" style={{ ...inputStyle, flex: "0 1 130px", width: "auto" }} />
+          <button className="btn" disabled={pending || !np.name.trim() || !np.cost.trim()}>품목 추가·수정</button>
+        </form>
+      </Section>
+
+      <Section title="판매 구성안" hint="주문 1건 기준, 마진은 VAT 별도. 본사 부담 배송비는 무료배송 기준 이상인 구성에만 빠집니다">
+        <Table head={["구성", "정상가", "판매가", "할인", "공급가(VAT 포함)", "공급률", "원가", "본사 배송비", "마진", "마진율", ""]} num={[1, 2, 3, 4, 5, 6, 7, 8, 9]}
+          empty="아직 판매 구성이 없습니다. 아래에서 구성을 추가하세요."
+          rows={catalog.bundles.map((b) => {
+            const c = bundleCalc(b, catalog, ship, settings?.vatRate ?? 0.1);
+            return { key: b.name, cells: [<span key="n"><b>{b.name}</b><div className="muted" style={{ fontSize: 12 }}>{b.product ? `${b.product} × ${b.qty}` : "품목 미지정"}</div></span>,
+              b.retail ? won(b.retail) : "-", won(b.price), pct(c.discount), won(b.supplyIncl), pct(c.supplyRate), c.cost === null ? "-" : won(c.cost), c.ship ? won(c.ship) : "고객 부담",
+              c.margin === null ? "-" : <b key="m" style={{ color: c.margin < 0 ? "var(--owner)" : undefined }}>{won(c.margin)}</b>, pct(c.marginRate),
+              <button key="d" className="btn sm" disabled={pending} onClick={() => del(`구성 '${b.name}'을(를)`, { ...catalog, bundles: catalog.bundles.filter((x) => x.name !== b.name) })}>삭제</button>] };
+          })} />
+        <form onSubmit={(e) => { e.preventDefault(); if (!nb.name.trim()) return; onSave({ ...catalog, bundles: [...catalog.bundles.filter((x) => x.name !== nb.name.trim()), { name: nb.name.trim(), product: nb.product, qty: n(nb.qty) || 1, retail: nb.retail.trim() ? n(nb.retail) : null, price: n(nb.price), supplyIncl: n(nb.supplyIncl) }] }); setNb({ name: "", product: "", qty: "1", retail: "", price: "", supplyIncl: "" }); }}
+          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, marginTop: 10 }}>
+          <input id="cat-b-name" value={nb.name} onChange={(e) => setNb({ ...nb, name: e.target.value })} placeholder="구성 이름" aria-label="구성 이름" style={inputStyle} />
+          <select id="cat-b-product" value={nb.product} onChange={(e) => setNb({ ...nb, product: e.target.value })} aria-label="품목" style={inputStyle}><option value="">품목 선택</option>{catalog.products.map((p) => <option key={p.name}>{p.name}</option>)}</select>
+          <input id="cat-b-qty" value={nb.qty} onChange={(e) => setNb({ ...nb, qty: e.target.value })} inputMode="numeric" placeholder="수량" aria-label="수량" style={inputStyle} />
+          <input id="cat-b-retail" value={nb.retail} onChange={(e) => setNb({ ...nb, retail: e.target.value })} inputMode="numeric" placeholder="정상가" aria-label="정상가" style={inputStyle} />
+          <input id="cat-b-price" value={nb.price} onChange={(e) => setNb({ ...nb, price: e.target.value })} inputMode="numeric" placeholder="판매가" aria-label="판매가" style={inputStyle} />
+          <input id="cat-b-supply" value={nb.supplyIncl} onChange={(e) => setNb({ ...nb, supplyIncl: e.target.value })} inputMode="numeric" placeholder="공급가(VAT 포함)" aria-label="공급가(VAT 포함)" style={inputStyle} />
+          <button className="btn" disabled={pending || !nb.name.trim() || !nb.price.trim() || !nb.supplyIncl.trim()}>구성 추가·수정</button>
+        </form>
+        <form onSubmit={(e) => { e.preventDefault(); onSave({ ...catalog, freeShipOver: free.trim() ? n(free) : null }); }} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12, fontSize: 13 }}>
+          <label htmlFor="cat-free">무료배송 기준(판매가, 원)</label>
+          <input id="cat-free" value={free} onChange={(e) => setFree(e.target.value)} inputMode="numeric" placeholder="없음" style={{ ...inputStyle, width: 130 }} />
+          <button className="btn sm" disabled={pending}>저장</button>
+          <span className="muted">배송비(1건당) {ship ? won(ship) : "미설정 — 설정 탭에서 입력"}</span>
+        </form>
+      </Section>
+    </div>
+  );
+}
+
 /* ---------------- editor ---------------- */
 type Field = { key: string; label: string; type: "text" | "number" | "date" | "select" | "account" | "lot" | "textarea"; req?: boolean; opts?: readonly string[]; full?: boolean };
 const FIELDS: Record<MdtKind, Field[]> = {
@@ -489,13 +547,15 @@ const FIELDS: Record<MdtKind, Field[]> = {
 };
 const TITLE: Record<MdtKind, string> = { accounts: "판매처", sales: "판매 기록", lots: "입고 로트", shipments: "기타 배송비" };
 
-function Editor({ kind, rec, accounts, lots, settings, today, pending, onClose, onSave, onDelete }: {
+function Editor({ kind, rec, accounts, lots, settings, today, pending, products, onClose, onSave, onDelete }: {
+  products: { name: string; cost: number }[];
   kind: MdtKind; rec: Record<string, unknown> | MdtAccount | MdtSale | MdtLot | MdtShipment | null; accounts: MdtAccount[]; lots: MdtLot[];
   settings: MdtSettings | null; today: string; pending: boolean; onClose: () => void; onSave: (d: Record<string, unknown>) => void; onDelete: (id: string) => void;
 }) {
   const u = useU();
   const defaults: Record<string, unknown> = kind === "sales" ? { saleDate: today } : kind === "shipments" ? { shipDate: today, kind: "샘플" } : kind === "accounts" ? { stage: "발굴", channel: MDT_CHANNELS[0] } : {};
-  const init = Object.fromEntries(FIELDS[kind].map((f) => [f.key, (rec as Record<string, unknown> | null)?.[f.key] ?? defaults[f.key] ?? ""]));
+  const fields = kind === "sales" && products.length ? [...FIELDS.sales.slice(0, 2), { key: "product", label: "품목", type: "select", opts: ["", ...products.map((p) => p.name)] } as Field, ...FIELDS.sales.slice(2)] : FIELDS[kind];
+  const init = Object.fromEntries(fields.map((f) => [f.key, (rec as Record<string, unknown> | null)?.[f.key] ?? defaults[f.key] ?? ""]));
   const [f, setF] = useState<Record<string, unknown>>(init);
   const [shipAuto, setShipAuto] = useState(kind === "sales" && !rec);
   const [armed, setArmed] = useState(false);
@@ -510,7 +570,7 @@ function Editor({ kind, rec, accounts, lots, settings, today, pending, onClose, 
     setF(next);
   };
   const num = (v: unknown) => (v === "" || v == null ? null : Number(String(v).replace(/,/g, "")));
-  const calc = kind === "sales" ? saleCalc({ qty: num(f.qty) ?? 0, unitPrice: num(f.unitPrice) ?? 0, shipCost: num(f.shipCost) }, settings) : null;
+  const calc = kind === "sales" ? saleCalc({ qty: num(f.qty) ?? 0, unitPrice: num(f.unitPrice) ?? 0, shipCost: num(f.shipCost), product: String(f.product ?? "") || undefined }, settings) : null;
   const ct = kind === "sales" ? cartons(num(f.qty) ?? 0, settings) : null;
   const recId = (rec as { id?: string } | null)?.id;
 
@@ -518,7 +578,7 @@ function Editor({ kind, rec, accounts, lots, settings, today, pending, onClose, 
     <form onSubmit={(e) => { e.preventDefault(); onSave(f); }}
       style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px 12px", padding: 14, marginBottom: 14, border: "1px dashed var(--accent)", borderRadius: 10, background: "var(--accent-bg)" }}>
       <b style={{ gridColumn: "1 / -1" }}>{TITLE[kind]} {rec ? "수정" : "추가"}</b>
-      {FIELDS[kind].map((fd) => (
+      {fields.map((fd) => (
         <label key={fd.key} style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--ink-2)", gridColumn: fd.full ? "1 / -1" : undefined }}>
           {u(fd.label)}{fd.req ? " *" : ""}
           <FieldInput fd={fd} value={String(f[fd.key] ?? "")} onChange={(v) => set(fd.key, v)} accounts={accounts} lots={lots} />
@@ -526,7 +586,7 @@ function Editor({ kind, rec, accounts, lots, settings, today, pending, onClose, 
       ))}
       {calc && (
         <div style={{ gridColumn: "1 / -1", fontSize: 13 }}>
-          {settings?.supplyPriceIncl ? <>매출 <b>{won(calc.revenue)}</b> − 원가 {won(calc.cost)} − 배송비 {won(calc.ship)}{ct ? ` · ${ct}건(카톤)` : ""} = 이익 <b>{won(calc.profit)}</b> <span className="muted">(VAT 별도)</span></> : <span className="muted">설정에서 공급가를 입력하면 원가·이익이 계산됩니다.</span>}
+          {settings?.supplyPriceIncl || calc.cost > 0 ? <>매출 <b>{won(calc.revenue)}</b> − 원가 {won(calc.cost)} − 배송비 {won(calc.ship)}{ct ? ` · ${ct}건(카톤)` : ""} = 이익 <b>{won(calc.profit)}</b> <span className="muted">(VAT 별도)</span></> : <span className="muted">설정에서 공급가를 입력하면 원가·이익이 계산됩니다.</span>}
         </div>
       )}
       <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, flexWrap: "wrap" }}>

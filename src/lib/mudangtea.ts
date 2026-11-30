@@ -62,6 +62,8 @@ export interface MdtSettings {
   retailPrice: number | null;
   shipPerCarton: number | null;
   boxesPerCarton: number | null;
+  /** 품목별 공급가(VAT 별도). 판매 기록에 품목이 적혀 있으면 이 값으로 원가를 잡는다. */
+  productCosts?: Record<string, number>;
 }
 export interface MdtAccount {
   id: string; name: string; channel: string; stage: string; dealType: string; salePrice: number | null;
@@ -69,7 +71,7 @@ export interface MdtAccount {
 }
 export interface MdtLot { id: string; lotNo: string; receivedDate: string; expiry: string; qtyIn: number; note: string; line?: MdtLine }
 export interface MdtSale {
-  id: string; saleDate: string; accountId: string; lotId: string; qty: number; unitPrice: number; shipCost: number | null; note: string;
+  id: string; saleDate: string; accountId: string; lotId: string; qty: number; unitPrice: number; shipCost: number | null; note: string; product?: string;
 }
 export interface MdtShipment { id: string; shipDate: string; kind: string; accountId: string; cost: number; note: string; line?: MdtLine }
 
@@ -89,9 +91,9 @@ export function cartons(qty: number, s: MdtSettings | null): number | null {
   return Math.ceil(qty / s.boxesPerCarton);
 }
 
-export function saleCalc(sale: Pick<MdtSale, "qty" | "unitPrice" | "shipCost">, s: MdtSettings | null) {
+export function saleCalc(sale: Pick<MdtSale, "qty" | "unitPrice" | "shipCost"> & { product?: string }, s: MdtSettings | null) {
   const revenue = (sale.qty || 0) * (sale.unitPrice || 0);
-  const unitCost = supplyExVat(s) ?? 0;
+  const unitCost = (sale.product ? s?.productCosts?.[sale.product] : undefined) ?? supplyExVat(s) ?? 0;
   const cost = Math.round((sale.qty || 0) * unitCost); // 판매 1건 단위로 원 미만 반올림
   const ship = sale.shipCost || 0;
   return { revenue, cost, ship, profit: revenue - cost - ship };
@@ -138,4 +140,51 @@ export function lastMonths(today: string, n: number): string[] {
     out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   }
   return out;
+}
+
+/* ---------------- 품목·판매 구성(구분별, app_settings 'mdt_catalog') ---------------- */
+export const MDT_CATALOG_KEY = "mdt_catalog";
+/** 품목: 이름과 공급가(1개당, VAT 별도). */
+export interface MdtProduct { name: string; cost: number }
+/** 판매 구성: 어떤 품목 몇 개를 얼마에 파는지. 공급가는 판매처에 넘기는 값(VAT 포함). */
+export interface MdtBundle { name: string; product: string; qty: number; retail: number | null; price: number; supplyIncl: number }
+export interface MdtCatalog { products: MdtProduct[]; bundles: MdtBundle[]; freeShipOver: number | null }
+export const EMPTY_CATALOG: MdtCatalog = { products: [], bundles: [], freeShipOver: null };
+
+const pos = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(n) : null; };
+export function parseCatalogs(raw: string | null | undefined): Record<string, MdtCatalog> {
+  let o: unknown;
+  try { o = JSON.parse(raw || "{}"); } catch { return {}; }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return {};
+  const out: Record<string, MdtCatalog> = {};
+  for (const [line, v] of Object.entries(o as Record<string, Record<string, unknown>>)) {
+    if (!v || typeof v !== "object") continue;
+    const products = (Array.isArray(v.products) ? v.products : [])
+      .map((p: Record<string, unknown>) => ({ name: String(p?.name ?? "").trim().slice(0, 30), cost: pos(p?.cost) }))
+      .filter((p): p is MdtProduct => !!p.name && p.cost !== null);
+    const bundles = (Array.isArray(v.bundles) ? v.bundles : [])
+      .map((b: Record<string, unknown>) => ({ name: String(b?.name ?? "").trim().slice(0, 40), product: String(b?.product ?? "").trim(), qty: pos(b?.qty) || 1, retail: pos(b?.retail), price: pos(b?.price), supplyIncl: pos(b?.supplyIncl) }))
+      .filter((b): b is MdtBundle => !!b.name && b.price !== null && b.supplyIncl !== null);
+    out[line] = { products, bundles, freeShipOver: pos(v.freeShipOver) };
+  }
+  return out;
+}
+export const productCosts = (c: MdtCatalog | undefined): Record<string, number> => Object.fromEntries((c?.products ?? []).map((p) => [p.name, p.cost]));
+
+/**
+ * 판매 구성 1건의 손익(VAT 별도). 공급가 ÷ (1+부가세율) − 품목 공급가 × 수량 − 본사 부담 배송비.
+ * 배송비는 판매가가 무료배송 기준 이상일 때만 본사가 낸다(그 아래는 고객 부담).
+ */
+export function bundleCalc(b: MdtBundle, c: MdtCatalog, shipPerOrder: number | null, vatRate = 0.1) {
+  const supplyEx = Math.round(b.supplyIncl / (1 + vatRate));
+  const unit = c.products.find((p) => p.name === b.product)?.cost ?? null;
+  const cost = unit === null ? null : unit * b.qty;
+  const ship = c.freeShipOver !== null && b.price >= c.freeShipOver ? shipPerOrder ?? 0 : 0;
+  const margin = cost === null ? null : supplyEx - cost - ship;
+  return {
+    supplyEx, cost, ship, margin,
+    marginRate: margin === null || !supplyEx ? null : margin / supplyEx,
+    discount: b.retail ? 1 - b.price / b.retail : null,
+    supplyRate: b.price ? supplyEx / b.price : null,
+  };
 }

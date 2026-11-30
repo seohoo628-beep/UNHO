@@ -4,7 +4,7 @@ import { canViewFinance } from "@/lib/finance";
 import { seoulToday } from "@/lib/time";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSetting } from "@/lib/settings";
-import { MDT_LINES_KEY, MDT_UNITS_KEY, allLines, parseUnits, unitOf, parseCustomLines, settingsIdOf, toLine, type MdtAccount, type MdtLine, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment } from "@/lib/mudangtea";
+import { MDT_CATALOG_KEY, MDT_LINES_KEY, MDT_UNITS_KEY, EMPTY_CATALOG, parseCatalogs, productCosts, type MdtCatalog, allLines, parseUnits, unitOf, parseCustomLines, settingsIdOf, toLine, type MdtAccount, type MdtLine, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment } from "@/lib/mudangtea";
 import MudangteaClient from "./MudangteaClient";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export default async function Page() {
   const lotRows: MdtLot[] = (lots.data ?? []).map((r) => ({ id: r.id, lotNo: s(r.lot_no), receivedDate: s(r.received_date), expiry: s(r.expiry), qtyIn: Number(r.qty_in) || 0, note: s(r.note), line: toLine(r.line) }));
   const saleRows: MdtSale[] = (sales.data ?? []).map((r) => ({
     id: r.id, saleDate: s(r.sale_date), accountId: s(r.account_id), lotId: s(r.lot_id), qty: Number(r.qty) || 0,
-    unitPrice: Number(r.unit_price) || 0, shipCost: n(r.ship_cost), note: s(r.note),
+    unitPrice: Number(r.unit_price) || 0, shipCost: n(r.ship_cost), note: s(r.note), product: s(r.product),
   }));
   const shipRows: MdtShipment[] = (ships.data ?? []).map((r) => ({ id: r.id, shipDate: s(r.ship_date), kind: s(r.kind), accountId: s(r.account_id), cost: Number(r.cost) || 0, note: s(r.note), line: toLine(r.line) }));
 
@@ -56,8 +56,16 @@ export default async function Page() {
   const lines = allLines(customLines, [...accounts, ...lotRows, ...shipRows].map((x) => x.line ?? "무당티"));
   const savedUnits = parseUnits(await getSetting(MDT_UNITS_KEY).catch(() => null));
   const units = Object.fromEntries(lines.map((l) => [l, unitOf(l, savedUnits)])) as Record<MdtLine, string>;
+  const savedCatalogs = parseCatalogs(await getSetting(MDT_CATALOG_KEY).catch(() => null));
+  const catalogs = Object.fromEntries(lines.map((l) => [l, savedCatalogs[l] ?? EMPTY_CATALOG])) as Record<MdtLine, MdtCatalog>;
+  // 품목 공급가가 있으면 가격 설정이 비어 있어도 원가 계산에 쓰이게 설정에 실어 보낸다.
   const settingsByLine = Object.fromEntries(
-    lines.map((l) => [l, toSettings(stRows.find((r) => r.id === settingsIdOf(l)))])
+    lines.map((l) => {
+      const base = toSettings(stRows.find((r) => r.id === settingsIdOf(l)));
+      const costs = productCosts(catalogs[l]);
+      if (!Object.keys(costs).length) return [l, base];
+      return [l, { ...(base ?? { supplyPriceIncl: null, vatRate: 0.1, retailPrice: null, shipPerCarton: null, boxesPerCarton: null }), productCosts: costs }];
+    })
   ) as Record<MdtLine, MdtSettings | null>;
 
   return (
@@ -68,6 +76,7 @@ export default async function Page() {
       lines={lines}
       customLines={customLines}
       units={units}
+      catalogs={catalogs}
       settingsByLine={settingsByLine}
       linesReady={linesReady}
       accounts={accounts}

@@ -534,7 +534,7 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
               <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· {rows.length}건</span>
             </button>
             {!isCol && (
-            <div className="todo-cards" style={{ padding: 10 }}>
+            <div className="todo-cards dense" style={{ padding: 10 }}>
               {rows.map((i, idx) => (
                 <div
                   key={i.id}
