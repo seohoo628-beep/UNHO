@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+html,body{background:transparent}
+.base{position:absolute;inset:0;background:#101318;opacity:0;animation:fin .25s linear 2.55s both}
+.bg,.shade{animation:none;opacity:0}
+.bg{animation:fin2 .25s linear 2.55s both}.shade{animation:fin .25s linear 2.55s both}
+@keyframes fin{to{opacity:1}}@keyframes fin2{to{opacity:.32}}
+.scrim{position:absolute;inset:0;background:linear-gradient(rgba(8,10,14,.55),rgba(8,10,14,.25) 40%,rgba(8,10,14,.8));opacity:1;animation:fout .25s linear 2.55s both}
+@keyframes fout{to{opacity:0}}
+.t0{font-family:PX;font-size:112px;line-height:1.2;letter-spacing:-.03em;text-align:center;text-shadow:0 6px 30px rgba(0,0,0,.7)}
+.plate{position:absolute;left:50%;top:760px;width:360px;height:360px;margin-left:-180px;border-radius:50%;background:radial-gradient(circle,#f4ecdc 0 120px,#d9cdb6 121px 150px,#f4ecdc 151px);box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.plate:after{content:"";position:absolute;left:-30px;right:-30px;top:50%;height:16px;margin-top:-8px;background:#ff6b5e;border-radius:8px;transform:rotate(-38deg) scaleX(0);animation:slash .35s ease calc(var(--st) + 1.3s) both}
+@keyframes slash{to{transform:rotate(-38deg) scaleX(1)}}
+.floor{position:absolute;left:110px;right:110px;top:560px;height:800px;border:4px solid rgba(255,255,255,.18);border-radius:30px;background:rgba(255,255,255,.04)}
+.pt{position:absolute;width:190px;margin-left:-95px;text-align:center;font-family:PB;font-size:34px;color:#c9c3b6;opacity:0;animation:pop .4s cubic-bezier(.3,1.6,.5,1) calc(var(--st) + var(--d)) both}
+.pt i{display:block;width:92px;height:92px;margin:0 auto 12px;border-radius:50%;background:#FFD970;color:#15171c;font-style:normal;font-family:PX;font-size:44px;line-height:92px;box-shadow:0 0 30px rgba(255,217,112,.5)}
+svg.path{position:absolute;left:110px;top:560px;width:860px;height:800px;overflow:visible}
+svg.path path{fill:none;stroke:#FFD970;stroke-width:10;stroke-linecap:round;stroke-dasharray:22 20}
+.draw{stroke-dasharray:2200 !important;stroke-dashoffset:2200;animation:draw var(--dur) linear calc(var(--st) + var(--d)) both}
+@keyframes draw{to{stroke-dashoffset:0}}
+.block{position:absolute;left:50%;top:880px;width:230px;height:230px;margin-left:-115px;border-radius:50%;background:#ff6b5e;color:#fff;font-family:PX;font-size:150px;line-height:222px;text-align:center;box-shadow:0 0 60px rgba(255,107,94,.6);opacity:0;animation:pop .4s cubic-bezier(.3,1.6,.5,1) calc(var(--st) + .55s) both}
+.gray{filter:grayscale(1) brightness(.6)}
+.q{position:absolute;left:50%;top:820px;width:300px;height:300px;margin-left:-150px;border-radius:50%;border:10px solid #FFD970;color:#FFD970;font-family:PX;font-size:200px;line-height:280px;text-align:center}
+</style></head><body><div class="base"></div><div class="bg"></div><div class="shade"></div><div class="scrim"></div>
+<div class="brand">최운호 <b>|</b> 매장 매출 진단</div>
+
+<section class="s" style="--st:0s;--ln:2.75s"><div class="cap" style="top:620px">
+  <div class="t0 r" style="--d:0s">맛은 자신 있는데,</div>
+  <div class="t0 r y" style="--d:.95s;margin-top:20px">왜 손님이<br>없을까요?</div></div></section>
+
+<section class="s" style="--st:2.75s;--ln:3.5s">
+  <div class="cap" style="top:300px"><div class="t2 r" style="--d:.1s">제가 매장 들어가면</div><div class="t1 r" style="--d:1.2s;margin-top:24px"><span class="rd">음식</span>보다 <span class="y">먼저 보는 게</span><br>있습니다</div></div>
+  <div class="plate pop" style="--d:.5s"></div></section>
+
+<section class="s" style="--st:6.25s;--ln:4.4s">
+  <div class="cap" style="top:270px"><div class="t2 r" style="--d:.05s">손님이 들어와서 <span class="y">나갈 때까지의</span></div><div class="t1 r y" style="--d:3.1s;margin-top:14px">길</div></div>
+  <div class="floor"></div>
+  <svg class="path" viewBox="0 0 860 800"><path class="draw" style="--d:.5s;--dur:2.8s" d="M430 760 L430 600 Q430 480 300 440 L200 400 Q150 300 300 250 L560 200 Q700 240 690 400 L680 560 Q660 700 560 760"/></svg>
+  <div class="pt" style="left:540px;top:1255px;--d:.3s"><i>1</i>들어와서</div>
+  <div class="pt" style="left:300px;top:900px;--d:1.15s"><i>2</i>앉고</div>
+  <div class="pt" style="left:670px;top:714px;--d:1.65s"><i>3</i>주문하고</div>
+  <div class="pt" style="left:790px;top:1074px;--d:2.3s"><i>4</i>나갈 때</div></section>
+
+<section class="s" style="--st:10.65s;--ln:3.2s">
+  <div class="cap" style="top:300px"><div class="t1 r" style="--d:.05s">여기가 <span class="rd">막히면</span></div></div>
+  <div class="floor gray"></div>
+  <svg class="path gray" viewBox="0 0 860 800"><path d="M430 760 L430 600 Q430 480 300 440 L200 400 Q150 300 300 250"/></svg>
+  <div class="block">✕</div>
+  <div class="cap" style="top:1450px"><div class="t2 r" style="--d:1.0s">맛이 좋아도</div><div class="t1 r rd" style="--d:1.75s;margin-top:10px">다시 안 옵니다</div></div></section>
+
+<section class="s" style="--st:13.85s;--ln:1.95s">
+  <div class="cap" style="top:360px"><div class="t1 r" style="--d:.05s">내 매장은<br><span class="y">어디가 막혀 있는지</span></div></div>
+  <div class="q pop" style="--d:.5s">?</div></section>
+
+<section class="s last" style="--st:15.8s;--ln:4.7s">
+  <div class="cap" style="top:560px"><div class="t1 r" style="--d:.05s">댓글에 <span class="y">'진단'</span><br>남기시면</div><div class="t2 r" style="--d:1.75s;margin-top:40px">매장 점검표 보내드릴게요</div></div>
+  <div class="cta pop" style="--d:2.4s">댓글에 '진단'<small>팔로우하고 남기시면 점검표를 DM으로 보내드려요</small></div></section>
+</body></html>
