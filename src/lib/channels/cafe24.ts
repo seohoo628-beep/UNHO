@@ -7,8 +7,9 @@ import { readKeys } from "./config";
  * 인증은 OAuth: 대표가 /api/cafe24/start 에서 한 번 승인하면 refresh token 을 app_settings 에 두고,
  * access token(약 2시간)이 끝나면 자동으로 다시 받는다. refresh token 은 쓸 때마다 새 값으로 바뀌므로 매번 저장한다.
  */
-export const CAFE24_API_VERSION = "2025-06-01";
+export const CAFE24_API_VERSION = "2026-06-01";
 export const CAFE24_SCOPE = "mall.read_order";
+const MARKET_PLACES = new Set(["shopn", "coupang"]);
 const base = (mall: string) => `https://${mall}.cafe24api.com/api/v2`;
 const basic = (id: string, secret: string) => "Basic " + Buffer.from(`${id}:${secret}`).toString("base64");
 
@@ -16,7 +17,8 @@ async function saveTokens(j: Record<string, unknown>) {
   if (!j.access_token || !j.refresh_token) throw new Error("카페24 토큰 응답에 access_token·refresh_token 이 없습니다.");
   await setSetting("cafe24_access_token", String(j.access_token));
   await setSetting("cafe24_refresh_token", String(j.refresh_token));
-  await setSetting("cafe24_access_expires", String(j.expires_at ?? new Date(Date.now() + 110 * 60000).toISOString()));
+  // 응답의 expires_at 은 시간대 표시가 없는 한국 시각이라 그대로 쓰면 9시간 어긋난다. 발급 시점 + 110분으로 직접 잡는다.
+  await setSetting("cafe24_access_expires", new Date(Date.now() + 110 * 60000).toISOString());
 }
 
 /** 승인 코드 → 토큰 저장. /api/cafe24/callback 에서 부른다. */
@@ -52,6 +54,8 @@ export const cafe24: Fetcher = {
       for (const o of orders) {
         const when = String(o.payment_date ?? o.order_date ?? "");
         if (!when) continue;
+        // 마켓 연동 주문(스마트스토어·쿠팡)이 카페24 주문 목록에도 들어온다. 각 채널에서 따로 읽으므로 여기서는 뺀다.
+        if (MARKET_PLACES.has(String(o.order_place_id ?? "").toLowerCase()) || MARKET_PLACES.has(String(o.market_id ?? "").toLowerCase())) continue;
         const items = (o.items ?? []) as Record<string, any>[];
         const first = String(items[0]?.product_name ?? "주문");
         lines.push({

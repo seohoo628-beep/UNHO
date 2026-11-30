@@ -36,3 +36,8 @@ test("채널 매출: 쿠팡 서명 — signed-date 형식과 서명 대상(날�
   const sig = createHmac("sha256", "SK").update("261201T030405Z" + "GET" + "/v2/x/ordersheets" + "status=ACCEPT").digest("hex");
   assert.equal(h, `CEA algorithm=HmacSHA256, access-key=AK, signed-date=261201T030405Z, signature=${sig}`);
 });
+
+test("채널 매출: 쿠팡 금액 — v5 객체와 예전 숫자 둘 다 읽는다", async () => {
+  const { money } = await import("../src/lib/channels/coupang");
+  assert.deepEqual([money({ currencyCode: "KRW", units: 19900, nanos: 0 }), money(19900), money("19900"), money(null), money(undefined)], [19900, 19900, 19900, 0, 0]);
+});
