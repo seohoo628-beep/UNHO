@@ -426,6 +426,13 @@ create unique index if not exists ledger_entries_recurring_uniq on public.ledger
     checks: [{ kind: "column", table: "todos", column: "source_todo_id" }],
     sql: `-- supabase/migrations/0108_ai_dispatch.sql 전체를 SQL Editor에서 실행하세요.`,
   },
+  {
+    id: "0109",
+    name: "급상승 키워드",
+    feature: "기준 키워드 검색수 매일 저장, 일주일 전 대비 급상승 키워드 알림",
+    checks: [{ kind: "table", table: "keyword_seeds" }, { kind: "table", table: "keyword_snapshots" }],
+    sql: `-- supabase/migrations/0109_keyword_trends.sql 전체를 SQL Editor에서 실행하세요.`,
+  },
 ];
 
 export type MigrationStatus = { def: MigrationDef; applied: boolean };

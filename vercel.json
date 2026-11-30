@@ -30,6 +30,10 @@
     {
       "path": "/api/cron/notion-ceo-todos",
       "schedule": "20 * * * *"
+    },
+    {
+      "path": "/api/cron/keyword-trends",
+      "schedule": "40 22 * * *"
     }
   ],
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)harubareun' ':(exclude)docs' ':(exclude)projects' ':(exclude).claude' ':(exclude).codex' ':(exclude)*.md'"

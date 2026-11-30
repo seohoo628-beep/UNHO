@@ -55,6 +55,7 @@ export const FOLDER_GROUPS: FolderGroup[] = [
       { href: "/thai-content", label: "🇹🇭 태국 숏폼 채널", desc: "틱톡·숏츠·릴스 매일 기획안·촬영 구도" },
       { href: "/promotions", label: "🎉 이벤트·프로모션" },
       { href: "/product-dev", label: "🧪 제품개발" },
+      { href: "/keywords", label: "📈 급상승 키워드", desc: "네이버 검색수 매일 저장·일주일 전 대비 급등 알림" },
       { href: "/mall-links", label: "🛍 자사몰·광고채널" },
       { href: "/sinmi", label: "🍚 신미집 관리", newTab: true },
       { href: "/daeun", label: "🐄 대운목장 관리", newTab: true },
