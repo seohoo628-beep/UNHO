@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import { canViewFinance } from "@/lib/finance";
 import { logAudit } from "@/lib/audit";
-import { MDT_STAGES, MDT_SHIP_KINDS } from "@/lib/mudangtea";
+import { MDT_STAGES, MDT_SHIP_KINDS, MDT_DEFAULT_LINE, MDT_LINE_SETTINGS_ID, toLine } from "@/lib/mudangtea";
 
 type Result = { ok: boolean; error?: string };
 
@@ -31,18 +31,23 @@ const TABLES = {
 } as const;
 export type MdtKind = keyof typeof TABLES;
 
+// 구분(line)은 무당티가 아닐 때만 넣는다 — 0110 적용 전에도 기존 무당티 화면이 그대로 저장되게.
+const lineCol = (d: Record<string, unknown>) => (toLine(d.line) === MDT_DEFAULT_LINE ? {} : { line: toLine(d.line) });
+const LINE_HINT = "주비·기타 유통을 쓰려면 Supabase SQL Editor에서 supabase/migrations/0110_sales_lines.sql을 먼저 실행하세요.";
+const lineErr = (msg: string) => (/line/.test(msg) && /column|schema cache/i.test(msg) ? LINE_HINT : msg);
+
 function toRow(kind: MdtKind, d: Record<string, unknown>): { row?: Record<string, unknown>; error?: string } {
   if (kind === "accounts") {
     const name = txt(d.name);
     if (!name) return { error: "판매처명을 입력하세요." };
     const stage = (MDT_STAGES as readonly string[]).includes(String(d.stage)) ? String(d.stage) : "발굴";
     const dealType = d.dealType === "사입" || d.dealType === "위탁" ? d.dealType : null;
-    return { row: { name, channel: txt(d.channel), stage, deal_type: dealType, sale_price: int(d.salePrice), contact: txt(d.contact), next_action: txt(d.nextAction), next_date: date(d.nextDate), note: txt(d.note) } };
+    return { row: { name, channel: txt(d.channel), stage, deal_type: dealType, sale_price: int(d.salePrice), contact: txt(d.contact), next_action: txt(d.nextAction), next_date: date(d.nextDate), note: txt(d.note), ...lineCol(d) } };
   }
   if (kind === "lots") {
     const lotNo = txt(d.lotNo), expiry = date(d.expiry), qtyIn = int(d.qtyIn);
     if (!lotNo || !expiry || !qtyIn || qtyIn <= 0) return { error: "로트(제조번호)·유통기한·입고 수량(1 이상)을 입력하세요." };
-    return { row: { lot_no: lotNo, received_date: date(d.receivedDate), expiry, qty_in: qtyIn, note: txt(d.note) } };
+    return { row: { lot_no: lotNo, received_date: date(d.receivedDate), expiry, qty_in: qtyIn, note: txt(d.note), ...lineCol(d) } };
   }
   if (kind === "sales") {
     const saleDate = date(d.saleDate), qty = int(d.qty), unitPrice = int(d.unitPrice), accountId = txt(d.accountId);
@@ -52,7 +57,7 @@ function toRow(kind: MdtKind, d: Record<string, unknown>): { row?: Record<string
   const shipDate = date(d.shipDate), cost = int(d.cost);
   if (!shipDate || cost === null) return { error: "날짜와 배송비를 입력하세요." };
   const kindV = (MDT_SHIP_KINDS as readonly string[]).includes(String(d.kind)) ? String(d.kind) : "기타";
-  return { row: { ship_date: shipDate, kind: kindV, account_id: txt(d.accountId), cost, note: txt(d.note) } };
+  return { row: { ship_date: shipDate, kind: kindV, account_id: txt(d.accountId), cost, note: txt(d.note), ...lineCol(d) } };
 }
 
 const LABEL: Record<MdtKind, string> = { accounts: "판매처", lots: "입고 로트", sales: "판매 기록", shipments: "기타 배송비" };
@@ -68,7 +73,7 @@ export async function saveMdt(kind: MdtKind, id: string | null, data: Record<str
   const res = id
     ? await supabase.from(table).update({ ...row, updated_at: new Date().toISOString() }).eq("id", id)
     : await supabase.from(table).insert({ ...row, created_by: u.id });
-  if (res.error) return { ok: false, error: res.error.message };
+  if (res.error) return { ok: false, error: lineErr(res.error.message) };
   await logAudit({ actorId: u.id, actorName: u.name, action: id ? "updated" : "created", entity: "mudangtea", label: `${LABEL[kind]} ${String(row.name ?? row.lot_no ?? row.sale_date ?? row.ship_date ?? "")}` });
   revalidatePath("/mudangtea");
   return { ok: true };
@@ -96,7 +101,7 @@ export async function saveMdtSettings(data: Record<string, unknown>): Promise<Re
   if (!u || u.role !== "owner") return { ok: false, error: "가격 설정은 대표 계정만 바꿀 수 있습니다." };
   const vat = Number(data.vatRate);
   const row = {
-    id: "main",
+    id: MDT_LINE_SETTINGS_ID[toLine(data.line)],
     supply_price_incl: int(data.supplyPriceIncl),
     vat_rate: Number.isFinite(vat) && vat >= 0 && vat < 1 ? vat : 0.1,
     retail_price: int(data.retailPrice),

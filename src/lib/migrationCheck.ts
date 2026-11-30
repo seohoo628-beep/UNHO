@@ -433,6 +433,13 @@ create unique index if not exists ledger_entries_recurring_uniq on public.ledger
     checks: [{ kind: "table", table: "keyword_seeds" }, { kind: "table", table: "keyword_snapshots" }],
     sql: `-- supabase/migrations/0109_keyword_trends.sql 전체를 SQL Editor에서 실행하세요.`,
   },
+  {
+    id: "0110",
+    name: "영업현황 구분(주비·무당티·기타 유통)",
+    feature: "영업현황에서 주비·기타 유통 판매처·재고 저장, 급상승 키워드 기준 키워드 교체",
+    checks: [{ kind: "column", table: "mdt_accounts", column: "line" }],
+    sql: `-- supabase/migrations/0110_sales_lines.sql 전체를 SQL Editor에서 실행하세요.`,
+  },
 ];
 
 export type MigrationStatus = { def: MigrationDef; applied: boolean };

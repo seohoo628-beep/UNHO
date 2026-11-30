@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
 import {
-  MDT_STAGES, MDT_CHANNELS, MDT_SHIP_KINDS, MDT_OPEN_STAGES, MDT_LIVE_STAGES,
+  MDT_STAGES, MDT_CHANNELS, MDT_SHIP_KINDS, MDT_OPEN_STAGES, MDT_LIVE_STAGES, MDT_LINES, MDT_LINE_DESC, MDT_DEFAULT_LINE, type MdtLine,
   supplyExVat, autoShipCost, cartons, saleCalc, totals, lotSold, lotStock, daysUntil, expiryLevel, lastMonths,
   type MdtAccount, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment,
 } from "@/lib/mudangtea";
@@ -105,20 +105,68 @@ interface Props {
   dbReady: boolean; today: string; isOwner: boolean; settings: MdtSettings | null;
   accounts: MdtAccount[]; lots: MdtLot[]; sales: MdtSale[]; shipments: MdtShipment[];
 }
+interface PageProps extends Omit<Props, "settings"> { settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
 
-export default function MudangteaClient(p: Props) {
+export default function MudangteaClient(p: PageProps) {
+  const [line, setLine] = useState<MdtLine>(MDT_DEFAULT_LINE);
   if (!p.dbReady) {
     return (
       <div>
-        <div className="page-head"><h1 style={{ margin: 0 }}>🍋 무당티 유통 관리</h1></div>
-        <DbSetupNotice title="무당티 유통 관리" sql={SETUP_SQL} />
+        <div className="page-head"><h1 style={{ margin: 0 }}>📊 영업현황</h1></div>
+        <DbSetupNotice title="영업현황" sql={SETUP_SQL} />
       </div>
     );
   }
-  return <Board {...p} />;
+  const ym = p.today.slice(0, 7);
+  // 판매 기록은 판매처의 구분을 따른다.
+  const lineOfAcc = new Map(p.accounts.map((a) => [a.id, a.line ?? MDT_DEFAULT_LINE]));
+  const pick = (l: MdtLine) => {
+    const accounts = p.accounts.filter((a) => (a.line ?? MDT_DEFAULT_LINE) === l);
+    const sales = p.sales.filter((x) => (lineOfAcc.get(x.accountId) ?? MDT_DEFAULT_LINE) === l);
+    return {
+      accounts, sales,
+      lots: p.lots.filter((x) => (x.line ?? MDT_DEFAULT_LINE) === l),
+      shipments: p.shipments.filter((x) => (x.line ?? MDT_DEFAULT_LINE) === l),
+      settings: p.settingsByLine[l],
+    };
+  };
+  const cur = pick(line);
+  return (
+    <div>
+      <div className="page-head">
+        <div>
+          <h1 style={{ margin: 0 }}>📊 영업현황</h1>
+          <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>주비 · 무당티 · 기타 유통의 판매처 제안, 판매, 재고, 배송비를 구분별로 봅니다.</p>
+        </div>
+      </div>
+      <div role="tablist" aria-label="구분" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginBottom: 16 }}>
+        {MDT_LINES.map((l) => {
+          const d = pick(l);
+          const month = totals(d.sales.filter((x) => x.saleDate.startsWith(ym)), d.settings);
+          const live = d.accounts.filter((a) => MDT_LIVE_STAGES.includes(a.stage)).length;
+          const opened = d.accounts.filter((a) => MDT_OPEN_STAGES.includes(a.stage)).length;
+          const on = l === line;
+          return (
+            <button key={l} role="tab" aria-selected={on} onClick={() => setLine(l)} className="card"
+              style={{ textAlign: "left", cursor: "pointer", padding: "12px 14px", minWidth: 0, font: "inherit", color: "inherit", border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "var(--accent-bg, var(--card))" : "var(--card)" }}>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{l}</div>
+              <div style={{ fontWeight: 700, fontSize: 17, margin: "4px 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{short(month.revenue)}원</div>
+              <div className="muted" style={{ fontSize: 11.5 }}>이번 달 매출 · 판매 중 {live} · 제안 {opened}</div>
+            </button>
+          );
+        })}
+      </div>
+      {!p.linesReady && line !== MDT_DEFAULT_LINE && (
+        <div className="card" style={{ padding: 10, marginBottom: 12, background: "var(--warn-bg)", color: "var(--warn)", fontSize: 13 }}>
+          {line} 자료를 저장하려면 Supabase SQL Editor에서 <span className="mono">supabase/migrations/0110_sales_lines.sql</span>을 먼저 실행하세요.
+        </div>
+      )}
+      <Board key={line} line={line} dbReady today={p.today} isOwner={p.isOwner} {...cur} />
+    </div>
+  );
 }
 
-function Board({ today, isOwner, settings, accounts, lots, sales, shipments }: Props) {
+function Board({ line, today, isOwner, settings, accounts, lots, sales, shipments }: Props & { line: MdtLine }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [tab, setTab] = useState<Tab>("overview");
@@ -143,9 +191,9 @@ function Board({ today, isOwner, settings, accounts, lots, sales, shipments }: P
     <div>
       <div className="page-head" style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ margin: 0 }}>🍋 무당티 유통 관리</h1>
+          <h2 style={{ margin: 0, fontSize: 18 }}>{line}</h2>
           <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
-            무(無)당티 젤리스틱 · 판매처 {accounts.length}곳 · 판매 {sales.length}건{pending ? " · 저장 중…" : ""}
+            {MDT_LINE_DESC[line]} · 판매처 {accounts.length}곳 · 판매 {sales.length}건{pending ? " · 저장 중…" : ""}
           </p>
         </div>
       </div>
@@ -170,21 +218,21 @@ function Board({ today, isOwner, settings, accounts, lots, sales, shipments }: P
 
       {tab === "accounts" && (
         <Section title="판매처·제안" hint="누르면 수정" action={<button className="btn primary" onClick={() => open("accounts")}>+ 판매처 추가</button>}>
-          {editor?.kind === "accounts" && <Editor key={editor.id ?? "new"} kind="accounts" rec={accounts.find((a) => a.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("accounts", editor.id, d), () => setEditor(null))} onDelete={(id) => run(deleteMdt("accounts", id), () => setEditor(null))} />}
+          {editor?.kind === "accounts" && <Editor key={editor.id ?? "new"} kind="accounts" rec={accounts.find((a) => a.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("accounts", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("accounts", id), () => setEditor(null))} />}
           <AccountsTable {...{ accounts, sales, settings, today }} onEdit={(id) => open("accounts", id)} />
         </Section>
       )}
 
       {tab === "sales" && (
         <Section title="판매 기록" hint="출고·정산 단위로 한 줄씩" action={<button className="btn primary" onClick={() => open("sales")}>+ 판매 기록 추가</button>}>
-          {editor?.kind === "sales" && <Editor key={editor.id ?? "new"} kind="sales" rec={sales.find((s) => s.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("sales", editor.id, d), () => setEditor(null))} onDelete={(id) => run(deleteMdt("sales", id), () => setEditor(null))} />}
+          {editor?.kind === "sales" && <Editor key={editor.id ?? "new"} kind="sales" rec={sales.find((s) => s.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("sales", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("sales", id), () => setEditor(null))} />}
           <SalesTable {...{ sales, accounts, settings, accName, lotNo }} onEdit={(id) => open("sales", id)} />
         </Section>
       )}
 
       {tab === "lots" && (
         <Section title="재고·유통기한" hint="재고 = 입고 − 그 로트로 기록한 판매" action={<button className="btn primary" onClick={() => open("lots")}>+ 입고 로트 추가</button>}>
-          {editor?.kind === "lots" && <Editor key={editor.id ?? "new"} kind="lots" rec={lots.find((l) => l.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("lots", editor.id, d), () => setEditor(null))} onDelete={(id) => run(deleteMdt("lots", id), () => setEditor(null))} />}
+          {editor?.kind === "lots" && <Editor key={editor.id ?? "new"} kind="lots" rec={lots.find((l) => l.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("lots", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("lots", id), () => setEditor(null))} />}
           <Table head={["로트(제조번호)", "입고일", "유통기한", "남은 기간", "입고", "판매", "재고", "메모"]} num={[4, 5, 6]} badge={3}
             empty="아직 입고 로트가 없습니다. '입고 로트 추가'로 제조번호·유통기한·입고 수량을 적어 주세요."
             rows={[...lots].sort((a, b) => (a.expiry || "9").localeCompare(b.expiry || "9")).map((l) => ({
@@ -196,12 +244,12 @@ function Board({ today, isOwner, settings, accounts, lots, sales, shipments }: P
 
       {tab === "ship" && (
         <Section title="배송비" hint="판매 기록의 배송비 + 샘플·반품 등 따로 쓴 배송비" action={<button className="btn primary" onClick={() => open("shipments")}>+ 기타 배송비 추가</button>}>
-          {editor?.kind === "shipments" && <Editor key={editor.id ?? "new"} kind="shipments" rec={shipments.find((x) => x.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("shipments", editor.id, d), () => setEditor(null))} onDelete={(id) => run(deleteMdt("shipments", id), () => setEditor(null))} />}
+          {editor?.kind === "shipments" && <Editor key={editor.id ?? "new"} kind="shipments" rec={shipments.find((x) => x.id === editor.id) ?? null} {...{ accounts, lots, settings, today, pending }} onClose={() => setEditor(null)} onSave={(d) => run(saveMdt("shipments", editor.id, { ...d, line }), () => setEditor(null))} onDelete={(id) => run(deleteMdt("shipments", id), () => setEditor(null))} />}
           <ShipView {...{ sales, shipments, accName }} onEdit={(kind, id) => open(kind, id, kind === "sales" ? "sales" : "ship")} />
         </Section>
       )}
 
-      {tab === "settings" && <SettingsView settings={settings} isOwner={isOwner} pending={pending} onSave={(d) => run(saveMdtSettings(d))} />}
+      {tab === "settings" && <SettingsView settings={settings} isOwner={isOwner} pending={pending} onSave={(d) => run(saveMdtSettings({ ...d, line }))} />}
     </div>
   );
 }

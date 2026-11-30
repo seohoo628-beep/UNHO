@@ -6,6 +6,14 @@ export const MDT_STAGES = ["발굴", "제안", "샘플", "협상", "입점", "�
 export const MDT_OPEN_STAGES = ["발굴", "제안", "샘플", "협상"];
 export const MDT_LIVE_STAGES = ["입점", "판매중"];
 export const MDT_CHANNELS = ["공구", "편의점", "올리브영", "약국", "면세점", "백화점·몰", "라이브커머스", "프랜차이즈", "태국 수출", "몽골 수출", "중국(왕홍)", "온라인", "기타"];
+/** 영업현황 구분. 가격 설정은 구분마다 mdt_settings 한 줄(id)로 둔다. 기존 자료는 모두 무당티. */
+export const MDT_LINES = ["주비", "무당티", "기타 유통"] as const;
+export type MdtLine = (typeof MDT_LINES)[number];
+export const MDT_DEFAULT_LINE: MdtLine = "무당티";
+export const MDT_LINE_SETTINGS_ID: Record<MdtLine, string> = { "주비": "jubi", "무당티": "main", "기타 유통": "etc" };
+export const MDT_LINE_DESC: Record<MdtLine, string> = { "주비": "주당의비결", "무당티": "무(無)당티 젤리스틱", "기타 유통": "그 밖의 유통 상품" };
+export const toLine = (v: unknown): MdtLine => ((MDT_LINES as readonly string[]).includes(String(v)) ? (v as MdtLine) : MDT_DEFAULT_LINE);
+
 export const MDT_SHIP_KINDS = ["샘플", "반품", "재발송", "기타"] as const;
 
 export interface MdtSettings {
@@ -17,13 +25,13 @@ export interface MdtSettings {
 }
 export interface MdtAccount {
   id: string; name: string; channel: string; stage: string; dealType: string; salePrice: number | null;
-  contact: string; nextAction: string; nextDate: string; note: string;
+  contact: string; nextAction: string; nextDate: string; note: string; line?: MdtLine;
 }
-export interface MdtLot { id: string; lotNo: string; receivedDate: string; expiry: string; qtyIn: number; note: string }
+export interface MdtLot { id: string; lotNo: string; receivedDate: string; expiry: string; qtyIn: number; note: string; line?: MdtLine }
 export interface MdtSale {
   id: string; saleDate: string; accountId: string; lotId: string; qty: number; unitPrice: number; shipCost: number | null; note: string;
 }
-export interface MdtShipment { id: string; shipDate: string; kind: string; accountId: string; cost: number; note: string }
+export interface MdtShipment { id: string; shipDate: string; kind: string; accountId: string; cost: number; note: string; line?: MdtLine }
 
 /** 원가 계산용 공급가(박스당, VAT 별도). 설정이 없으면 null. */
 export function supplyExVat(s: MdtSettings | null): number | null {

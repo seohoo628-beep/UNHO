@@ -3,7 +3,7 @@ import { requireAppUser } from "@/lib/auth";
 import { canViewFinance } from "@/lib/finance";
 import { seoulToday } from "@/lib/time";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { MdtAccount, MdtLot, MdtSale, MdtSettings, MdtShipment } from "@/lib/mudangtea";
+import { MDT_LINES, MDT_LINE_SETTINGS_ID, toLine, type MdtAccount, type MdtLine, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment } from "@/lib/mudangtea";
 import MudangteaClient from "./MudangteaClient";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function Page() {
 
   const supabase = createSupabaseServerClient();
   const [st, acc, lots, sales, ships] = await Promise.all([
-    supabase.from("mdt_settings").select("*").eq("id", "main").maybeSingle(),
+    supabase.from("mdt_settings").select("*"),
     supabase.from("mdt_accounts").select("*").order("created_at"),
     supabase.from("mdt_lots").select("*").order("expiry"),
     supabase.from("mdt_sales").select("*").order("sale_date", { ascending: false }),
@@ -27,32 +27,40 @@ export default async function Page() {
   ]);
   const dbReady = ![st, acc, lots, sales, ships].some((r) => r.error);
 
-  const settings: MdtSettings | null = st.data
-    ? {
-        supplyPriceIncl: n(st.data.supply_price_incl),
-        vatRate: Number(st.data.vat_rate ?? 0.1),
-        retailPrice: n(st.data.retail_price),
-        shipPerCarton: n(st.data.ship_per_carton),
-        boxesPerCarton: n(st.data.boxes_per_carton),
-      }
-    : null;
+  const toSettings = (r: Record<string, unknown> | undefined): MdtSettings | null =>
+    r
+      ? {
+          supplyPriceIncl: n(r.supply_price_incl),
+          vatRate: Number(r.vat_rate ?? 0.1),
+          retailPrice: n(r.retail_price),
+          shipPerCarton: n(r.ship_per_carton),
+          boxesPerCarton: n(r.boxes_per_carton),
+        }
+      : null;
+  const stRows = (st.data ?? []) as Record<string, unknown>[];
+  const settingsByLine = Object.fromEntries(
+    MDT_LINES.map((l) => [l, toSettings(stRows.find((r) => r.id === MDT_LINE_SETTINGS_ID[l]))])
+  ) as Record<MdtLine, MdtSettings | null>;
+  // 0110 전에는 line 열이 없다 — 그때는 전부 무당티로 본다.
+  const linesReady = !acc.data?.length || "line" in (acc.data[0] as object);
   const accounts: MdtAccount[] = (acc.data ?? []).map((r) => ({
     id: r.id, name: s(r.name), channel: s(r.channel), stage: s(r.stage), dealType: s(r.deal_type), salePrice: n(r.sale_price),
-    contact: s(r.contact), nextAction: s(r.next_action), nextDate: s(r.next_date), note: s(r.note),
+    contact: s(r.contact), nextAction: s(r.next_action), nextDate: s(r.next_date), note: s(r.note), line: toLine(r.line),
   }));
-  const lotRows: MdtLot[] = (lots.data ?? []).map((r) => ({ id: r.id, lotNo: s(r.lot_no), receivedDate: s(r.received_date), expiry: s(r.expiry), qtyIn: Number(r.qty_in) || 0, note: s(r.note) }));
+  const lotRows: MdtLot[] = (lots.data ?? []).map((r) => ({ id: r.id, lotNo: s(r.lot_no), receivedDate: s(r.received_date), expiry: s(r.expiry), qtyIn: Number(r.qty_in) || 0, note: s(r.note), line: toLine(r.line) }));
   const saleRows: MdtSale[] = (sales.data ?? []).map((r) => ({
     id: r.id, saleDate: s(r.sale_date), accountId: s(r.account_id), lotId: s(r.lot_id), qty: Number(r.qty) || 0,
     unitPrice: Number(r.unit_price) || 0, shipCost: n(r.ship_cost), note: s(r.note),
   }));
-  const shipRows: MdtShipment[] = (ships.data ?? []).map((r) => ({ id: r.id, shipDate: s(r.ship_date), kind: s(r.kind), accountId: s(r.account_id), cost: Number(r.cost) || 0, note: s(r.note) }));
+  const shipRows: MdtShipment[] = (ships.data ?? []).map((r) => ({ id: r.id, shipDate: s(r.ship_date), kind: s(r.kind), accountId: s(r.account_id), cost: Number(r.cost) || 0, note: s(r.note), line: toLine(r.line) }));
 
   return (
     <MudangteaClient
       dbReady={dbReady}
       today={seoulToday()}
       isOwner={user.role === "owner"}
-      settings={settings}
+      settingsByLine={settingsByLine}
+      linesReady={linesReady}
       accounts={accounts}
       lots={lotRows}
       sales={saleRows}

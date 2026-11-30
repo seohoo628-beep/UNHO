@@ -2922,3 +2922,20 @@ table.tbl tbody tr:hover td {
   display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin-top: 6px; font-size: 12.5px; line-height: 1.4;
 }
 .mdt-card-grid > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 투두 카드 격자(CEO 투두·업무투두 공용): 넓은 화면은 한 줄에 3칸 이상, 휴대폰은 1칸. */
+.todo-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 31%), 1fr));
+  gap: 8px;
+  align-items: start;
+}
+.todo-cards > * {
+  min-width: 0;
+  margin-bottom: 0 !important;
+}
+@media (max-width: 640px) {
+  .todo-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
