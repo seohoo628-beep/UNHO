@@ -1,0 +1,2 @@
+const {chromium}=require('playwright');(async()=>{const [f,...ts]=process.argv.slice(2);const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:1920}});await p.goto('file://'+f);await p.waitForLoadState('networkidle');await p.evaluate(()=>document.fonts.ready);
+for(const t of ts){await p.evaluate(t=>{document.getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000})},+t);await p.screenshot({path:`chk_${t}.png`});}await b.close()})();

@@ -1,0 +1,24 @@
+@font-face{font-family:PX;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-ExtraBold.otf)}
+@font-face{font-family:PB;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Bold.otf)}
+@font-face{font-family:PS;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-SemiBold.otf)}
+@font-face{font-family:PM;src:url(file:///home/user/unho/.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Medium.otf)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1920px;overflow:hidden;background:#101318;color:#fff;font-family:PM,sans-serif}
+.bg{position:absolute;inset:-40px;background:url(bg.jpg) center/cover;opacity:.32;filter:saturate(.8);animation:drift 20s linear both}
+.shade{position:absolute;inset:0;background:radial-gradient(900px 1300px at 50% 45%,rgba(16,19,24,.35),rgba(10,12,16,.92))}
+@keyframes drift{from{transform:scale(1.05)}to{transform:scale(1.15)}}
+.brand{position:absolute;top:120px;left:0;right:0;text-align:center;font-family:PS;font-size:30px;letter-spacing:.18em;color:#d9b676;opacity:.9}
+.brand b{color:#fff;letter-spacing:.04em}
+.s{position:absolute;inset:0;opacity:0;animation:show var(--ln) linear var(--st) both}
+@keyframes show{0%{opacity:0}5%{opacity:1}94%{opacity:1}100%{opacity:0}}
+.s.last{animation-name:showl}@keyframes showl{0%{opacity:0}6%{opacity:1}100%{opacity:1}}
+.r{opacity:0;animation:rise .55s cubic-bezier(.2,.7,.2,1) calc(var(--st) + var(--d,0s)) both}
+@keyframes rise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+.pop{opacity:0;animation:pop .45s cubic-bezier(.3,1.6,.5,1) calc(var(--st) + var(--d,0s)) both}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+.t1{font-family:PX;font-size:96px;line-height:1.22;letter-spacing:-.03em;text-align:center}
+.t2{font-family:PB;font-size:66px;line-height:1.3;letter-spacing:-.02em;text-align:center}
+.y{color:#FFD970}.rd{color:#ff6b5e}
+.cap{position:absolute;left:60px;right:60px;text-align:center}
+.cta{position:absolute;left:90px;right:90px;bottom:330px;background:#FFD970;color:#15171c;border-radius:34px;padding:38px 30px;text-align:center;font-family:PX;font-size:58px;line-height:1.3}
+.cta small{display:block;font-family:PB;font-size:36px;margin-top:12px;color:#3a3320}

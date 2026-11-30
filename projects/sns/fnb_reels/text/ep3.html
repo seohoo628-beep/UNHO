@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+.floor{position:absolute;left:130px;right:130px;top:560px;height:760px;border:4px solid rgba(255,255,255,.18);border-radius:30px;background:rgba(255,255,255,.04)}
+.tb{position:absolute;width:250px;height:150px}
+.tb .top{position:absolute;left:40px;top:35px;width:170px;height:80px;border-radius:14px;background:#7a5a3a;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
+.seat{position:absolute;width:52px;height:52px;border-radius:50%}
+.seat.on{background:#FFD970;box-shadow:0 0 22px rgba(255,217,112,.6)}
+.seat.off{border:5px dashed #ff6b5e}
+.door{position:absolute;bottom:-4px;left:50%;width:170px;margin-left:-85px;height:10px;background:#FFD970;border-radius:6px}
+.lab{position:absolute;bottom:-60px;left:0;right:0;text-align:center;font-family:PS;font-size:28px;color:#d9b676}
+.walk{position:absolute;bottom:-130px;left:-40px;font-family:PB;font-size:34px;color:#c9c3b6;animation:walk 3.2s linear calc(var(--st) + .6s) both}
+@keyframes walk{from{transform:translateX(0)}to{transform:translateX(860px)}}
+.tally{position:absolute;left:150px;right:150px;top:560px;font-family:PB;font-size:46px;line-height:1.9}
+.tally div{display:flex;justify-content:space-between;border-bottom:2px solid rgba(255,255,255,.12)}
+.tally b{color:#FFD970;letter-spacing:.06em}
+</style></head><body><div class="bg"></div><div class="shade"></div>
+<div class="brand">최운호 <b>|</b> 매장 매출 진단</div>
+<section class="s" style="--st:0s;--ln:3.2s"><div class="cap" style="top:690px"><div class="t1 r" style="--d:.1s">점심에 자리가<br>꽉 찼는데</div><div class="t2 r" style="--d:.7s;margin-top:50px"><span class="rd">매출이 안 나오는</span> 가게</div></div></section>
+<section class="s" style="--st:3.2s;--ln:5.6s"><div class="cap" style="top:270px"><div class="t2 r" style="--d:.1s">4인석에 두 분이면,<br><span class="rd">의자 절반이 빈 겁니다</span></div></div>
+<div class="floor r" style="--d:.2s" id="f1"></div>
+<div class="cap" style="top:1440px"><div class="t2 r" style="--d:3.0s">밖에서는 만석이라<br>그냥 <span class="y">지나갑니다</span></div></div></section>
+<section class="s" style="--st:8.8s;--ln:3.8s"><div class="cap" style="top:270px"><div class="t2 r" style="--d:.1s">점심 손님이 몇 명씩 오는지<br><span class="y">일주일만 세어 보세요</span></div></div>
+<div class="tally"><div class="r" style="--d:.6s"><span>1명</span><b>正 正</b></div><div class="r" style="--d:.9s"><span>2명</span><b>正 正 正 正 正 正</b></div><div class="r" style="--d:1.2s"><span>3명</span><b>正</b></div><div class="r" style="--d:1.5s"><span>4명</span><b>正 丁</b></div></div>
+<div class="cap" style="top:1300px"><div class="t2 r" style="--d:2.1s">2명이 <span class="y">제일 많다면?</span></div></div></section>
+<section class="s" style="--st:12.6s;--ln:4.2s"><div class="cap" style="top:270px"><div class="t2 r" style="--d:.1s">그 숫자대로<br><span class="y">2인석을 만드세요</span></div></div>
+<div class="floor r" style="--d:.2s" id="f2"></div>
+<div class="cap" style="top:1440px"><div class="t2 r" style="--d:1.6s">같은 자리, <span class="y">더 많은 테이블</span></div></div></section>
+<section class="s last" style="--st:16.8s;--ln:4.4s"><div class="cap" style="top:620px"><div class="t1 r" style="--d:.1s">우리 가게 테이블,<br><span class="y">괜찮을까요?</span></div></div>
+<div class="cta pop" style="--d:.7s">댓글에 '진단'<small>팔로우하고 남기시면 점검표를 DM으로 보내드려요</small></div></section>
+<script>
+function four(el){const pos=[[95,50],[475,50],[95,310],[475,310],[95,570],[475,570]];
+ pos.forEach(([x,y],k)=>{const t=document.createElement('div');t.className='tb';t.style.left=x+'px';t.style.top=y+'px';
+  t.innerHTML='<div class="top"></div>'+[[58,-18,'on'],[138,-18,'off'],[58,118,'on'],[138,118,'off']].map(([a,b,c])=>`<div class="seat ${c}" style="left:${a}px;top:${b}px"></div>`).join('');el.appendChild(t)});
+ el.insertAdjacentHTML('beforeend','<div class="door"></div><div class="lab">입구</div>')}
+function two(el){let k=0;for(let r=0;r<4;r++)for(let c=0;c<3;c++){const t=document.createElement('div');t.className='tb pop';t.style.cssText=`left:${30+c*265}px;top:${25+r*180}px;width:240px;--d:${.5+k*.06}s`;k++;
+  t.innerHTML='<div class="top" style="left:70px;width:100px;top:35px;height:80px"></div><div class="seat on" style="left:8px;top:49px"></div><div class="seat on" style="left:180px;top:49px"></div>';el.appendChild(t)}
+ el.insertAdjacentHTML('beforeend','<div class="door"></div><div class="lab">입구</div>')}
+four(document.getElementById('f1'));two(document.getElementById('f2'));
+</script></body></html>
