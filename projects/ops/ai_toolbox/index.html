@@ -1,0 +1,449 @@
+<title>운호 AI 도구함</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* 레이아웃: 상단 브랜드 바 + 탭, 각 도구는 왼쪽 입력 · 오른쪽 결과 2단(모바일 1단) */
+:root{
+  --bg:#F4F0E7; --card:#FBF8F2; --ink:#1C1814; --sub:#6B6258; --line:#D9CDB6;
+  --gold:#A07E45; --gold2:#C9A86A; --dark:#1C1814; --onDark:#F4F0E7;
+  --good:#2F8A57; --warn:#B7791F; --bad:#B4432F; --soft:#EFE7D7;
+  --f:Pretendard,"Pretendard Variable","Noto Sans KR","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#16130F; --card:#201C17; --ink:#EFE8DB; --sub:#A99F90; --line:#3A3328;
+  --gold:#C9A86A; --gold2:#A07E45; --dark:#0E0C0A; --onDark:#EFE8DB;
+  --good:#5BBF86; --warn:#E0A94A; --bad:#E2765F; --soft:#2A251E; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#16130F; --card:#201C17; --ink:#EFE8DB; --sub:#A99F90; --line:#3A3328;
+  --gold:#C9A86A; --gold2:#A07E45; --dark:#0E0C0A; --onDark:#EFE8DB;
+  --good:#5BBF86; --warn:#E0A94A; --bad:#E2765F; --soft:#2A251E; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);font-size:14.5px;line-height:1.6}
+.top{background:var(--dark);color:var(--onDark);padding-block:18px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand b{font-size:20px;font-weight:900;letter-spacing:-.01em}
+.brand span{font-size:12px;letter-spacing:.18em;color:var(--gold2);text-transform:uppercase}
+.brand p{margin:0;flex-basis:100%;font-size:13px;color:#BDB3A3}
+.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+.tabs button{all:unset;cursor:pointer;padding:11px 16px;font-weight:700;font-size:14px;color:#BDB3A3;border-radius:10px 10px 0 0;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--bg);color:var(--ink)}
+.tabs button:focus-visible{outline:2px solid var(--gold2)}
+main{padding-block:22px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pane[hidden]{display:none}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
+.head h2{margin:0;font-size:22px;font-weight:900;letter-spacing:-.02em;text-wrap:balance}
+.head p{margin:2px 0 0;color:var(--sub);font-size:13.5px}
+.grid2{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.box h3{margin:0 0 10px;font-size:13px;letter-spacing:.08em;color:var(--gold);font-weight:700}
+label{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px;font-weight:500}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+textarea{resize:vertical;min-height:120px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{cursor:pointer;font:inherit;font-weight:700;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:10px;padding:9px 15px}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:12px;color:var(--sub);margin:8px 0 0}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--gold)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi small{display:block;color:var(--sub);font-size:12px}
+.kpi b{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi i{font-style:normal;font-size:12px;font-weight:700}
+.up{color:var(--good)}.down{color:var(--bad)}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13.5px;white-space:nowrap}
+th{font-size:12px;color:var(--sub);font-weight:500}
+td.n,th.n{text-align:right}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:60px}
+.bar>div{height:100%;background:var(--gold)}
+.stack{display:grid;gap:14px;min-width:0}
+.ai{white-space:pre-wrap;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
+.chip.pos{border-color:var(--good);color:var(--good)}.chip.neg{border-color:var(--bad);color:var(--bad)}
+.meter{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}
+.meter div{height:100%}
+ul.clean{margin:0;padding-left:18px}ul.clean li{margin:4px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.cardprev{display:grid;gap:6px}
+.cardprev canvas{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:var(--soft)}
+.slideEd{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px;background:var(--bg)}
+.slideEd strong{font-size:12px;color:var(--gold)}
+.slideEd input,.slideEd textarea{background:var(--card)}
+.slideEd textarea{min-height:60px}
+.seg{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:11px;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;padding:7px 13px;border-radius:8px;font-weight:700;font-size:13px;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.stage{display:grid;place-items:center;min-height:380px}
+#wheel,#ladder{max-width:100%;height:auto}
+.result{font-size:22px;font-weight:900;text-align:center;margin-top:12px;min-height:34px;color:var(--gold)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;width:100%}
+.pc{perspective:600px;height:140px;cursor:pointer}
+.pc>div{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+.pc.open>div{transform:rotateY(180deg)}
+.pc .f,.pc .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:12px;display:grid;place-items:center;text-align:center;padding:8px;font-weight:900}
+.pc .f{background:var(--dark);color:var(--gold2);border:2px solid var(--gold);font-size:28px}
+.pc .b{background:var(--card);border:2px solid var(--gold);transform:rotateY(180deg);font-size:16px}
+.winners{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.winners span{background:var(--gold);color:#fff;font-weight:900;padding:8px 14px;border-radius:10px;font-size:18px}
+.status{font-size:12.5px;color:var(--sub)}
+.empty{color:var(--sub);font-size:13.5px;padding:24px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+@media (prefers-reduced-motion: reduce){.pc>div{transition:none}}
+</style>
+
+<header class="top"><div class="wrap">
+  <div class="brand"><b>운호 AI 도구함</b><span>Unho Company</span>
+  <p>매출 리포트 · 리뷰 분석 · 카드뉴스 · 이벤트 도구. 올린 파일은 이 브라우저 안에서만 처리되고 서버에 저장되지 않습니다.</p></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="sales" id="t-sales">매출 리포트</button>
+    <button role="tab" aria-selected="false" data-tab="review" id="t-review">리뷰 분석</button>
+    <button role="tab" aria-selected="false" data-tab="card" id="t-card">카드뉴스</button>
+    <button role="tab" aria-selected="false" data-tab="event" id="t-event">이벤트 도구</button>
+  </nav>
+</div></header>
+
+<main><div class="wrap">
+
+<!-- 매출 리포트 -->
+<section class="pane" id="p-sales">
+  <div class="head"><div><h2>매출 리포트</h2><p>스마트스토어·쿠팡·자사몰에서 내려받은 주문 파일(CSV, XLSX)을 넣으면 열 이름을 알아서 읽고 요약합니다.</p></div>
+  <span class="tag" id="salesSrc">예시 데이터</span></div>
+  <div class="grid2">
+    <div class="box">
+      <h3>파일</h3>
+      <input type="file" id="salesFile" accept=".csv,.xlsx,.xls,.txt">
+      <p class="hint">암호가 걸린 엑셀은 열 수 없습니다. 스마트스토어는 다운로드 시 암호 해제 후 저장하세요.</p>
+      <h3 style="margin-top:16px">열 지정 <span class="status">(자동 인식, 틀리면 바꾸세요)</span></h3>
+      <label for="cDate">날짜</label><select id="cDate"></select>
+      <label for="cProd">상품명</label><select id="cProd"></select>
+      <label for="cAmt">금액</label><select id="cAmt"></select>
+      <label for="cQty">수량</label><select id="cQty"></select>
+      <label for="cCh">채널</label><select id="cCh"></select>
+      <div class="row" style="margin-top:14px"><button class="btn gold" id="salesAi">AI 요약 받기</button><button class="btn ghost" id="salesCsv">요약표 저장</button></div>
+      <p class="hint" id="salesAiNote">집계 숫자만 AI에 보냅니다. 주문자 정보는 보내지 않습니다.</p>
+    </div>
+    <div class="stack">
+      <div class="kpis" id="kpis"></div>
+      <div class="box"><h3>일별 매출</h3><div id="dailyChart"></div></div>
+      <div class="box" id="salesAiBox" hidden><h3>AI 요약</h3><div class="ai" id="salesAiOut"></div></div>
+      <div class="box"><h3>상품별 순위</h3><div class="tbl" id="prodTbl"></div></div>
+      <div class="box"><h3>채널별</h3><div class="tbl" id="chTbl"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 리뷰 분석 -->
+<section class="pane" id="p-review" hidden>
+  <div class="head"><div><h2>리뷰 분석</h2><p>리뷰를 한 줄에 하나씩 붙여넣으면 긍정·부정, 자주 나오는 말, 불만과 고칠 점을 정리합니다.</p></div>
+  <span class="tag" id="revSrc">예시 리뷰</span></div>
+  <div class="grid2">
+    <div class="box">
+      <h3>리뷰</h3>
+      <label for="revProd">상품·매장 이름</label><input type="text" id="revProd" value="주당의비결 튜브앰플">
+      <label for="revText">리뷰 (한 줄에 하나)</label><textarea id="revText" style="min-height:260px"></textarea>
+      <div class="row" style="margin-top:12px"><button class="btn gold" id="revAi">AI 분석</button><button class="btn ghost" id="revClear">비우기</button></div>
+      <p class="hint">AI 분석 전에도 단어 빈도와 간이 감정 분석은 바로 보입니다.</p>
+    </div>
+    <div class="stack">
+      <div class="kpis" id="revKpis"></div>
+      <div class="box"><h3>감정 비율</h3><div class="meter" id="revMeter"></div><p class="hint" id="revMeterNote"></p></div>
+      <div class="box"><h3>자주 나온 말</h3><div class="chips" id="revWords"></div></div>
+      <div class="box" id="revAiBox" hidden><h3>AI 분석</h3><div id="revAiOut"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 카드뉴스 -->
+<section class="pane" id="p-card" hidden>
+  <div class="head"><div><h2>카드뉴스 생성기</h2><p>주제와 내용을 적으면 인스타그램용 1080×1350 카드 5장을 만듭니다. 문구는 직접 고칠 수 있습니다.</p></div></div>
+  <div class="grid2">
+    <div class="box">
+      <h3>내용</h3>
+      <label for="cnBrand">브랜드 테마</label>
+      <select id="cnBrand"></select>
+      <label for="cnHandle">계정 표시</label><input type="text" id="cnHandle" value="@choiunho_">
+      <label for="cnTopic">주제</label><input type="text" id="cnTopic" value="손님이 3초 만에 지나가는 가게의 공통점">
+      <label for="cnBody">핵심 내용·메모</label>
+      <textarea id="cnBody">간판에 가게 이름만 있다. 대표 메뉴와 가격이 입구에서 안 보인다. 네이버 지도 첫 사진이 간판 사진이다. 해결: 대표 메뉴 하나와 가격을 입구에, 지도 첫 사진을 대표 메뉴로. 마지막은 댓글 '진단' 유도.</textarea>
+      <div class="row" style="margin-top:12px"><button class="btn gold" id="cnAi">AI로 문구 쓰기</button><button class="btn ghost" id="cnSave">PNG 5장 저장</button></div>
+      <p class="hint" id="cnNote">효능·과장 표현은 쓰지 않도록 지시합니다. 저장 전 한 번 읽어 보세요.</p>
+      <div id="cnEditors"></div>
+    </div>
+    <div class="box"><h3>미리보기</h3><div class="cards" id="cnPrev"></div></div>
+  </div>
+</section>
+
+<!-- 이벤트 도구 -->
+<section class="pane" id="p-event" hidden>
+  <div class="head"><div><h2>이벤트 도구</h2><p>댓글 이벤트 추첨, 매장 룰렛, 사다리타기, 뽑기 카드. 참가자와 상품만 넣으면 됩니다.</p></div></div>
+  <div class="grid2">
+    <div class="box">
+      <div class="seg" id="evMode">
+        <button aria-pressed="true" data-m="draw">추첨</button><button aria-pressed="false" data-m="wheel">룰렛</button><button aria-pressed="false" data-m="ladder">사다리</button><button aria-pressed="false" data-m="cards">뽑기 카드</button>
+      </div>
+      <label for="evPeople" id="evPeopleL">참가자 (한 줄에 한 명, 댓글 아이디 붙여넣기 가능)</label>
+      <textarea id="evPeople">@sool_lover
+@morning_kim
+@hangover_free
+@jeju_trip
+@seoul_foodie
+@daily_bread
+@gym_mate
+@coffee_now</textarea>
+      <label for="evPrizes" id="evPrizesL">상품 (한 줄에 하나)</label>
+      <textarea id="evPrizes" style="min-height:90px">튜브앰플 1박스
+정제 1통
+젤리 1팩
+다음 기회에</textarea>
+      <div id="evDrawOpt"><label for="evN">당첨 인원</label><input type="number" id="evN" min="1" value="3"></div>
+      <div class="row" style="margin-top:12px"><button class="btn gold" id="evGo">추첨하기</button><button class="btn ghost" id="evReset">다시</button></div>
+      <p class="hint" id="evHint">같은 아이디가 여러 번 있으면 한 번만 셉니다. 결과는 브라우저 난수(crypto)로 뽑습니다.</p>
+    </div>
+    <div class="box"><div class="stage" id="evStage"></div><div class="result" id="evResult" aria-live="polite"></div></div>
+  </div>
+</section>
+
+</div></main>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won=n=>Math.round(n).toLocaleString("ko-KR");
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+let sampleFn=null, dl=null;
+if(window.claude?.use){claude.use("sample").then(s=>{sampleFn=s}).catch(()=>{});claude.use("downloads").then(d=>{dl=d}).catch(()=>{});}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* 탭 */
+function showTab(id){$$(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===id));$$(".pane").forEach(p=>p.hidden=p.id!=="p-"+id);
+  try{localStorage.setItem("uat",id)}catch(e){} if(id==="event")evRender(); if(id==="card")cnRender();}
+$$(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+
+async function save(filename,data){
+  if(!dl){return note("저장 기능을 쓸 수 없는 화면입니다. Claude 앱이나 claude.ai에서 열어 주세요.")}
+  try{await dl.save({filename,data});note("저장했습니다: "+filename)}catch(e){note(e.code==="declined"?"저장을 취소했습니다.":"저장하지 못했습니다("+(e.code||"오류")+").")}
+}
+let noteEl=null;function note(t){if(!noteEl){noteEl=document.createElement("div");Object.assign(noteEl.style,{position:"fixed",left:"50%",bottom:"calc(20px + env(safe-area-inset-bottom,0px))",transform:"translateX(-50%)",background:"var(--ink)",color:"var(--bg)",padding:"10px 16px",borderRadius:"10px",fontWeight:"700",zIndex:20,maxWidth:"90vw"});document.body.appendChild(noteEl)}noteEl.textContent=t;noteEl.hidden=false;clearTimeout(note.t);note.t=setTimeout(()=>noteEl.hidden=true,3200)}
+async function ask(prompt,{json=false,onText}={}){
+  if(!sampleFn) throw {code:"unavailable",message:"AI 기능은 Claude 앱이나 claude.ai에서 열었을 때만 쓸 수 있습니다."};
+  return json? sampleFn.json(prompt,{modelTier:"default"}) : sampleFn(prompt,{modelTier:"default",onText});
+}
+const aiErr=e=>e?.code==="not_granted"?"AI 사용을 허용하지 않아 실행하지 않았습니다.":e?.code==="rate_limited"?"요청이 몰렸습니다. 잠시 뒤 다시 눌러 주세요.":(e?.message||"AI 응답을 받지 못했습니다.");
+
+/* ───────── 매출 리포트 ───────── */
+const SAMPLE_SALES=(()=>{const P=[["주당의비결 튜브앰플 10포",29800],["주당의비결 정제 30정",24800],["주당의비결 젤리 14포",19800],["뷰티밤 앰플",39000],["무당티 20티백",15900]],C=["스마트스토어","쿠팡","자사몰"];const rows=[["결제일","상품명","수량","최종 상품별 총 주문금액","판매채널"]];
+  let seed=7;const r=()=>(seed=(seed*9301+49297)%233280)/233280;
+  for(let d=0;d<28;d++){const day=new Date(2026,10,3+d);const k=6+Math.floor(r()*10)+(day.getDay()%6===0?6:0);
+    for(let i=0;i<k;i++){const p=P[Math.floor(Math.pow(r(),1.6)*P.length)];const q=1+Math.floor(r()*2.2);rows.push([day.toISOString().slice(0,10),p[0],q,p[1]*q,C[Math.floor(r()*C.length)]])}}return rows})();
+let salesRows=SAMPLE_SALES;
+const pick=(h,res)=>{const i=h.findIndex(x=>res.some(re=>re.test(x)));return i};
+function salesHeaders(){const h=salesRows[0].map(x=>String(x).trim());
+  const auto={cDate:pick(h,[/결제일|주문일|결제일시|주문일시|일자|날짜|date/i]),cProd:pick(h,[/^상품명$|상품명|품목|상품|product|item/i]),
+    cAmt:pick(h,[/최종.*금액|결제금액|총.*금액|매출|판매금액|합계|금액|amount|price/i]),cQty:pick(h,[/수량|qty|quantity/i]),cCh:pick(h,[/채널|판매처|쇼핑몰|매체|마켓|channel/i])};
+  for(const id in auto){const s=$("#"+id);s.innerHTML='<option value="-1">(없음)</option>'+h.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join("");s.value=auto[id];}
+}
+function num(v){if(typeof v==="number")return v;const n=parseFloat(String(v??"").replace(/[^0-9.\-]/g,""));return isNaN(n)?0:n}
+function toDate(v){if(v instanceof Date)return v.toISOString().slice(0,10);if(typeof v==="number"&&v>30000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}
+  const m=String(v??"").match(/(\d{4})[.\-\/년\s]*(\d{1,2})[.\-\/월\s]*(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`:""}
+let salesAgg=null;
+function salesCompute(){
+  const ix=id=>+$("#"+id).value, di=ix("cDate"),pi=ix("cProd"),ai=ix("cAmt"),qi=ix("cQty"),ci=ix("cCh");
+  const byDay=new Map(),byP=new Map(),byC=new Map();let tot=0,ord=0,qty=0;
+  for(const r of salesRows.slice(1)){if(!r||!r.length)continue;const a=ai>=0?num(r[ai]):0;if(!a&&!(qi>=0&&num(r[qi])))continue;
+    const q=qi>=0?(num(r[qi])||1):1;tot+=a;ord++;qty+=q;const d=di>=0?toDate(r[di]):"";if(d)byDay.set(d,(byDay.get(d)||0)+a);
+    const p=pi>=0?String(r[pi]??"").trim()||"(이름 없음)":"전체";const P=byP.get(p)||{a:0,q:0,o:0};P.a+=a;P.q+=q;P.o++;byP.set(p,P);
+    const c=ci>=0?String(r[ci]??"").trim()||"(미기재)":"";if(c){const C=byC.get(c)||{a:0,o:0};C.a+=a;C.o++;byC.set(c,C)}}
+  const days=[...byDay.entries()].sort((a,b)=>a[0]<b[0]?-1:1);
+  let wow=null;if(days.length>=14){const last=days.slice(-7).reduce((s,x)=>s+x[1],0),prev=days.slice(-14,-7).reduce((s,x)=>s+x[1],0);if(prev>0)wow={last,prev,rate:(last-prev)/prev}}
+  salesAgg={tot,ord,qty,aov:ord?tot/ord:0,days,prods:[...byP.entries()].sort((a,b)=>b[1].a-a[1].a),chs:[...byC.entries()].sort((a,b)=>b[1].a-a[1].a),wow};
+  salesRender();
+}
+function salesRender(){const g=salesAgg;
+  const best=g.days.reduce((m,x)=>x[1]>(m?.[1]||0)?x:m,null);
+  $("#kpis").innerHTML=[["총매출",won(g.tot)+"원",g.wow?`<i class="${g.wow.rate>=0?"up":"down"}">최근 7일 ${g.wow.rate>=0?"+":""}${(g.wow.rate*100).toFixed(1)}%</i>`:""],
+    ["주문 수",won(g.ord)+"건",""],["객단가",won(g.aov)+"원",""],["최고 매출일",best?best[0].slice(5).replace("-","/"):"-",best?`<i>${won(best[1])}원</i>`:""]]
+    .map(([k,v,s])=>`<div class="kpi"><small>${k}</small><b>${v}</b><br>${s}</div>`).join("");
+  // 일별 막대
+  const W=760,H=220,pad={l:54,r:10,t:10,b:28},d=g.days;
+  if(!d.length){$("#dailyChart").innerHTML='<div class="empty">날짜 열을 지정하면 일별 매출이 나옵니다.</div>'}else{
+    const mx=Math.max(...d.map(x=>x[1]))*1.1||1,bw=(W-pad.l-pad.r)/d.length,ticks=4;let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="일별 매출 막대그래프">`;
+    for(let i=0;i<=ticks;i++){const v=mx*i/ticks,y=H-pad.b-(H-pad.t-pad.b)*i/ticks;s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--sub)">${v>=1e6?(v/1e6).toFixed(1)+"M":Math.round(v/1e3)+"K"}</text>`}
+    d.forEach((x,i)=>{const h=(H-pad.t-pad.b)*x[1]/mx,X=pad.l+i*bw+bw*.15,isB=x===best;s+=`<rect x="${X}" y="${H-pad.b-h}" width="${bw*.7}" height="${h}" rx="2" fill="${isB?"var(--gold)":"var(--gold2)"}" opacity="${isB?1:.55}"><title>${x[0]} ${won(x[1])}원</title></rect>`;
+      if(i%Math.ceil(d.length/8)===0)s+=`<text x="${X+bw*.35}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--sub)">${x[0].slice(5).replace("-","/")}</text>`});
+    $("#dailyChart").innerHTML=s+"</svg>"}
+  const top=g.prods.slice(0,10),mxp=top[0]?.[1].a||1;
+  $("#prodTbl").innerHTML=`<table><tr><th>#</th><th>상품</th><th class="n">매출</th><th class="n">비중</th><th class="n">수량</th><th></th></tr>`+top.map(([p,v],i)=>`<tr><td>${i+1}</td><td style="white-space:normal;min-width:140px">${esc(p)}</td><td class="n">${won(v.a)}</td><td class="n">${g.tot?(v.a/g.tot*100).toFixed(1):0}%</td><td class="n">${won(v.q)}</td><td><div class="bar"><div style="width:${v.a/mxp*100}%"></div></div></td></tr>`).join("")+"</table>";
+  $("#chTbl").innerHTML=g.chs.length?`<table><tr><th>채널</th><th class="n">매출</th><th class="n">주문</th><th class="n">객단가</th><th class="n">비중</th></tr>`+g.chs.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${won(v.a)}</td><td class="n">${won(v.o)}</td><td class="n">${won(v.a/v.o)}</td><td class="n">${(v.a/g.tot*100).toFixed(1)}%</td></tr>`).join("")+"</table>":'<div class="empty">채널 열을 지정하면 채널별 매출이 나옵니다.</div>';
+}
+async function readFile(f){const buf=await f.arrayBuffer();
+  if(/\.(csv|txt)$/i.test(f.name)){let t=new TextDecoder("utf-8").decode(buf);if((t.match(/\uFFFD/g)||[]).length>5)t=new TextDecoder("euc-kr").decode(buf);
+    const wb=XLSX.read(t,{type:"string",raw:true});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""})}
+  const wb=XLSX.read(buf,{type:"array",cellDates:true});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:true})}
+function findHeader(rows){for(let i=0;i<Math.min(rows.length,15);i++){if(rows[i].filter(x=>String(x).trim()).length>=3&&rows[i].some(x=>/상품|금액|주문|날짜|일자|수량/.test(String(x))))return rows.slice(i)}return rows}
+$("#salesFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{if(typeof XLSX==="undefined")throw new Error("엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.");
+    salesRows=findHeader(await readFile(f));if(salesRows.length<2)throw new Error("데이터 행이 없습니다.");
+    $("#salesSrc").textContent=f.name+" · "+(salesRows.length-1)+"행";salesHeaders();salesCompute();$("#salesAiBox").hidden=true}
+  catch(err){note("파일을 읽지 못했습니다: "+(err.message||err))}};
+["cDate","cProd","cAmt","cQty","cCh"].forEach(id=>$("#"+id).onchange=salesCompute);
+$("#salesCsv").onclick=()=>{const g=salesAgg;const L=[["구분","항목","매출","주문/수량","비중"]];L.push(["합계","총매출",g.tot,g.ord,"100%"]);
+  g.prods.forEach(([p,v])=>L.push(["상품",p,v.a,v.q,(v.a/g.tot*100).toFixed(1)+"%"]));g.chs.forEach(([c,v])=>L.push(["채널",c,v.a,v.o,(v.a/g.tot*100).toFixed(1)+"%"]));g.days.forEach(([d,a])=>L.push(["일별",d,a,"",""]));
+  save("매출요약.csv","﻿"+L.map(r=>r.map(x=>/[",\n]/.test(String(x))?'"'+String(x).replace(/"/g,'""')+'"':x).join(",")).join("\n"))};
+$("#salesAi").onclick=async()=>{const g=salesAgg,b=$("#salesAi");b.disabled=true;$("#salesAiBox").hidden=false;const out=$("#salesAiOut");out.textContent="분석 중입니다...";
+  const data={총매출:g.tot,주문수:g.ord,수량:g.qty,객단가:Math.round(g.aov),최근7일대비:g.wow?{최근7일:g.wow.last,직전7일:g.wow.prev}:null,
+    일별:g.days.map(([d,a])=>d+":"+a).join(", "),상품TOP10:g.prods.slice(0,10).map(([p,v])=>({상품:p,매출:v.a,수량:v.q})),채널:g.chs.map(([c,v])=>({채널:c,매출:v.a,주문:v.o}))};
+  try{await ask(`당신은 이커머스 회사의 전략기획실장입니다. 아래 집계 데이터만 근거로 대표에게 올릴 매출 리포트를 한국어로 쓰세요.
+형식: 1) 한 줄 결론 2) 숫자로 본 핵심 3가지 3) 이상 신호(급등·급락 일자, 쏠림) 4) 이번 주 할 일 3가지(구체적 실행).
+규칙: 데이터에 없는 숫자를 만들지 말 것. 이모지·마크다운 기호(#, *) 쓰지 말 것. 존댓말, 짧은 문장.
+데이터: ${JSON.stringify(data)}`,{onText:({text})=>out.textContent=text})}catch(e){out.textContent=aiErr(e)}b.disabled=false};
+salesHeaders();salesCompute();
+
+/* ───────── 리뷰 분석 ───────── */
+const SAMPLE_REV=`[예시] 맛이 생각보다 괜찮고 짜서 먹기 편해요
+[예시] 회식 전에 챙겨 먹는데 포장이 작아서 가방에 쏙 들어가요
+[예시] 배송이 빨랐어요. 재구매 의사 있습니다
+[예시] 가격이 조금 비싼 편이라 할인할 때 사요
+[예시] 향이 제 입맛엔 좀 강했어요
+[예시] 파우치 뜯기가 불편해요. 손으로 잘 안 찢어져요
+[예시] 선물용으로 샀는데 패키지가 고급스러워서 좋아했어요
+[예시] 배송 박스가 찌그러져서 왔어요
+[예시] 젤리 식감이 쫀득해서 간식처럼 먹어요
+[예시] 정제는 알이 커서 삼키기 조금 힘들어요
+[예시] 꾸준히 쓰고 있어요. 친구한테도 추천했어요
+[예시] 유통기한이 생각보다 짧게 남아서 왔어요`;
+$("#revText").value=SAMPLE_REV;
+const POS=["좋","괜찮","만족","추천","재구매","빠르","빨랐","편하","편해","고급","맛있","최고","굿","예쁘","쫀득","감사","친절","깔끔"],NEG=["불편","별로","비싸","비싼","강했","아쉽","찌그러","늦","실망","힘들","짧게","냄새","안 찢","불량","파손","최악","환불","느리"];
+const STOP=new Set("이 그 저 것 수 등 좀 잘 더 또 및 제 너무 정말 진짜 그냥 있어요 있습니다 같아요 했어요 해요 이라 에서 으로 하고 예시".split(" "));
+function revLocal(){const L=$("#revText").value.split(/\n+/).map(s=>s.replace(/^\[예시\]\s*/,"").trim()).filter(Boolean);
+  let p=0,n=0,z=0;const wc=new Map();
+  L.forEach(s=>{const ps=POS.some(w=>s.includes(w)),ng=NEG.some(w=>s.includes(w));if(ng&&!ps)n++;else if(ps&&!ng)p++;else if(ps&&ng){n+=.5;p+=.5}else z++;
+    s.replace(/[^가-힣a-zA-Z0-9\s]/g," ").split(/\s+/).forEach(w=>{w=w.replace(/(은|는|이|가|을|를|도|에|의|로|요|서|게|고)$/,"");if(w.length<2||STOP.has(w))return;wc.set(w,(wc.get(w)||0)+1)})});
+  const tot=L.length||1;
+  $("#revKpis").innerHTML=[["리뷰 수",L.length+"개"],["긍정",Math.round(p/tot*100)+"%"],["부정",Math.round(n/tot*100)+"%"],["중립",Math.round(z/tot*100)+"%"]].map(([k,v])=>`<div class="kpi"><small>${k}</small><b>${v}</b></div>`).join("");
+  $("#revMeter").innerHTML=`<div style="width:${p/tot*100}%;background:var(--good)"></div><div style="width:${z/tot*100}%;background:var(--line)"></div><div style="width:${n/tot*100}%;background:var(--bad)"></div>`;
+  $("#revMeterNote").textContent="간이 분석: 단어 사전 기준이라 정확도가 낮습니다. 정확한 분류는 AI 분석을 쓰세요.";
+  const words=[...wc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,24);
+  $("#revWords").innerHTML=words.length?words.map(([w,c])=>`<span class="chip ${POS.some(x=>w.includes(x))?"pos":NEG.some(x=>w.includes(x))?"neg":""}">${esc(w)} ${c}</span>`).join(""):'<span class="status">리뷰를 넣으면 나옵니다.</span>';
+  $("#revSrc").textContent=/\[예시\]/.test($("#revText").value)?"예시 리뷰":"붙여넣은 리뷰 "+L.length+"개";return L}
+$("#revText").oninput=()=>{clearTimeout(revLocal.t);revLocal.t=setTimeout(revLocal,250)};
+$("#revClear").onclick=()=>{$("#revText").value="";revLocal();$("#revAiBox").hidden=true};
+$("#revAi").onclick=async()=>{const L=revLocal();if(!L.length)return note("리뷰를 먼저 붙여넣으세요.");const b=$("#revAi");b.disabled=true;const box=$("#revAiBox"),out=$("#revAiOut");box.hidden=false;out.textContent="분석 중입니다...";
+  try{const r=await ask(`다음은 "${$("#revProd").value}"의 고객 리뷰 ${L.length}개입니다. 리뷰 내용만 근거로 분석해 JSON 하나만 출력하세요(설명 문장 금지).
+형식: {"positive":정수,"neutral":정수,"negative":정수,"summary":"두 문장 요약","praises":[{"point":"칭찬 포인트","count":정수}],"complaints":[{"issue":"불만","count":정수,"example":"대표 리뷰 원문 일부"}],"actions":["바로 할 개선 행동(상세페이지 문구·포장·CS·옵션 등 구체적으로)"],"copy":["상세페이지·광고에 쓸 수 있는 고객 언어 표현"]}
+positive+neutral+negative는 ${L.length}. praises·complaints는 많은 순 최대 5개, actions 3~5개, copy 3개. 효능을 단정하는 표현은 copy에 넣지 말 것.
+리뷰:\n${L.map((s,i)=>i+1+". "+s).join("\n")}`,{json:true});
+    const t=(r.positive+r.neutral+r.negative)||1;
+    $("#revKpis").innerHTML=[["리뷰 수",L.length+"개"],["긍정",Math.round(r.positive/t*100)+"%"],["부정",Math.round(r.negative/t*100)+"%"],["중립",Math.round(r.neutral/t*100)+"%"]].map(([k,v])=>`<div class="kpi"><small>${k} · AI</small><b>${v}</b></div>`).join("");
+    $("#revMeter").innerHTML=`<div style="width:${r.positive/t*100}%;background:var(--good)"></div><div style="width:${r.neutral/t*100}%;background:var(--line)"></div><div style="width:${r.negative/t*100}%;background:var(--bad)"></div>`;$("#revMeterNote").textContent="AI 분류 기준";
+    const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+    out.innerHTML=`<p style="margin:0 0 12px">${esc(r.summary)}</p>
+    <h3>칭찬</h3><ul class="clean">${(r.praises||[]).map(x=>`<li>${esc(x.point)} <span class="status">${esc(x.count)}건</span></li>`).join("")}</ul>
+    <h3 style="margin-top:14px">불만</h3><ul class="clean">${(r.complaints||[]).map(x=>`<li><b>${esc(x.issue)}</b> <span class="status">${esc(x.count)}건 · "${esc(x.example)}"</span></li>`).join("")}</ul>
+    <h3 style="margin-top:14px">바로 할 일</h3><ul class="clean">${li(r.actions)}</ul>
+    <h3 style="margin-top:14px">상세페이지에 쓸 고객 언어</h3><ul class="clean">${li(r.copy)}</ul>`}
+  catch(e){out.textContent=aiErr(e)}b.disabled=false};
+revLocal();
+
+/* ───────── 카드뉴스 ───────── */
+const THEMES={"운호컴퍼니":{bg:"#1C1814",fg:"#F4F0E7",ac:"#C9A86A",sub:"#BDB3A3",panel:"#26211B"},"@choiunho_ 매장 진단":{bg:"#101318",fg:"#FFFFFF",ac:"#FFD970",sub:"#B8BCC4",panel:"#1B2028"},
+  "주당의비결":{bg:"#0F2A24",fg:"#F3EFE4",ac:"#E3C178",sub:"#B9C7BE",panel:"#16372F"},"뷰티밤":{bg:"#F6EEEA",fg:"#2B1F1D",ac:"#C46D5E",sub:"#7D6A66",panel:"#FFFFFF"},
+  "무당티":{bg:"#EFE9DD",fg:"#2A2A22",ac:"#6E7F4E",sub:"#6F6B5E",panel:"#FAF7F0"},"대운목장":{bg:"#F3EBDD",fg:"#2D2116",ac:"#8B3A2B",sub:"#7A6A58",panel:"#FFF9EF"}};
+$("#cnBrand").innerHTML=Object.keys(THEMES).map(k=>`<option>${esc(k)}</option>`).join("");$("#cnBrand").value="@choiunho_ 매장 진단";
+let slides=[{kicker:"매장 매출 진단",title:"손님이 3초 만에\n지나가는 가게",body:"맛 문제가 아닐 수 있습니다.\n밖에서 무엇이 보이는지부터 확인하세요."},
+ {kicker:"문제 1",title:"간판에\n이름만 있다",body:"지나가는 사람은 3초 봅니다.\n이름만으로는 뭐 파는 집인지 모릅니다."},
+ {kicker:"문제 2",title:"메뉴와 가격이\n입구에서 안 보인다",body:"들어가기 전에 고를 수 없으면\n대부분 그냥 지나갑니다."},
+ {kicker:"해결",title:"대표 메뉴 하나와\n가격을 입구에",body:"입간판 하나로 충분합니다.\n네이버 지도 첫 사진도 대표 메뉴로 바꾸세요."},
+ {kicker:"무료 점검표",title:"우리 가게는\n3초 안에 보일까요?",body:"댓글에 '진단' 남기시면\n매장 6가지 점검표를 DM으로 보내드립니다."}];
+function wrapLines(ctx,text,max){const out=[];String(text).split("\n").forEach(par=>{let line="";for(const ch of par){const t=line+ch;if(ctx.measureText(t).width>max&&line){const sp=line.lastIndexOf(" ");if(sp>0){out.push(line.slice(0,sp));line=line.slice(sp+1)+ch}else{out.push(line);line=ch}}else line=t}out.push(line)});return out}
+function drawCard(cv,s,i,n){const T=THEMES[$("#cnBrand").value],ctx=cv.getContext("2d"),W=1080,H=1350;cv.width=W;cv.height=H;const F='Pretendard,"Noto Sans KR",sans-serif';
+  ctx.fillStyle=T.bg;ctx.fillRect(0,0,W,H);ctx.fillStyle=T.panel;ctx.fillRect(0,H-150,W,150);
+  ctx.fillStyle=T.ac;ctx.fillRect(90,150,90,10);
+  ctx.font=`700 40px ${F}`;ctx.fillStyle=T.ac;ctx.textBaseline="alphabetic";ctx.fillText(s.kicker||"",90,250);
+  const cover=i===0,size=cover?104:86;ctx.font=`900 ${size}px ${F}`;ctx.fillStyle=T.fg;let y=cover?440:400;
+  wrapLines(ctx,s.title||"",W-180).forEach(l=>{ctx.fillText(l,90,y);y+=size*1.22});
+  ctx.font=`500 44px ${F}`;ctx.fillStyle=T.sub;y+=40;wrapLines(ctx,s.body||"",W-180).forEach(l=>{ctx.fillText(l,90,y);y+=66});
+  ctx.font=`700 34px ${F}`;ctx.fillStyle=T.fg;ctx.fillText($("#cnHandle").value,90,H-62);
+  ctx.textAlign="right";ctx.fillStyle=T.ac;ctx.fillText(i===n-1?"저장해 두세요":`${i+1} / ${n}  →`,W-90,H-62);ctx.textAlign="left"}
+function cnEditors(){$("#cnEditors").innerHTML=slides.map((s,i)=>`<div class="slideEd"><strong>${i+1}장${i===0?" · 표지":i===slides.length-1?" · 마무리":""}</strong>
+  <label for="k${i}">윗줄</label><input type="text" id="k${i}" data-i="${i}" data-f="kicker" value="${esc(s.kicker)}">
+  <label for="t${i}">제목</label><textarea id="t${i}" data-i="${i}" data-f="title">${esc(s.title)}</textarea>
+  <label for="b${i}">본문</label><textarea id="b${i}" data-i="${i}" data-f="body">${esc(s.body)}</textarea></div>`).join("");
+  $$("#cnEditors [data-f]").forEach(el=>el.oninput=()=>{slides[+el.dataset.i][el.dataset.f]=el.value;cnRender()})}
+function cnRender(){const box=$("#cnPrev");if(box.children.length!==slides.length)box.innerHTML=slides.map((_,i)=>`<div class="cardprev"><canvas id="cv${i}" aria-label="카드 ${i+1}"></canvas><span class="status">${i+1}장</span></div>`).join("");
+  slides.forEach((s,i)=>drawCard($("#cv"+i),s,i,slides.length))}
+["cnBrand","cnHandle"].forEach(id=>$("#"+id).oninput=cnRender);
+$("#cnAi").onclick=async()=>{const b=$("#cnAi");b.disabled=true;$("#cnNote").textContent="문구를 쓰는 중입니다...";
+  try{const r=await ask(`인스타그램 카드뉴스 5장 문구를 쓰세요. 브랜드: ${$("#cnBrand").value}. 주제: ${$("#cnTopic").value}. 메모: ${$("#cnBody").value}
+규칙: 1장은 스크롤을 멈추게 하는 질문이나 반전 제목, 2~4장은 장마다 핵심 하나, 5장은 저장·댓글 행동 유도. 제목은 2줄 이내(줄바꿈은 \\n, 한 줄 12자 안팎), 본문은 2줄 이내(한 줄 22자 안팎). 효능 단정, 확인 안 된 숫자, 이모지 금지. 존댓말.
+JSON만 출력: {"slides":[{"kicker":"윗줄 8자 이내","title":"제목","body":"본문"}]}`,{json:true});
+    if(!Array.isArray(r.slides)||!r.slides.length)throw{message:"형식이 맞지 않는 답이 왔습니다. 다시 눌러 주세요."};slides=r.slides.slice(0,6).map(s=>({kicker:String(s.kicker||""),title:String(s.title||""),body:String(s.body||"")}));
+    $("#cnPrev").innerHTML="";cnEditors();cnRender();$("#cnNote").textContent="AI 문구입니다. 사실과 표현을 확인한 뒤 저장하세요."}
+  catch(e){$("#cnNote").textContent=aiErr(e)}b.disabled=false};
+$("#cnSave").onclick=async()=>{for(let i=0;i<slides.length;i++){const blob=await new Promise(r=>$("#cv"+i).toBlob(r,"image/png"));await save(`card_${String(i+1).padStart(2,"0")}.png`,blob)}};
+cnEditors();
+
+/* ───────── 이벤트 도구 ───────── */
+let evMode="draw",wheelAngle=0,spinning=false,ladder=null;
+const people=()=>[...new Set($("#evPeople").value.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean))];
+const prizes=()=>$("#evPrizes").value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+$$("#evMode button").forEach(b=>b.onclick=()=>{evMode=b.dataset.m;$$("#evMode button").forEach(x=>x.setAttribute("aria-pressed",x===b));ladder=null;evRender()});
+function evRender(){const st=$("#evStage"),res=$("#evResult");res.textContent="";$("#evDrawOpt").hidden=evMode!=="draw";
+  const lbl={draw:["참가자 (한 줄에 한 명, 댓글 아이디 붙여넣기 가능)","추첨하기"],wheel:["참가자 (룰렛 칸은 아래 상품 목록을 씁니다)","돌리기"],ladder:["참가자 (위쪽)","사다리 타기"],cards:["(뽑기 카드는 상품만 씁니다)","카드 섞기"]}[evMode];
+  $("#evPeopleL").textContent=lbl[0];$("#evGo").textContent=lbl[1];$("#evPrizesL").textContent=evMode==="ladder"?"결과 (아래쪽, 모자라면 '꽝'으로 채움)":"상품 (한 줄에 하나)";
+  if(evMode==="draw")st.innerHTML=`<div class="empty">참가자 ${people().length}명 중 ${esc($("#evN").value)}명을 뽑습니다.</div>`;
+  if(evMode==="wheel"){st.innerHTML='<canvas id="wheel" width="760" height="760" style="width:min(100%,420px)"></canvas>';drawWheel()}
+  if(evMode==="ladder"){st.innerHTML='<canvas id="ladder" width="900" height="640" style="width:100%"></canvas>';buildLadder();drawLadder()}
+  if(evMode==="cards"){const P=shuffle(prizes());st.innerHTML=`<div class="pick">${P.map((p,i)=>`<div class="pc" tabindex="0" role="button" aria-label="카드 ${i+1}"><div><div class="f">${i+1}</div><div class="b">${esc(p)}</div></div></div>`).join("")}</div>`;
+    $$(".pc").forEach(c=>{const o=()=>{if(c.classList.contains("open"))return;c.classList.add("open");res.textContent=c.querySelector(".b").textContent};c.onclick=o;c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();o()}}})}}
+const wheelItems=()=>prizes();
+function drawWheel(){const cv=$("#wheel");if(!cv)return;const ctx=cv.getContext("2d"),it=wheelItems(),n=Math.max(it.length,1),R=350,C=380;ctx.clearRect(0,0,760,760);
+  const cols=[css("--gold"),css("--dark"),css("--gold2"),css("--sub")];
+  for(let i=0;i<n;i++){const a0=wheelAngle+i*2*Math.PI/n,a1=a0+2*Math.PI/n;ctx.beginPath();ctx.moveTo(C,C);ctx.arc(C,C,R,a0,a1);ctx.closePath();ctx.fillStyle=cols[i%cols.length];ctx.fill();ctx.strokeStyle=css("--card");ctx.lineWidth=4;ctx.stroke();
+    ctx.save();ctx.translate(C,C);ctx.rotate(a0+Math.PI/n);ctx.fillStyle="#fff";ctx.font='700 30px Pretendard,"Noto Sans KR",sans-serif';ctx.textAlign="right";ctx.fillText(String(it[i]||"").slice(0,12),R-24,10);ctx.restore()}
+  ctx.beginPath();ctx.arc(C,C,46,0,7);ctx.fillStyle=css("--card");ctx.fill();ctx.strokeStyle=css("--gold");ctx.lineWidth=6;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(C-26,8);ctx.lineTo(C+26,8);ctx.lineTo(C,62);ctx.closePath();ctx.fillStyle=css("--bad");ctx.fill()}
+function spin(){if(spinning)return;const it=wheelItems();if(it.length<2)return note("칸이 2개 이상 있어야 합니다.");spinning=true;$("#evResult").textContent="";
+  const n=it.length,win=rnd(n),seg=2*Math.PI/n,target=-Math.PI/2-(win*seg+seg/2)+ (rnd(1000)/1000-.5)*seg*.6;
+  const start=wheelAngle,end=target-(Math.ceil((start-target)/(2*Math.PI))+5)*2*Math.PI,dur=matchMedia("(prefers-reduced-motion: reduce)").matches?10:4200,t0=performance.now();
+  const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,4);wheelAngle=start+(end-start)*e;drawWheel();if(k<1)requestAnimationFrame(step);else{spinning=false;$("#evResult").textContent="결과: "+it[win]}};requestAnimationFrame(step)}
+function buildLadder(){const P=people().slice(0,10),n=P.length;if(n<2){ladder=null;return}const R=prizes().slice(0,n);while(R.length<n)R.push("꽝");
+  const rows=12,rungs=[];for(let r=0;r<rows;r++){const row=[];for(let c=0;c<n-1;c++){if(row[c-1])row.push(false);else row.push(rnd(100)<40)}rungs.push(row)}
+  ladder={P,R:shuffle(R),rows,rungs,shown:new Set()}}
+function ladderPath(s){const L=ladder,pts=[[s,-1]];let c=s;for(let r=0;r<L.rows;r++){pts.push([c,r]);if(L.rungs[r][c]){c++;pts.push([c,r])}else if(c>0&&L.rungs[r][c-1]){c--;pts.push([c,r])}}pts.push([c,L.rows]);return{pts,end:c}}
+function drawLadder(){const cv=$("#ladder");if(!cv)return;const ctx=cv.getContext("2d");ctx.clearRect(0,0,900,640);if(!ladder){ctx.fillStyle=css("--sub");ctx.font='500 24px "Noto Sans KR",sans-serif';ctx.fillText("참가자를 2명 이상 넣으세요 (최대 10명).",40,60);return}
+  const L=ladder,n=L.P.length,x=c=>60+c*(780/(n-1)),top=80,bot=560,y=r=>top+(r+.5)*(bot-top)/L.rows;
+  ctx.strokeStyle=css("--line");ctx.lineWidth=5;for(let c=0;c<n;c++){ctx.beginPath();ctx.moveTo(x(c),top);ctx.lineTo(x(c),bot);ctx.stroke()}
+  L.rungs.forEach((row,r)=>row.forEach((on,c)=>{if(on){ctx.beginPath();ctx.moveTo(x(c),y(r));ctx.lineTo(x(c+1),y(r));ctx.stroke()}}));
+  ctx.font='700 20px Pretendard,"Noto Sans KR",sans-serif';ctx.textAlign="center";
+  L.P.forEach((p,c)=>{ctx.fillStyle=css("--ink");ctx.fillText(p.slice(0,9),x(c),top-22)});
+  const cols=[css("--gold"),css("--bad"),css("--good"),css("--warn"),css("--gold2")];const ends={};
+  [...L.shown].forEach((s,k)=>{const {pts,end}=ladderPath(s);ends[end]=s;ctx.strokeStyle=cols[k%cols.length];ctx.lineWidth=7;ctx.beginPath();pts.forEach(([c,r],i)=>{const X=x(c),Y=r<0?top:r>=L.rows?bot:y(r);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.stroke()});
+  L.R.forEach((r,c)=>{ctx.fillStyle=c in ends?css("--gold"):css("--sub");ctx.fillText(c in ends?r.slice(0,9):"?",x(c),bot+40)})}
+$("#evGo").onclick=()=>{const res=$("#evResult");
+  if(evMode==="draw"){const P=people(),n=Math.max(1,Math.min(+$("#evN").value||1,P.length));if(!P.length)return note("참가자를 넣으세요.");const W=shuffle(P).slice(0,n);
+    $("#evStage").innerHTML=`<div style="width:100%;text-align:center"><p class="status">참가자 ${P.length}명 · ${new Date().toLocaleString("ko-KR")}</p><div class="winners">${W.map(w=>`<span>${esc(w)}</span>`).join("")}</div></div>`;res.textContent=`당첨 ${n}명`}
+  if(evMode==="wheel")spin();
+  if(evMode==="ladder"){if(!ladder)buildLadder();if(!ladder)return drawLadder();for(let s=0;s<ladder.P.length;s++)ladder.shown.add(s);drawLadder();
+    res.innerHTML='<div class="winners" style="font-size:15px">'+ladder.P.map((p,s)=>`<span style="font-size:14px;background:${ladder.R[ladderPath(s).end]==="꽝"?"var(--soft)":"var(--gold)"};color:${ladder.R[ladderPath(s).end]==="꽝"?"var(--sub)":"#fff"}">${esc(p)} → ${esc(ladder.R[ladderPath(s).end])}</span>`).join("")+"</div>"}
+  if(evMode==="cards")evRender()};
+$("#evReset").onclick=()=>{ladder=null;evRender()};
+$("#evPeople").oninput=$("#evPrizes").oninput=$("#evN").oninput=()=>{if(evMode!=="cards"){ladder=null;evRender()}};
+document.addEventListener("click",e=>{if(evMode!=="ladder"||!ladder||e.target.id!=="ladder")return;const r=e.target.getBoundingClientRect(),X=(e.clientX-r.left)*900/r.width,Y=(e.clientY-r.top)*640/r.height;if(Y>120)return;
+  const n=ladder.P.length,c=Math.round((X-60)/(780/(n-1)));if(c>=0&&c<n){ladder.shown.add(c);drawLadder();$("#evResult").textContent=ladder.P[c]+" → "+ladder.R[ladderPath(c).end]}});
+
+/* 시작 탭 */
+let start="sales";try{start=localStorage.getItem("uat")||"sales"}catch(e){}
+if(!document.getElementById("p-"+start))start="sales";showTab(start);
+if(document.fonts?.ready)document.fonts.ready.then(()=>{cnRender();if(evMode==="wheel")drawWheel()});
+})();
+</script>
