@@ -118,7 +118,7 @@ export default function TodoRow({
 
   if (editing) {
     return (
-      <div style={{ padding: 12, background: "var(--surface-2, #fafbfc)", borderTop: first ? "none" : "1px solid var(--line)" }}>
+      <div className="card-wide" data-tc="open" style={{ padding: 12, background: "var(--surface-2, #fafbfc)", borderTop: first ? "none" : "1px solid var(--line)" }}>
           <form onSubmit={onSave}>
             <label className="field">
               <span>업무 *</span>

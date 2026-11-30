@@ -3122,3 +3122,24 @@ table.tbl tbody tr:hover td {
     padding-bottom: 3px;
   }
 }
+
+/* 격자 안에서 수정 폼처럼 넓게 써야 하는 칸은 한 줄 전체를 쓴다(촘촘한 격자의 글자 축소도 받지 않는다). */
+.todo-cards > .card-wide {
+  grid-column: 1 / -1;
+}
+.todo-cards > .card-wide::after {
+  content: none !important;
+}
+@media (max-width: 760px) {
+  .todo-cards.dense > .card-wide {
+    padding: 12px !important;
+  }
+  .todo-cards.dense > .card-wide div {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+  .todo-cards.dense > .card-wide .btn {
+    padding: revert-layer !important;
+    font-size: 13px !important;
+  }
+}

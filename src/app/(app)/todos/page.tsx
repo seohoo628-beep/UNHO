@@ -251,7 +251,7 @@ export default async function TodosPage() {
   // 모바일 친화 카드형 목록(CEO 투두와 동일한 형식). 각 행이 세로 카드.
   const Table = ({ list, closedView }: { list: Row[]; closedView?: boolean }) => (
     // 카드 격자(.todo-cards): 휴대폰 1열, 넓은 화면은 한 줄에 3칸 이상.
-    <div className="todo-cards" style={{ marginBottom: 8 }}>
+    <div className="todo-cards dense" style={{ marginBottom: 8 }}>
       {list.map((t, idx) => {
         // 같은 그룹·같은 우선순위 형제 순서(위/아래 이동용). 완료 목록은 미노출.
         const reorderIds = closedView ? undefined : list.filter((r) => r.priority === t.priority).map((r) => r.id);
