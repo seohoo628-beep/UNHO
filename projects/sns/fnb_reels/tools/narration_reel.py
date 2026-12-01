@@ -75,9 +75,13 @@ def main():
     tmp = tempfile.mkdtemp(); page = os.path.join(tmp, "p.html"); frames = os.path.join(tmp, "f"); os.mkdir(frames)
     open(page, "w").write(build(ep, words, dur))
     subprocess.run(["node", os.path.join(HERE, "render_frames.js"), page, frames, str(dur), "30"], check=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "30", "-i", os.path.join(frames, "f%04d.png"), "-i", voice,
-                    "-filter_complex", "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,apad=pad_dur=2[a]", "-map", "0:v", "-map", "[a]", "-t", str(dur),
-                    "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", out], check=True)
+    silent = os.path.join(tmp, "v.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "30", "-i", os.path.join(frames, "f%04d.png"), "-t", str(dur),
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-an", silent], check=True)
+    # 소리는 따로 완성해 붙이고 길이를 검증한다(한 번에 합치면 오디오가 빠지는 일이 있었다).
+    sys.path.insert(0, HERE)
+    from mux_audio import mux
+    mux(silent, voice, out)
     subprocess.run(["rm", "-rf", tmp])
     print(out, dur)
 

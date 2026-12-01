@@ -49,7 +49,23 @@ def find_spans(words, scripts):
         cursor=en+1
     return out
 
-def cut(path, words, span, outdir, no):
+_AUDIO={}
+def speech_end(path, t, t_max, sr=16000, win=0.03):
+    """t(초)부터 소리 크기가 충분히 줄어든 지점을 찾는다. 0.12초 동안 조용하면 말이 끝난 것으로 본다."""
+    if path not in _AUDIO:
+        raw=subprocess.run(["ffmpeg","-v","error","-i",path,"-ac","1","-ar",str(sr),"-f","f32le","-"],capture_output=True,check=True).stdout
+        _AUDIO[path]=np.frombuffer(raw,dtype=np.float32)
+    a=_AUDIO[path]; n=int(win*sr)
+    rms=lambda x0: float(np.sqrt((a[int(x0*sr):int(x0*sr)+n]**2).mean())) if int(x0*sr)+n<=len(a) else 0.0
+    ref=max(float(np.sqrt((a[max(0,int((t-1.5)*sr)):int(t*sr)]**2).mean())), 1e-4)
+    thr=max(0.08*ref, 0.004); quiet=0.0; x=t
+    while x<t_max:
+        quiet = quiet+win if rms(x)<thr else 0.0
+        if quiet>=0.12: return min(x+0.06, t_max)
+        x+=win
+    return t_max
+
+def cut(path, words, span, outdir, no, limit=None):
     ws=words[span["w0"]:span["w1"]+1]
     # 쉼 기준으로 덩어리를 만들고 긴 쉼은 0.35초로 줄인다
     pieces=[]; cur=[ws[0]]
@@ -59,7 +75,10 @@ def cut(path, words, span, outdir, no):
     pieces.append(cur)
     filt=[]; labels=[]; t_out=0.0; remap=[]
     for k,p in enumerate(pieces):
-        s=max(0,p[0]["s"]-0.12); e=p[-1]["e"]+0.18
+        s=max(0,p[0]["s"]-0.12)
+        # 받아쓰기의 단어 끝 시각은 실제 말끝보다 이르다. 소리가 잦아들 때까지 끝을 늘린다(다음 덩어리 시작 전까지만).
+        nxt=pieces[k+1][0]["s"]-0.15 if k<len(pieces)-1 else (limit if limit is not None else p[-1]["e"]+1.2)
+        e=speech_end(path, p[-1]["e"], max(p[-1]["e"]+0.18, nxt))
         filt.append(f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={max(0,e-s-0.05):.3f}:d=0.05[p{k}]")
         labels.append(f"[p{k}]")
         for w in p: remap.append({"w":w["w"],"n":w["n"],"s":round(w["s"]-s+t_out,3),"e":round(w["e"]-s+t_out,3)})
@@ -81,7 +100,8 @@ if __name__=="__main__":
     report=[]
     for sp in spans:
         if not sp["ok"]: report.append(sp); continue
-        mp3,dur=cut(rec, words, sp, outdir, sp["no"])
+        nxt=words[sp["w1"]+1]["s"]-0.15 if sp["w1"]+1<len(words) else None
+        mp3,dur=cut(rec, words, sp, outdir, sp["no"], limit=nxt)
         report.append({**sp,"file":os.path.basename(mp3),"sec":dur,"heard":" ".join(w["w"] for w in words[sp["w0"]:sp["w1"]+1])})
     json.dump(report,open(os.path.join(outdir,"split_report.json"),"w"),ensure_ascii=False,indent=1)
     for r in report: print(json.dumps(r,ensure_ascii=False))
