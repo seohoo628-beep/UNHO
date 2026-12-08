@@ -1,0 +1,278 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTh, uid } from "@th/lib/store";
+import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
+import { ImportWizard } from "@th/components/ImportWizard";
+import { storeName } from "@th/lib/stores";
+import { periodRange, summarize, type Period } from "@th/lib/finance";
+import { toCsv } from "@th/lib/importer";
+import { applyPurchase } from "@th/lib/inventory";
+import { parseTxText } from "@th/lib/textparse";
+import { CHANNELS, DELIVERY_CHANNELS, type Batch, type Channel, type Ingredient, type StoreId, type Tx, type TxItem } from "@th/lib/types";
+import { thAiText, thReadReceipt, thSavePhoto } from "@th/server/actions";
+
+const PERIODS: Period[] = ["일", "주", "월", "년"];
+const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
+type Filter = "전체" | "매출" | "매입·지출";
+
+function Ledger() {
+  const th = useTh();
+  const qs = useSearchParams();
+  const [period, setPeriod] = useState<Period>("월");
+  const [filter, setFilter] = useState<Filter>("전체");
+  const [modal, setModal] = useState<null | "import" | "add" | "receipt" | "paste" | "batches">(null);
+  useEffect(() => { if (qs.get("import")) setModal("import"); }, [qs]);
+  const { from, to } = periodRange(period, th.today);
+  const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
+  const shown = txs.filter((t) => filter === "전체" || (filter === "매출" ? t.type === "매출" : t.type !== "매출")).sort((a, b) => (b.date + (b.time ?? "")).localeCompare(a.date + (a.time ?? "")));
+  const sum = summarize({ txs: th.all<Tx>("tx"), fixed: [], from, to, storeIds: th.storeIds });
+  const pending = th.of<Tx>("tx").filter((t) => t.type === "매출" && t.settle && t.settleDate && t.settleDate >= th.today).reduce((a, t) => a + (t.settle ?? 0), 0);
+
+  function exportCsv() {
+    download(`테이블허브_장부_${from}_${to}.csv`, toCsv([["거래일", "시각", "매장", "유형", "채널", "분류", "거래처", "결제", "금액", "수수료", "정산예정액", "정산예정일", "메모"],
+      ...shown.map((t) => [t.date, t.time ?? "", storeName(t.storeId), t.type, t.channel ?? "", t.category, t.vendor ?? "", t.pay ?? "", t.amount, t.fee ?? "", t.settle ?? "", t.settleDate ?? "", t.memo ?? ""])]));
+  }
+
+  return (
+    <>
+      <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="파일을 올리면 채널별 매출과 수수료가 자동으로 정리됩니다.">
+        <button className="th-btn" onClick={exportCsv}>CSV 내보내기</button>
+        <button className="th-btn" onClick={() => setModal("batches")}>가져오기 이력</button>
+        <button className="th-btn" onClick={() => setModal("paste")}>문자 붙여넣기</button>
+        <button className="th-btn" onClick={() => setModal("receipt")}>영수증 사진</button>
+        <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
+        <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
+      </PageHead>
+
+      <div className="th-grid c4">
+        <Kpi label="조회 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={`${sum.salesCount}건`} />
+        <Kpi label="매입·지출" value={(sum.food + sum.otherExpense + sum.labor).toLocaleString("ko-KR")} unit="원" sub={`식자재 원가율 ${sum.costRate}%`} />
+        <Kpi label="배달 수수료" value={sum.fee.toLocaleString("ko-KR")} unit="원" sub={`배달 매출 ${sum.deliverySales.toLocaleString("ko-KR")}원의 ${sum.feeRate}%`} />
+        <Kpi label="정산 예정액" value={pending.toLocaleString("ko-KR")} unit="원" sub="오늘 이후 입금 예정 배달앱 정산" />
+      </div>
+
+      <div className="th-card">
+        <div className="th-cardhead">
+          <Seg value={filter} options={["전체", "매출", "매입·지출"] as const} onChange={setFilter} />
+          <Seg value={period} options={PERIODS} onChange={setPeriod} />
+        </div>
+        {shown.length === 0 ? <Empty>{from} — {to} 기간에 기록이 없습니다. 파일 가져오기로 시작해 보세요.</Empty> : (
+          <div className="th-tablewrap">
+            <table>
+              <thead><tr><th>거래일</th><th>매장</th><th>유형</th><th>채널·분류</th><th>내용</th><th className="num">금액</th><th className="num">수수료</th><th /></tr></thead>
+              <tbody>
+                {shown.slice(0, 300).map((t) => (
+                  <tr key={t.id}>
+                    <td>{t.date.slice(5)} <span className="th-muted">{t.time}</span></td>
+                    <td>{storeName(t.storeId)}</td>
+                    <td><span className={`th-tag ${t.type === "매출" ? "good" : ""}`}>{t.type}</span></td>
+                    <td>{t.type === "매출" ? t.channel ?? "홀" : t.category}</td>
+                    <td className="th-muted">{[t.vendor, t.memo].filter(Boolean).join(" · ")}{t.items?.length ? ` · 품목 ${t.items.length}개` : ""}</td>
+                    <td className="num th-strong">{t.amount.toLocaleString("ko-KR")}</td>
+                    <td className="num th-muted">{t.fee ? `${t.fee.toLocaleString("ko-KR")}${t.feeEstimated ? " 추정" : ""}` : ""}</td>
+                    <td className="num"><button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="th-small th-muted" style={{ marginTop: 10 }}>{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
+      </div>
+
+      {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "menusale"]} />}
+      {modal === "add" && <AddTx onClose={() => setModal(null)} />}
+      {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
+      {modal === "paste" && <PasteTx onClose={() => setModal(null)} />}
+      {modal === "batches" && <Batches onClose={() => setModal(null)} />}
+    </>
+  );
+}
+
+export default function Page() { return <Suspense fallback={null}><Ledger /></Suspense>; }
+
+function AddTx({ onClose }: { onClose: () => void }) {
+  const th = useTh();
+  const [f, setF] = useState({ storeId: useDefaultStore(), date: th.today, type: "매출" as Tx["type"], channel: "홀" as Channel, category: "식자재", amount: "", fee: "", vendor: "", memo: "" });
+  const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
+  async function submit() {
+    const amount = Number(f.amount.replace(/[^\d]/g, ""));
+    if (!amount) return th.toast("금액을 입력해 주세요.", true);
+    const sales = f.type === "매출";
+    const delivery = sales && DELIVERY_CHANNELS.includes(f.channel);
+    const fee = Number(f.fee.replace(/[^\d]/g, "")) || (delivery ? Math.round((amount * (th.settings(f.storeId).feeRates[f.channel] ?? 0)) / 100) : 0);
+    const ok = await th.save({ id: uid("tx"), kind: "tx", storeId: f.storeId, date: f.date, type: f.type, channel: sales ? f.channel : undefined, category: sales ? (delivery ? "배달 매출" : "매장 매출") : f.category, amount, fee: fee || undefined, feeEstimated: (delivery && !f.fee && fee > 0) || undefined, settle: delivery && fee ? amount - fee : undefined, vendor: f.vendor || undefined, memo: f.memo || undefined, pay: sales ? (delivery ? "배달앱정산" : "카드") : "기타" });
+    if (ok) { th.toast("등록했습니다."); onClose(); }
+  }
+  return (
+    <Modal title="거래 직접 등록" onClose={onClose}>
+      <div className="th-form">
+        <Field label="매장"><StoreSelect value={f.storeId} onChange={(storeId) => set({ storeId })} /></Field>
+        <Field label="거래일"><input className="th-input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+        <Field label="유형"><select value={f.type} onChange={(e) => set({ type: e.target.value as Tx["type"] })}><option>매출</option><option>매입</option><option>지출</option></select></Field>
+        {f.type === "매출"
+          ? <Field label="채널"><select value={f.channel} onChange={(e) => set({ channel: e.target.value as Channel })}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+          : <Field label="분류"><select value={f.category} onChange={(e) => set({ category: e.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>}
+        <Field label="금액(원, 부가세 포함)"><input className="th-input" inputMode="numeric" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></Field>
+        {f.type === "매출" && DELIVERY_CHANNELS.includes(f.channel) && <Field label="수수료(비우면 설정 수수료율로 추정)"><input className="th-input" inputMode="numeric" value={f.fee} onChange={(e) => set({ fee: e.target.value })} /></Field>}
+        {f.type !== "매출" && <Field label="거래처"><input className="th-input" value={f.vendor} onChange={(e) => set({ vendor: e.target.value })} /></Field>}
+        <Field label="메모" wide><input className="th-input" value={f.memo} onChange={(e) => set({ memo: e.target.value })} /></Field>
+      </div>
+      <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}><button className="th-btn pri" onClick={submit}>등록</button></div>
+    </Modal>
+  );
+}
+
+function Receipt({ onClose }: { onClose: () => void }) {
+  const th = useTh();
+  const [storeId, setStoreId] = useState<StoreId>(useDefaultStore());
+  const [img, setImg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [unsure, setUnsure] = useState<string[]>([]);
+  const [f, setF] = useState({ vendor: "", date: th.today, total: 0, category: "식자재" });
+  const [items, setItems] = useState<TxItem[]>([]);
+  const ings = th.all<Ingredient>("ingredient").filter((i) => i.storeId === storeId);
+
+  async function pick(file?: File) {
+    if (!file) return;
+    try {
+      const url = await shrinkImage(file);
+      setImg(url);
+      if (th.mode !== "live" || !th.ai) { th.toast(th.mode === "live" ? "AI 키가 없어 자동 인식 없이 직접 입력합니다." : "체험 모드에서는 사진 인식을 실행하지 않습니다. 직접 입력해 보세요."); return; }
+      setBusy(true);
+      const r = await thReadReceipt(url);
+      setBusy(false);
+      if (!r.ok) return th.toast(r.error, true);
+      setF({ vendor: r.data.vendor, date: r.data.date || th.today, total: r.data.total, category: "식자재" });
+      setItems(r.data.items.map((i) => ({ name: i.name, qty: Number(i.qty) || 0, unit: i.unit, unitPrice: Number(i.unitPrice) || 0, amount: Number(i.amount) || 0 })));
+      setUnsure(r.data.unsure);
+    } catch (e) { setBusy(false); th.toast((e as Error).message, true); }
+  }
+  const upd = (i: number, p: Partial<TxItem>) => setItems(items.map((x, k) => (k === i ? { ...x, ...p } : x)));
+  const itemSum = items.reduce((a, i) => a + i.amount, 0);
+
+  async function submit() {
+    const total = f.total || itemSum;
+    if (!total) return th.toast("합계 금액을 입력해 주세요.", true);
+    let photo: string | undefined;
+    if (img && th.mode === "live") { const p = await thSavePhoto(storeId, img); if (p.ok) photo = p.data; }
+    const tx: Tx = { id: uid("tx"), kind: "tx", storeId, date: f.date, type: /식자재|주류/.test(f.category) ? "매입" : "지출", category: f.category, amount: total, vendor: f.vendor || undefined, pay: "기타", items: items.filter((i) => i.name), photo, memo: "증빙 사진 등록" };
+    const { next, changes } = applyPurchase(th.all<Ingredient>("ingredient"), tx);
+    const changed = next.filter((n) => { const o = th.all<Ingredient>("ingredient").find((x) => x.id === n.id)!; return o.stock !== n.stock || o.unitPrice !== n.unitPrice; });
+    const ok = await th.save([tx, ...changed]);
+    if (ok) {
+      th.toast(changes.length ? `등록했습니다. 단가 인상 ${changes.map((c) => `${c.name} +${c.pct}%`).join(", ")}` : `등록했습니다.${changed.length ? ` 재고 ${changed.length}개 품목 반영` : ""}`);
+      onClose();
+    }
+  }
+
+  return (
+    <Modal title="영수증·거래명세서 사진으로 매입 등록" onClose={onClose}>
+      {!img ? (
+        <>
+          <div className="th-form" style={{ marginBottom: 12 }}><Field label="매장"><StoreSelect value={storeId} onChange={setStoreId} /></Field></div>
+          <label className="th-drop"><input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} /><b>사진 촬영 또는 선택</b><br />거래처·일자·품목·금액을 읽어 채워 드립니다. 저장 전에 반드시 확인해 주세요.</label>
+        </>
+      ) : (
+        <>
+          {busy && <p className="th-banner">사진을 읽는 중입니다…</p>}
+          {unsure.length > 0 && <p className="th-banner">흐리거나 추정한 칸이 있습니다: {unsure.join(", ")}. 노란 칸을 확인해 주세요.</p>}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={img} alt="증빙 사진" style={{ maxHeight: 180, borderRadius: 10, border: "1px solid var(--line)" }} />
+          <div className="th-form" style={{ marginTop: 12 }}>
+            <Field label="거래처"><input className={`th-input${unsure.includes("vendor") ? " th-unsure" : ""}`} value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} /></Field>
+            <Field label="일자"><input className={`th-input${unsure.includes("date") ? " th-unsure" : ""}`} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+            <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="합계(원)"><input className={`th-input${unsure.includes("total") ? " th-unsure" : ""}`} inputMode="numeric" value={f.total || ""} onChange={(e) => setF({ ...f, total: Number(e.target.value.replace(/[^\d]/g, "")) })} /></Field>
+          </div>
+          <div className="th-cardhead" style={{ marginTop: 14 }}><h3>품목 {items.length}개</h3><button className="th-btn sm" onClick={() => setItems([...items, { name: "", qty: 1, unit: "", unitPrice: 0, amount: 0 }])}>품목 추가</button></div>
+          {items.length > 0 && (
+            <div className="th-tablewrap"><table>
+              <thead><tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>재고 연결</th><th /></tr></thead>
+              <tbody>{items.map((it, i) => {
+                const hit = ings.find((g) => g.id === it.ingredientId) ?? ings.find((g) => g.name.replace(/\s/g, "") === it.name.replace(/\s/g, ""));
+                return (
+                  <tr key={i}>
+                    <td><input className={`th-input${unsure.includes("items") ? " th-unsure" : ""}`} value={it.name} onChange={(e) => upd(i, { name: e.target.value })} /></td>
+                    <td><input className="th-input" style={{ width: 70 }} inputMode="decimal" value={it.qty || ""} onChange={(e) => upd(i, { qty: Number(e.target.value) || 0 })} /></td>
+                    <td><input className="th-input" style={{ width: 100 }} inputMode="numeric" value={it.unitPrice || ""} onChange={(e) => upd(i, { unitPrice: Number(e.target.value) || 0, amount: Math.round((Number(e.target.value) || 0) * it.qty) })} /></td>
+                    <td><input className="th-input" style={{ width: 110 }} inputMode="numeric" value={it.amount || ""} onChange={(e) => upd(i, { amount: Number(e.target.value) || 0 })} /></td>
+                    <td><select value={hit?.id ?? ""} onChange={(e) => upd(i, { ingredientId: e.target.value || undefined })}><option value="">연결 안 함</option>{ings.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td>
+                    <td><button className="th-btn sm ghost danger" onClick={() => setItems(items.filter((_, k) => k !== i))}>삭제</button></td>
+                  </tr>
+                );
+              })}</tbody>
+            </table></div>
+          )}
+          {items.length > 0 && f.total > 0 && itemSum !== f.total && <p className="th-small th-neg">품목 합계 {itemSum.toLocaleString("ko-KR")}원이 합계와 다릅니다. 확인해 주세요.</p>}
+          <p className="th-small th-muted">재고에 연결된 품목은 저장하면 재고가 늘고 단가가 갱신됩니다.</p>
+          <div className="th-actions" style={{ marginTop: 12, justifyContent: "flex-end" }}><button className="th-btn pri" disabled={busy} onClick={submit}>확인 후 저장</button></div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function PasteTx({ onClose }: { onClose: () => void }) {
+  const th = useTh();
+  const [storeId, setStoreId] = useState<StoreId>(useDefaultStore());
+  const [text, setText] = useState("");
+  const [rows, setRows] = useState<ReturnType<typeof parseTxText>>([]);
+  const [busy, setBusy] = useState(false);
+  async function read() {
+    let out = parseTxText(text, Number(th.today.slice(0, 4)));
+    if (th.mode === "live" && th.ai) {
+      setBusy(true);
+      const r = await thAiText("tx", text, "");
+      setBusy(false);
+      if (r.ok && Array.isArray(r.data) && r.data.length) out = (r.data as typeof out).map((x) => ({ ...x, amount: Number(x.amount) || 0 })).filter((x) => x.amount);
+    }
+    if (!out.length) return th.toast("거래를 찾지 못했습니다. 금액(원)이 들어간 문구를 넣어 주세요.", true);
+    setRows(out.map((x) => ({ ...x, date: x.date || th.today })));
+  }
+  async function submit() {
+    const recs: Tx[] = rows.map((r) => ({ id: uid("tx"), kind: "tx", storeId, date: r.date, time: r.time || undefined, type: r.type === "매출" ? "매출" : "지출", channel: r.type === "매출" ? "홀" : undefined, category: r.type === "매출" ? "매장 매출" : "기타", amount: Math.abs(r.amount), vendor: r.vendor || undefined, pay: r.pay, memo: r.memo, dedupKey: `paste:${storeId}:${r.date}:${r.time}:${r.amount}:${r.vendor}` }));
+    const have = new Set(th.records.map((x) => x.dedupKey));
+    const fresh = recs.filter((r) => !have.has(r.dedupKey));
+    if (!fresh.length) return th.toast("이미 등록된 거래입니다.", true);
+    if (await th.save(fresh)) { th.toast(`${fresh.length}건 등록 · 중복 ${recs.length - fresh.length}건 제외`); onClose(); }
+  }
+  return (
+    <Modal title="문자·알림 붙여넣기 등록" onClose={onClose}>
+      <div className="th-form" style={{ marginBottom: 10 }}><Field label="매장"><StoreSelect value={storeId} onChange={setStoreId} /></Field></div>
+      <textarea className="th-input" rows={6} placeholder={"카드 승인 문자, 입출금 알림을 그대로 붙여 넣으세요. 여러 건은 줄을 띄워 넣습니다.\n예) [Web발신] 신한카드 승인 15,000원 12/08 12:31 ○○마트"} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="th-actions" style={{ margin: "10px 0" }}><button className="th-btn" disabled={busy || !text.trim()} onClick={read}>{busy ? "읽는 중…" : "읽기"}</button></div>
+      {rows.length > 0 && (
+        <>
+          <div className="th-tablewrap"><table><thead><tr><th>일자</th><th>유형</th><th>거래처</th><th className="num">금액</th><th /></tr></thead><tbody>
+            {rows.map((r, i) => <tr key={i}><td>{r.date} {r.time}</td><td>{r.type}</td><td>{r.vendor}</td><td className="num">{r.amount.toLocaleString("ko-KR")}</td><td><button className="th-btn sm ghost danger" onClick={() => setRows(rows.filter((_, k) => k !== i))}>제외</button></td></tr>)}
+          </tbody></table></div>
+          <div className="th-actions" style={{ marginTop: 12, justifyContent: "flex-end" }}><button className="th-btn pri" onClick={submit}>{rows.length}건 등록</button></div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function Batches({ onClose }: { onClose: () => void }) {
+  const th = useTh();
+  const list = useMemo(() => th.all<Batch>("batch").slice().sort((a, b) => (b.createdAt ?? b.id).localeCompare(a.createdAt ?? a.id)), [th]);
+  return (
+    <Modal title="가져오기 이력" onClose={onClose}>
+      {list.length === 0 ? <Empty>아직 가져온 파일이 없습니다</Empty> : (
+        <div className="th-tablewrap"><table>
+          <thead><tr><th>일시</th><th>매장</th><th>원본</th><th>파일</th><th className="num">저장</th><th className="num">제외</th><th>가져온 사람</th><th /></tr></thead>
+          <tbody>{list.map((b) => (
+            <tr key={b.id} style={{ opacity: b.undone ? 0.5 : 1 }}>
+              <td>{(b.createdAt ?? "").slice(0, 16).replace("T", " ") || "방금"}</td><td>{storeName(b.storeId)}</td><td>{b.source}</td><td className="th-muted">{b.fileName}</td>
+              <td className="num">{b.count}</td><td className="num">{b.skipped}</td><td>{b.createdBy ?? ""}</td>
+              <td className="num">{b.undone ? <span className="th-tag">되돌림</span> : <button className="th-btn sm danger" onClick={async () => { if (confirm(`「${b.fileName}」로 들어온 ${b.count}건을 모두 삭제할까요?`) && (await th.undoBatch(b.id))) th.toast("되돌렸습니다."); }}>되돌리기</button>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </Modal>
+  );
+}
