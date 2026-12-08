@@ -159,3 +159,45 @@ test("리뷰·노쇼·고객 이력·체크리스트", () => {
   assert.equal(itemsToGenerate([tpl], [], "2026-12-08").length, 0);
   assert.equal(canComplete(gen[0]), false); assert.equal(canComplete({ ...gen[0], photo: "x.jpg" }), true);
 });
+
+// ── 계정·권한·위치 ─────────────────────────────────────────
+import { canOf } from "../src/tablehub/lib/types";
+import { coordsFromMapUrl, distanceM as distM } from "../src/tablehub/lib/distance";
+import { checkPassword, hashPassword, makeSession, memberIdOf, readSession } from "../src/tablehub/server/authCore";
+
+test("권한: 직원은 직원관리·설정 불가, 매니저는 직원관리까지, 대표는 설정까지, 승인은 마스터만", () => {
+  assert.deepEqual(canOf("staff"), { staff: false, settings: false, members: false });
+  assert.deepEqual(canOf("manager"), { staff: true, settings: false, members: false });
+  assert.deepEqual(canOf("owner"), { staff: true, settings: true, members: false });
+  assert.deepEqual(canOf("master"), { staff: true, settings: true, members: true });
+  assert.deepEqual(canOf("guest"), { staff: false, settings: false, members: false });
+});
+
+test("비밀번호: 해시는 원문을 담지 않고 맞는 비밀번호만 통과", () => {
+  const h = hashPassword("correct-horse-1");
+  assert.ok(!h.hash.includes("correct-horse-1"));
+  assert.equal(checkPassword("correct-horse-1", h.salt, h.hash), true);
+  assert.equal(checkPassword("correct-horse-2", h.salt, h.hash), false);
+  assert.notEqual(hashPassword("correct-horse-1").hash, h.hash); // 솔트가 매번 다르다
+});
+
+test("세션: 서명이 맞고 만료 전일 때만 계정 id를 돌려준다", () => {
+  const id = memberIdOf(" Staff@Example.com ");
+  assert.equal(id, memberIdOf("staff@example.com"));
+  const now = 1_800_000_000_000;
+  const t = makeSession(id, now, "k1");
+  assert.equal(readSession(t, now + 1000, "k1"), id);
+  assert.equal(readSession(t, now + 31 * 86400000, "k1"), null); // 만료
+  assert.equal(readSession(t, now, "k2"), null); // 다른 키
+  const [, exp, sig] = t.split(".");
+  assert.equal(readSession(`member-other.${exp}.${sig}`, now, "k1"), null); // 계정 바꿔치기
+  assert.equal(readSession(undefined, now, "k1"), null);
+});
+
+test("구글맵 주소에서 좌표: 핀 좌표를 화면 중심보다 먼저 읽는다", () => {
+  assert.deepEqual(coordsFromMapUrl("https://www.google.com/maps/place/x/@37.5000,127.0000,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d37.501234!4d127.039876"), { lat: 37.501234, lng: 127.039876 });
+  assert.deepEqual(coordsFromMapUrl("https://www.google.com/maps/@37.4979,127.0276,17z"), { lat: 37.4979, lng: 127.0276 });
+  assert.deepEqual(coordsFromMapUrl("https://maps.google.com/?q=37.5665,126.978"), { lat: 37.5665, lng: 126.978 });
+  assert.equal(coordsFromMapUrl("https://maps.app.goo.gl/abc"), null);
+  assert.ok(Math.abs(distM(37.5665, 126.978, 37.5665, 126.9791) - 97) < 5);
+});

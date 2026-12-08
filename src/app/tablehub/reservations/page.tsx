@@ -9,7 +9,7 @@ import { addDays } from "@th/lib/finance";
 import { maskName, maskPhone, parseReservationText, type ParsedResv } from "@th/lib/textparse";
 import { customerHistory, noShowStats } from "@th/lib/reviews";
 import type { Reservation, ResvStatus, StoreId, TableDef } from "@th/lib/types";
-import { thAiText } from "@th/server/actions";
+import { thAiText, thResvNotify } from "@th/server/actions";
 
 const STATUSES: ResvStatus[] = ["확정", "방문 완료", "취소", "노쇼"];
 type Tab = "예약" | "테이블 현황" | "고객 이력" | "노쇼 분석";
@@ -103,13 +103,26 @@ export default function Reservations() {
   );
 }
 
+/** 등록 직후 접수 문자(고객·대표)를 보내고, 화면에 띄울 결과 문구를 돌려준다. */
+async function notifyResv(mode: string, ids: string[], done: string): Promise<string> {
+  if (mode !== "live") return `${done} (체험 모드에서는 문자를 보내지 않습니다)`;
+  const r = await thResvNotify(ids);
+  if (!r.ok) return `${done} 접수 문자는 보내지 못했습니다: ${r.error}`;
+  if (r.data.note) return `${done} ${r.data.note}`;
+  if (!r.data.customer && !r.data.owner) return `${done} 보낼 번호가 없어 접수 문자는 보내지 않았습니다.`;
+  return `${done} 접수 문자: 고객 ${r.data.customer}건 · 대표 ${r.data.owner}건`;
+}
+
 function AddResv({ date, onClose }: { date: string; onClose: () => void }) {
   const th = useTh();
   const [f, setF] = useState({ storeId: useDefaultStore(), date, time: "18:00", name: "", phone: "", party: "2", channel: "전화", request: "" });
   const hist = customerHistory(th.all<Reservation>("reservation")).get(f.phone.replace(/\D/g, ""));
   async function submit() {
     if (!f.name.trim()) return th.toast("예약자 이름을 입력해 주세요.", true);
-    if (await th.save({ id: uid("rs"), kind: "reservation", storeId: f.storeId, date: f.date, time: f.time, name: f.name.trim(), phone: f.phone.replace(/\D/g, "") || undefined, party: Number(f.party) || 1, channel: f.channel, request: f.request || undefined, status: "확정" })) { th.toast("예약을 등록했습니다."); onClose(); }
+    const id = uid("rs");
+    if (!(await th.save({ id, kind: "reservation", storeId: f.storeId, date: f.date, time: f.time, name: f.name.trim(), phone: f.phone.replace(/\D/g, "") || undefined, party: Number(f.party) || 1, channel: f.channel, request: f.request || undefined, status: "확정" }))) return;
+    onClose();
+    th.toast(await notifyResv(th.mode, [id], "예약을 등록했습니다."));
   }
   return (
     <Modal title="예약 직접 등록" onClose={onClose}>
@@ -154,7 +167,9 @@ function PasteResv({ onClose }: { onClose: () => void }) {
     const have = new Set(th.records.map((x) => x.dedupKey));
     const fresh = recs.filter((r) => !have.has(r.dedupKey));
     if (!fresh.length) return th.toast("이미 등록된 예약입니다.", true);
-    if (await th.save(fresh)) { th.toast(`${fresh.length}건 등록 · 중복 ${recs.length - fresh.length}건 제외`); onClose(); }
+    if (!(await th.save(fresh))) return;
+    onClose();
+    th.toast(await notifyResv(th.mode, fresh.map((r) => r.id), `${fresh.length}건 등록 · 중복 ${recs.length - fresh.length}건 제외`));
   }
   return (
     <Modal title="예약 알림 붙여넣기" onClose={onClose}>

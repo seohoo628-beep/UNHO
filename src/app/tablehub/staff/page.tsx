@@ -15,7 +15,7 @@ export default function StaffPage() {
   const [tab, setTab] = useState<Tab>("직원 명부");
   const [month, setMonth] = useState(th.today.slice(0, 7));
   const [edit, setEdit] = useState<Staff | null | "new">(null);
-  if (th.mode === "live" && th.role !== "master") return <><PageHead eyebrow="PEOPLE" title="직원·급여" lead="급여와 서류 정보가 있어 대표 계정에서만 열립니다." /><div className="th-card"><Empty>대표(마스터) 전용 메뉴입니다</Empty></div></>;
+  if (!th.can.staff) return <><PageHead eyebrow="PEOPLE" title="직원·급여" lead="급여와 서류 정보가 있어 매니저 이상 권한에서만 열립니다." /><div className="th-card"><Empty>매니저·대표 권한 전용 메뉴입니다</Empty></div></>;
   const staff = th.of<Staff>("staff");
   const alerts = docAlerts(staff, th.today);
   const pays = staff.filter((s) => s.active).map((s) => { const st = th.settings(s.storeId); return calcPay(s, th.all<Attendance>("attendance"), month, { minWage: st.minWage, fivePlus: st.fivePlus }); });

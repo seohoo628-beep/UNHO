@@ -10,6 +10,7 @@ import { addDays } from "@th/lib/finance";
 import { judge, shiftHours, weekStart, workedHours } from "@th/lib/payroll";
 import type { Attendance, Shift, Staff, StoreId } from "@th/lib/types";
 import { thPunch } from "@th/server/actions";
+import { distanceM } from "@th/lib/distance";
 
 const hm = (iso?: string) => (iso ? new Date(new Date(iso).getTime() + 9 * 3600000).toISOString().slice(11, 16) : "");
 type Tab = "출퇴근 기록" | "근무표";
@@ -23,6 +24,7 @@ function AttendanceInner() {
   const [storeId, setStoreId] = useState<StoreId>(qsStore && STORE_IDS.includes(qsStore) ? qsStore : def);
   const [agree, setAgree] = useState(!!qr);
   const [busy, setBusy] = useState(false);
+  const [near, setNear] = useState<{ dist: number; acc: number; ok: boolean } | null>(null);
   const [tab, setTab] = useState<Tab>("출퇴근 기록");
   const [edit, setEdit] = useState<Attendance | null>(null);
   const [week, setWeek] = useState(weekStart(th.today));
@@ -37,6 +39,16 @@ function AttendanceInner() {
       if (!navigator.geolocation) return res(null);
       navigator.geolocation.getCurrentPosition((p) => res(p), () => res(null), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     });
+  }
+  async function checkNear() {
+    if (st.lat == null || st.lng == null) return th.toast("이 매장은 위치가 아직 등록되지 않았습니다. 대표에게 요청해 주세요.", true);
+    setBusy(true);
+    const pos = await locate();
+    setBusy(false);
+    if (!pos) return th.toast("현재 위치를 확인하지 못했습니다. 휴대폰 위치 권한을 허용해 주세요.", true);
+    const dist = distanceM(st.lat, st.lng, pos.coords.latitude, pos.coords.longitude);
+    const acc = Math.round(pos.coords.accuracy);
+    setNear({ dist, acc, ok: dist <= (st.radiusM || 100) + Math.min(acc, 50) });
   }
   async function punch(action: "in" | "out") {
     if (th.mode !== "live") return th.toast("체험 모드에서는 출퇴근을 기록하지 않습니다.", true);
@@ -63,29 +75,31 @@ function AttendanceInner() {
 
   return (
     <>
-      <PageHead eyebrow="RIGHT HERE, RIGHT ON TIME" title="현장 근태" lead="매장 QR과 GPS를 함께 확인하고 서버 시간으로 기록합니다.">
+      <PageHead eyebrow="RIGHT HERE, RIGHT ON TIME" title="현장 근태" lead="매장 근처에서 버튼을 누르면 GPS로 위치를 확인하고 서버 시간으로 기록합니다.">
         <Link className="th-btn" href="/tablehub/attendance/qr">매장용 출근 QR 화면</Link>
       </PageHead>
 
       <div className="th-card">
         <div className="th-cardhead"><h2>내 출퇴근 기록하기</h2>{qr ? <span className="th-tag good">매장 QR 인식됨</span> : <span className="th-tag">{st.qrRequired ? "이 매장은 QR 필수" : "GPS 확인"}</span>}</div>
         <div className="th-form">
-          <Field label="근무 매장"><StoreSelect value={storeId} onChange={setStoreId} /></Field>
+          <Field label="근무 매장"><StoreSelect value={storeId} onChange={(v) => { setStoreId(v); setNear(null); }} /></Field>
           <button className="th-btn pri" disabled={busy} onClick={() => punch("in")}>{busy ? "확인 중…" : "출근"}</button>
           <button className="th-btn" disabled={busy} onClick={() => punch("out")}>퇴근</button>
+          <button className="th-btn ghost" disabled={busy} onClick={checkNear}>매장과의 거리 확인</button>
         </div>
+        {near && <p className="th-small" style={{ marginTop: 10 }}><span className={`th-tag ${near.ok ? "good" : "bad"}`}>{near.ok ? "반경 안" : "반경 밖"}</span> {storeName(storeId)}까지 약 {near.dist}m · 위치 오차 ±{near.acc}m · 허용 반경 {st.radiusM}m{!near.ok && " · 매장 가까이에서 다시 확인해 주세요."}</p>}
         <label className="th-small" style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 12 }}>
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
           버튼을 누를 때 현재 위치와 정확도를 한 번 확인해 서버로 보내는 데 동의합니다. 좌표 원본은 저장하지 않고 매장과의 거리만 남깁니다.
         </label>
         <p className="th-small th-muted" style={{ marginTop: 8 }}>
-          {st.lat == null ? "이 매장은 좌표가 아직 없어 QR로만 검증합니다. " : `허용 반경 ${st.radiusM}m. `}
-          {st.qrRequired ? "QR 없이 GPS만으로 누르면 「부분 검증」으로 남고 매니저 확인 대상이 됩니다." : "QR과 GPS 중 하나만 통과해도 기록됩니다. 설정에서 QR 필수로 바꿀 수 있습니다."}
+          {st.lat == null ? "이 매장은 위치가 아직 등록되지 않아 QR로만 확인합니다. " : `매장 반경 ${st.radiusM}m 안에서만 기록됩니다. `}
+          {st.qrRequired ? "QR 없이 GPS만으로 누르면 「부분 검증」으로 남고 매니저 확인 대상이 됩니다." : "GPS만으로 출퇴근할 수 있고, 매장 QR을 찍어도 됩니다."}
           {" "}QR은 30초마다 바뀌므로 캡처본으로는 출근할 수 없습니다.
         </p>
       </div>
 
-      {missing.length > 0 && <div className="th-banner bad">퇴근 미기록 {missing.length}건: {missing.slice(0, 4).map((m) => `${m.staffName} ${m.date.slice(5)}`).join(", ")}. {th.role === "master" ? "기록에서 「수정」으로 퇴근 시각을 넣어 주세요." : "대표에게 수정을 요청해 주세요."}</div>}
+      {missing.length > 0 && <div className="th-banner bad">퇴근 미기록 {missing.length}건: {missing.slice(0, 4).map((m) => `${m.staffName} ${m.date.slice(5)}`).join(", ")}. {th.can.staff ? "기록에서 「수정」으로 퇴근 시각을 넣어 주세요." : "매니저에게 수정을 요청해 주세요."}</div>}
 
       <div className="th-card">
         <div className="th-cardhead"><Seg value={tab} options={["출퇴근 기록", "근무표"] as const} onChange={setTab} />
@@ -103,13 +117,13 @@ function AttendanceInner() {
                   <td className="num">{workedHours(r) ? `${workedHours(r)}시간` : ""}</td>
                   <td>{j === "정상" ? <span className="th-tag good">정상</span> : j === "스케줄 없음" ? <span className="th-tag">근무표 없음</span> : <span className="th-tag bad">{j}</span>}</td>
                   <td><span className={`th-tag ${r.verify === "검증됨" ? "good" : "warn"}`}>{r.verify}</span>{r.editedBy && <span className="th-muted th-small"> 수정 {r.editedBy}</span>}</td>
-                  <td className="num">{th.role === "master" && <button className="th-btn sm ghost" onClick={() => setEdit(r)}>수정</button>}</td>
+                  <td className="num">{th.can.staff && <button className="th-btn sm ghost" onClick={() => setEdit(r)}>수정</button>}</td>
                 </tr>
               );
             })}</tbody>
           </table></div>
         ))}
-        {tab === "근무표" && (staff.length === 0 ? <Empty>{th.role === "master" || th.mode === "demo" ? "직원·급여 메뉴에서 직원을 먼저 등록해 주세요" : "근무표는 대표 계정에서 관리합니다"}</Empty> : (
+        {tab === "근무표" && (staff.length === 0 ? <Empty>{th.can.staff ? "직원·급여 메뉴에서 직원을 먼저 등록해 주세요" : "근무표는 매니저 이상 권한에서 관리합니다"}</Empty> : (
           <div className="th-tablewrap"><table>
             <thead><tr><th>직원</th>{days.map((d) => <th key={d}>{d.slice(5)} {"일월화수목금토"[new Date(d + "T00:00:00Z").getUTCDay()]}</th>)}<th className="num">주 합계</th></tr></thead>
             <tbody>{staff.map((s) => {

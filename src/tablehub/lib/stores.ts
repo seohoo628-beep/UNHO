@@ -19,3 +19,5 @@ export function defaultSettings(storeId: StoreId): StoreSettings {
     minWage: DEFAULT_MIN_WAGE, fivePlus: false, costCap: 38, dropAlert: 20,
   };
 }
+
+export const RESV_TEMPLATE = "[{매장}] {이름}님, {날짜} {시간} {인원}명 예약이 접수되었습니다. 변경·취소는 매장으로 연락 부탁드립니다.";

@@ -114,6 +114,7 @@ export interface Reservation extends Base {
   tableId?: string;
   resvNo?: string;
   note?: string; // 고객 메모(알레르기 등)
+  notified?: boolean; // 접수 문자 발송 여부
 }
 export interface TableDef extends Base { kind: "table"; name: string; seats: number }
 
@@ -134,6 +135,7 @@ export interface Attendance extends Base {
   kind: "attendance";
   staffId: string;
   staffName: string;
+  memberId?: string;
   date: string;
   inAt?: string; // ISO
   outAt?: string;
@@ -156,6 +158,8 @@ export interface StoreSettings extends Base {
   feeRates: Partial<Record<Channel, number>>; // %
   lat?: number;
   lng?: number;
+  placeName?: string; // 지도에서 고른 장소 이름
+  address?: string;
   radiusM: number;
   qrRequired: boolean;
   minWage: number;
@@ -166,6 +170,9 @@ export interface StoreSettings extends Base {
   reportWebhook?: boolean;
   remindSms?: boolean; // 예약 전날 확인 문자
   remindTemplate?: string;
+  resvSms?: boolean; // 예약 등록 즉시 접수 문자(고객·대표). 기본 켜짐
+  resvTemplate?: string;
+  ownerPhones?: string; // 예약 접수 알림을 받을 대표 번호(쉼표)
 }
 
 export type AnyRecord =
@@ -173,4 +180,14 @@ export type AnyRecord =
   | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
 
 export type Mode = "demo" | "live";
-export type Role = "master" | "staff" | "guest";
+// master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.
+export type Role = "master" | "owner" | "manager" | "staff" | "guest";
+export type MemberRole = "owner" | "manager" | "staff";
+export const ROLE_LABEL: Record<Role, string> = { master: "마스터", owner: "대표", manager: "매니저", staff: "직원", guest: "게스트" };
+export type MemberStatus = "pending" | "approved" | "rejected";
+/** 가입 계정(화면용). 비밀번호 정보는 서버 밖으로 나가지 않는다. */
+export interface Member { id: string; email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; createdAt?: string; decidedAt?: string }
+export interface Can { staff: boolean; settings: boolean; members: boolean }
+export function canOf(role: Role): Can {
+  return { staff: role === "master" || role === "owner" || role === "manager", settings: role === "master" || role === "owner", members: role === "master" };
+}

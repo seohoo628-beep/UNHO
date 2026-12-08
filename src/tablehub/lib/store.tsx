@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { AnyRecord, Kind, Mode, Role, StoreId, StoreSettings } from "./types";
+import { canOf, type AnyRecord, type Can, type Kind, type Mode, type Role, type StoreId, type StoreSettings } from "./types";
 import { STORE_IDS, defaultSettings } from "./stores";
 import { buildSeed } from "./seed";
 import { todayKst } from "./finance";
@@ -10,6 +10,7 @@ import { thBootstrap, thImport, thRemove, thSave, thUndoBatch } from "../server/
 type Scope = StoreId | "all";
 interface Ctx {
   ready: boolean; mode: Mode; role: Role; userName: string; dbReady: boolean; ai: boolean; sms: boolean;
+  stores: StoreId[]; member: boolean; pending: number; can: Can; // 접근 가능한 매장·가입 계정 여부·승인 대기 수·권한
   records: AnyRecord[];
   of: <T extends AnyRecord>(kind: T["kind"]) => T[]; // 현재 매장 범위
   all: <T extends AnyRecord>(kind: T["kind"]) => T[]; // 전체 매장
@@ -29,7 +30,7 @@ export const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random(
 
 export function ThProvider({ children }: { children: React.ReactNode }) {
   const [records, setRecords] = useState<AnyRecord[]>([]);
-  const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false });
+  const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false, stores: STORE_IDS, member: false, pending: 0 });
   const [scope, setScopeState] = useState<Scope>("all");
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   const today = useMemo(() => todayKst(), []);
@@ -39,7 +40,7 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     thBootstrap().then((b) => {
       if (!alive) return;
       setRecords(b.mode === "demo" ? buildSeed(today) : b.records);
-      setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: b.dbReady, ai: b.ai, sms: b.sms });
+      setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: b.dbReady, ai: b.ai, sms: b.sms, stores: b.stores, member: b.member, pending: b.pending });
     }).catch(() => { if (alive) { setRecords(buildSeed(today)); setMeta((m) => ({ ...m, ready: true })); } });
     try { const s = localStorage.getItem("th-scope") as Scope | null; if (s && (s === "all" || STORE_IDS.includes(s))) setScopeState(s); } catch { /* 무시 */ }
     return () => { alive = false; };
@@ -92,13 +93,15 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [meta.mode, toast]);
 
-  const storeIds = useMemo(() => (scope === "all" ? STORE_IDS : [scope]), [scope]);
+  const storeIds = useMemo(() => (scope === "all" || !meta.stores.includes(scope) ? meta.stores : [scope]), [scope, meta.stores]);
+  // 체험 모드는 모든 화면을 볼 수 있게 한다.
+  const can = useMemo<Can>(() => (meta.mode === "demo" ? { staff: true, settings: true, members: false } : canOf(meta.role)), [meta.mode, meta.role]);
   const byKind = useMemo(() => { const m = new Map<Kind, AnyRecord[]>(); for (const r of records) { const a = m.get(r.kind); if (a) a.push(r); else m.set(r.kind, [r]); } return m; }, [records]);
   const all = useCallback(<T extends AnyRecord>(kind: T["kind"]) => (byKind.get(kind) ?? []) as T[], [byKind]);
   const of = useCallback(<T extends AnyRecord>(kind: T["kind"]) => ((byKind.get(kind) ?? []) as T[]).filter((r) => storeIds.includes(r.storeId)), [byKind, storeIds]);
   const settings = useCallback((s: StoreId) => ({ ...defaultSettings(s), ...((byKind.get("settings") ?? []).find((r) => r.storeId === s) as StoreSettings | undefined) }), [byKind]);
 
-  const value: Ctx = { ...meta, records, of, all, scope, setScope, storeIds, today, settings, save, remove, importRows, undoBatch, merge, toast };
+  const value: Ctx = { ...meta, can, records, of, all, scope, setScope, storeIds, today, settings, save, remove, importRows, undoBatch, merge, toast };
   return (
     <C.Provider value={value}>
       {children}
