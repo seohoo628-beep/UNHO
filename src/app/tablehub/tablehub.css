@@ -280,3 +280,13 @@
 .th-install-inapp p { margin: 0 0 8px; }
 .th-install-inapp p:last-child { margin: 0; }
 .th-install-inapp a.th-btn { text-decoration: none; }
+
+/* 손익 모바일 카드, 대시보드 설정 안내 */
+.th-pnlm .th-card { margin-bottom:12px; }
+.th-pnlrow { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--hair); font-size:14px; }
+.th-pnlrow:last-child { border-bottom:0; }
+.th-pnlrow.strong { font-weight:650; }
+.th-pnlrow span:last-child { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+.th-pnlrow em { font-style:normal; color:var(--sub); font-size:12px; font-weight:400; margin-left:8px; display:inline-block; min-width:44px; }
+.th-setup { border-color:var(--warn); }
+.th-setup a.th-btn { text-decoration:none; flex:none; }

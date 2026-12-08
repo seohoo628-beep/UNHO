@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { RESV_TEMPLATE } from "@th/lib/stores";
 import { Seg } from "@th/components/ui";
 import { useTh } from "@th/lib/store";
@@ -16,6 +16,7 @@ export default function Settings() {
   const locked = !th.can.settings;
   const templates = th.all<Template>("template");
   const [tab, setTab] = useState<Tab>("매장 설정");
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "loc") setTab("매장 위치"); }, []);
   const mine = STORES.filter((s) => th.storeIds.includes(s.id));
   return (
     <>
