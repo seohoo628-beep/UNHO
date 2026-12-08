@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, PageHead, StoreSelect, download, useDefaultStore } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
-import { daysInMonth, pnlRows, summarize } from "@th/lib/finance";
+import { daysInMonth, pnlRows, storeCompare, summarize } from "@th/lib/finance";
 import { estimateLabor } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
 import type { Attendance, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
@@ -18,6 +19,9 @@ export default function Pnl() {
   const labor = (s: StoreId) => estimateLabor(th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), from, to, daysInMonth);
   const sumOf = (ids: StoreId[]) => summarize({ txs: th.all<Tx>("tx"), fixed: th.all<FixedCost>("fixed"), from, to, storeIds: ids, laborByStore: Object.fromEntries(ids.map((s) => [s, labor(s)])) });
   const cols = [...stores.map((s) => ({ name: s.name, rows: pnlRows(sumOf([s.id])) })), ...(stores.length > 1 ? [{ name: "합계", rows: pnlRows(sumOf(stores.map((s) => s.id))) }] : [])];
+  const cmp = storeCompare(stores.map((s) => ({ storeId: s.id, sum: sumOf([s.id]) })));
+  const cmpCols = [{ key: "sales", label: "매출", fmt: (r: (typeof cmp)[number]) => r.sales.toLocaleString("ko-KR") }, { key: "costRate", label: "원가율", fmt: (r: (typeof cmp)[number]) => `${r.costRate}%` }, { key: "laborRate", label: "인건비율", fmt: (r: (typeof cmp)[number]) => `${r.laborRate}%` }, { key: "profitRate", label: "이익률", fmt: (r: (typeof cmp)[number]) => `${r.profitRate}%` }];
+  const mark = (r: (typeof cmp)[number], k: string) => (r.worst.includes(k) ? "th-neg th-strong" : r.best.includes(k) ? "th-pos th-strong" : "");
   const labels = cols[0]?.rows.map((r) => r.label) ?? [];
   const fixed = th.of<FixedCost>("fixed");
   const [f, setF] = useState({ storeId: useDefaultStore(), name: "", category: "임대료", monthly: "" });
@@ -37,7 +41,44 @@ export default function Pnl() {
         <input className="th-input" type="month" value={month} max={th.today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 150 }} />
         <button className="th-btn" onClick={exportCsv}>CSV 내보내기</button>
         <button className="th-btn" onClick={() => window.print()}>인쇄</button>
+        <Link className="th-btn pri" href={`/tablehub/report?month=${month}`}>월 마감 보고서</Link>
       </PageHead>
+
+      {stores.length > 1 && (
+        <div className="th-card" style={{ marginBottom: 16 }}>
+          <div className="th-cardhead"><h2>매장 비교</h2><span className="th-muted th-small"><span className="th-pos">초록</span> 가장 좋음 · <span className="th-neg">빨강</span> 가장 나쁨</span></div>
+          {cmp.every((r) => r.sales === 0) ? <div className="th-empty">이 달 매출 기록이 없습니다</div> : (
+            <>
+              <div className="th-tablewrap th-desk">
+                <table>
+                  <thead><tr><th>매장</th>{cmpCols.map((c) => <th key={c.key} className="num">{c.label}</th>)}<th className="num">영업이익(추정)</th></tr></thead>
+                  <tbody>
+                    {cmp.map((r) => (
+                      <tr key={r.storeId}>
+                        <td className="th-strong">{storeName(r.storeId)}</td>
+                        {r.sales === 0 ? <td colSpan={5} className="th-muted">매출 기록 없음</td> : <>{cmpCols.map((c) => <td key={c.key} className={`num ${mark(r, c.key)}`}>{c.fmt(r)}</td>)}<td className={`num ${r.profit >= 0 ? "" : "th-neg"}`}>{r.profit.toLocaleString("ko-KR")}</td></>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="th-mcards">
+                {cmp.map((r) => (
+                  <div className="th-mcard th-cmpcard" key={r.storeId}>
+                    <div className="th-strong">{storeName(r.storeId)}</div>
+                    {r.sales === 0 ? <div className="th-muted th-small">매출 기록 없음</div> : (
+                      <div className="th-cmpgrid">
+                        {cmpCols.map((c) => <div key={c.key}><span>{c.label}</span><b className={mark(r, c.key)}>{c.fmt(r)}</b></div>)}
+                        <div><span>영업이익</span><b className={r.profit >= 0 ? "" : "th-neg"}>{r.profit.toLocaleString("ko-KR")}</b></div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="th-mcards th-pnlm">
         {cols.map((c) => (

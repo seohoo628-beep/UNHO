@@ -5,14 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
-import { storeName } from "@th/lib/stores";
+import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, type Period } from "@th/lib/finance";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
-import { CHANNELS, DELIVERY_CHANNELS, type Batch, type Channel, type Ingredient, type StoreId, type Tx, type TxItem } from "@th/lib/types";
+import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type Ingredient, type StoreId, type Tx, type TxItem } from "@th/lib/types";
 import { thAiText, thReadReceipt, thSavePhoto } from "@th/server/actions";
-import { CLOSE_HALL, buildCloseTxs, closeAmountsOf, closeKey, closeTotals, isCloseTx, type CloseAmounts } from "@th/lib/close";
+import { CLOSE_HALL, CASH_ALERT, buildCashCount, buildCloseTxs, cashCountId, closeAmountsOf, closeKey, closeTotals, isCloseTx, type CloseAmounts } from "@th/lib/close";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
@@ -24,7 +24,7 @@ function Ledger() {
   const [period, setPeriod] = useState<Period>("월");
   const [filter, setFilter] = useState<Filter>("전체");
   const [modal, setModal] = useState<null | "import" | "add" | "receipt" | "paste" | "batches" | "close">(null);
-  useEffect(() => { if (qs.get("import")) setModal("import"); }, [qs]);
+  useEffect(() => { if (qs.get("import")) setModal("import"); if (qs.get("close")) setModal("close"); }, [qs]);
   const { from, to } = periodRange(period, th.today);
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
   const shown = txs.filter((t) => filter === "전체" || (filter === "매출" ? t.type === "매출" : t.type !== "매출")).sort((a, b) => (b.date + (b.time ?? "")).localeCompare(a.date + (a.time ?? "")));
@@ -101,7 +101,7 @@ function Ledger() {
       </div>
 
       {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "menusale"]} />}
-      {modal === "close" && <DailyClose onClose={() => setModal(null)} />}
+      {modal === "close" && <DailyClose onClose={() => setModal(null)} initDate={/^\d{4}-\d{2}-\d{2}$/.test(qs.get("close") ?? "") ? qs.get("close")! : undefined} initStore={STORES.find((x) => x.id === qs.get("store"))?.id} />}
       {modal === "add" && <AddTx onClose={() => setModal(null)} />}
       {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
       {modal === "paste" && <PasteTx onClose={() => setModal(null)} />}
@@ -145,17 +145,24 @@ function AddTx({ onClose }: { onClose: () => void }) {
 }
 
 /** 일 매출 마감: 홀·포장은 카드·현금·기타로, 배달은 앱별로 적으면 합계가 자동으로 계산되고 장부에 채널·결제수단별 매출로 들어간다. */
-function DailyClose({ onClose }: { onClose: () => void }) {
+function DailyClose({ onClose, initDate, initStore }: { onClose: () => void; initDate?: string; initStore?: StoreId }) {
   const th = useTh();
-  const [storeId, setStoreId] = useState(useDefaultStore());
-  const [date, setDate] = useState(th.today);
+  const def = useDefaultStore();
+  const [storeId, setStoreId] = useState<StoreId>(initStore && th.storeIds.includes(initStore) ? initStore : def);
+  const [date, setDate] = useState(initDate ?? th.today);
   const all = th.all<Tx>("tx");
   const [v, setV] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const counts = th.all<CashCount>("cashcount");
+  const [cash, setCash] = useState({ float: "", counted: "", memo: "" });
   // 매장·날짜를 바꾸면 이미 저장된 마감 값을 불러온다.
   useEffect(() => {
     const saved = closeAmountsOf(all, storeId, date);
     setV(Object.fromEntries(Object.entries(saved).map(([k, n]) => [k, n.toLocaleString("ko-KR")])));
+    const c = counts.find((x) => x.id === cashCountId(storeId, date));
+    // 준비금은 저장된 값이 없으면 이 매장의 직전 기록 값을 이어 쓴다.
+    const lastFloat = counts.filter((x) => x.storeId === storeId && x.date < date).sort((a, b) => b.date.localeCompare(a.date))[0]?.float;
+    setCash({ float: (c?.float ?? lastFloat ?? 0) ? (c?.float ?? lastFloat ?? 0).toLocaleString("ko-KR") : "", counted: c ? c.counted.toLocaleString("ko-KR") : "", memo: c?.memo ?? "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeId, date]);
   const num = (s: string | undefined) => Number((s ?? "").replace(/[^\d]/g, "")) || 0;
@@ -165,16 +172,21 @@ function DailyClose({ onClose }: { onClose: () => void }) {
   const others = all.filter((x) => x.storeId === storeId && x.date === date && x.type === "매출" && !isCloseTx(x));
   const othersSum = others.reduce((a, x) => a + x.amount, 0);
   const won = (n: number) => n.toLocaleString("ko-KR");
+  const counting = cash.counted.trim() !== "";
+  const cc = buildCashCount(storeId, date, amounts, num(cash.float), num(cash.counted), cash.memo);
+  const hadCount = counts.some((x) => x.id === cashCountId(storeId, date));
   const cell = (channel: Channel, pay: string, label: string) => {
     const k = closeKey(channel, pay);
     return <input className="th-input" inputMode="numeric" aria-label={`${channel} ${label}`} placeholder="0" value={v[k] ?? ""} onChange={(e) => { const n = num(e.target.value); setV({ ...v, [k]: n ? n.toLocaleString("ko-KR") : "" }); }} />;
   };
   async function submit() {
-    if (!t.total && !existing) return th.toast("금액을 입력해 주세요.", true);
+    if (!t.total && !existing && !counting) return th.toast("금액을 입력해 주세요.", true);
+    if (counting && Math.abs(cc.diff) >= CASH_ALERT && !cash.memo.trim() && !confirm(`현금 차액이 ${cc.diff > 0 ? "+" : ""}${cc.diff.toLocaleString("ko-KR")}원입니다. 사유 없이 저장할까요?`)) return;
     setBusy(true);
     const { save, removeIds } = buildCloseTxs(storeId, date, amounts, th.settings(storeId).feeRates);
     const gone = removeIds.filter((id) => all.some((x) => x.id === id));
-    const ok = (save.length ? await th.save(save) : true) && (gone.length ? await th.remove(gone) : true);
+    if (!counting && hadCount) gone.push(cashCountId(storeId, date));
+    const ok = ((save.length || counting) ? await th.save([...save, ...(counting ? [cc] : [])]) : true) && (gone.length ? await th.remove(gone) : true);
     setBusy(false);
     if (ok) { th.toast(`${storeName(storeId)} ${date.slice(5)} 매출 ${won(t.total)}원을 저장했습니다.`); onClose(); }
   }
@@ -201,6 +213,20 @@ function DailyClose({ onClose }: { onClose: () => void }) {
         <div><span>카드</span><b>{won(t.card)}</b></div>
         <div><span>현금</span><b>{won(t.cash)}</b></div>
         <div className="tot"><span>전체 매출</span><b>{won(t.total)}<small> 원</small></b></div>
+      </div>
+      <div className="th-cash">
+        <div className="hd"><b>현금 시재 확인</b><span className="th-muted th-small">선택 · 금고의 실제 현금을 세어 적습니다</span></div>
+        <div className="th-form">
+          <Field label="준비금(영업 시작 때 금고 현금)"><input className="th-input" inputMode="numeric" placeholder="0" value={cash.float} onChange={(e) => { const n = num(e.target.value); setCash({ ...cash, float: n ? n.toLocaleString("ko-KR") : "" }); }} /></Field>
+          <Field label="센 금액(마감 때 금고 현금)"><input className="th-input" inputMode="numeric" placeholder="세지 않았으면 비워 둡니다" aria-label="센 금액" value={cash.counted} onChange={(e) => { const raw = e.target.value.replace(/[^\d]/g, ""); setCash({ ...cash, counted: raw === "" ? "" : Number(raw).toLocaleString("ko-KR") }); }} /></Field>
+          {counting && <Field label="차액 사유(선택)" wide><input className="th-input" value={cash.memo} placeholder="예: 거스름돈 착오, 현금 지출 5,000원" onChange={(e) => setCash({ ...cash, memo: e.target.value })} /></Field>}
+        </div>
+        {counting && (
+          <div className={`th-cashres ${Math.abs(cc.diff) >= CASH_ALERT ? "bad" : cc.diff === 0 ? "good" : ""}`}>
+            <span>있어야 할 현금 {won(cc.expected)}원 <em>(준비금 {won(cc.float)} + 현금 매출 {won(cc.cashSales)})</em></span>
+            <b>{cc.diff === 0 ? "차액 없음" : `차액 ${cc.diff > 0 ? "+" : ""}${won(cc.diff)}원 ${cc.diff > 0 ? "남음" : "부족"}`}</b>
+          </div>
+        )}
       </div>
       <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}><button className="th-btn pri" disabled={busy} onClick={submit}>{existing ? "마감 수정 저장" : "마감 저장"}</button></div>
     </Modal>

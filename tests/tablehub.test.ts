@@ -254,3 +254,50 @@ test("포스 수신: 판매를 매출 기록과 메뉴 줄로 바꾸고, 같은 
   assert.equal(posSalesOf({ receiptNo: "A", date: "2026-12-09", amount: 1 }).length, 1);
   assert.equal(posSalesOf("x").length, 0);
 });
+
+import { buildCashCount, cashOff, missingCloses } from "../src/tablehub/lib/close";
+import { storeCompare } from "../src/tablehub/lib/finance";
+import { morningReport } from "../src/tablehub/lib/report";
+test("마감 누락: 매출을 적지 않은 날만 잡고, 정기 휴무 요일과 첫 기록 이전은 뺀다", () => {
+  const sale = (date: string, storeId = "black"): Tx => ({ id: `s-${storeId}-${date}`, kind: "tx", storeId: storeId as Tx["storeId"], date, type: "매출", category: "홀", amount: 100000 });
+  // 11/2(월)부터 12/7(월)까지 매일 매출, 단 일요일은 항상 쉼. 12/3(목)·12/5(토)는 빠뜨림.
+  const txs: Tx[] = [];
+  for (let d = new Date("2026-11-02T00:00:00Z"); d <= new Date("2026-12-07T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    if (d.getUTCDay() === 0 || iso === "2026-12-03" || iso === "2026-12-05") continue;
+    txs.push(sale(iso));
+  }
+  const m = missingCloses(txs, ["black", "daewoon"], "2026-12-08", 7);
+  assert.deepEqual(m, [{ storeId: "black", dates: ["2026-12-03", "2026-12-05"] }]); // 일요일(12/6)과 기록 없는 매장은 제외
+  assert.deepEqual(missingCloses([sale("2026-12-06")], ["black"], "2026-12-08", 7), [{ storeId: "black", dates: ["2026-12-07"] }]); // 첫 기록 이전 날짜는 누락이 아니다
+  const text = morningReport({ txs, settings: [], reservations: [], yesterday: "2026-12-07", today: "2026-12-08" });
+  assert.match(text, /매출 미입력/);
+  assert.match(text, /12\/05/);
+});
+
+test("현금 시재: 준비금 + 현금 매출과 센 금액의 차액, 1만원 이상이면 확인 대상", () => {
+  const a = { [closeKey("홀", "현금")]: 230000, [closeKey("포장", "현금")]: 20000, [closeKey("홀", "카드")]: 900000 };
+  const c = buildCashCount("black", "2026-12-07", a, 100000, 338000, " 거스름돈 착오 ");
+  assert.equal(c.id, "cash-black-2026-12-07");
+  assert.equal(c.expected, 350000);
+  assert.equal(c.diff, -12000);
+  assert.equal(c.memo, "거스름돈 착오");
+  assert.equal(cashOff(c), true);
+  assert.equal(cashOff(buildCashCount("black", "2026-12-07", a, 100000, 345000)), false);
+  assert.equal(buildCashCount("black", "2026-12-07", a, 100000, 350000).diff, 0);
+});
+
+test("매장 비교: 항목마다 가장 나쁜·좋은 매장을 표시하고, 매출 없는 매장은 비교에서 뺀다", () => {
+  const S = (sales: number, costRate: number, laborRate: number, profitRate: number) => ({ sales, costRate, laborRate, profitRate, feeRate: 0, profit: Math.round(sales * profitRate / 100) }) as unknown as Parameters<typeof storeCompare>[0][number]["sum"];
+  const r = storeCompare([{ storeId: "black", sum: S(5000, 30, 20, 25) }, { storeId: "daewoon", sum: S(3000, 42, 18, 10) }, { storeId: "saebyeok", sum: S(0, 0, 0, 0) }]);
+  assert.deepEqual(r[0].best.sort(), ["costRate", "profitRate", "sales"]);
+  assert.deepEqual(r[0].worst, ["laborRate"]);
+  assert.deepEqual(r[1].worst.sort(), ["costRate", "profitRate", "sales"]);
+  assert.deepEqual([r[2].worst, r[2].best], [[], []]);
+  assert.deepEqual(storeCompare([{ storeId: "black", sum: S(5000, 30, 20, 25) }])[0].worst, []); // 한 곳뿐이면 표시하지 않는다
+});
+test("매장 비교: 인건비 기록이 없는(0%) 매장과는 인건비율을 비교하지 않는다", () => {
+  const S = (sales: number, laborRate: number) => ({ sales, costRate: 30, laborRate, profitRate: 20, feeRate: 0, profit: 1 }) as unknown as Parameters<typeof storeCompare>[0][number]["sum"];
+  const r = storeCompare([{ storeId: "black", sum: S(5000, 4.3) }, { storeId: "daewoon", sum: S(3000, 0) }]);
+  assert.equal(r[0].worst.includes("laborRate"), false);
+});

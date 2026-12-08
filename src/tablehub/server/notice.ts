@@ -8,10 +8,10 @@ import { pushToStore, type PushType } from "./push";
 
 const LABEL: Record<string, string> = {
   tx: "장부", reservation: "예약", ingredient: "식자재", recipe: "레시피", stockcount: "재고 실사", menusale: "메뉴 판매", vendor: "거래처",
-  fixed: "고정비", staff: "직원", shift: "근무표", attendance: "근태", checkTemplate: "체크리스트 양식", content: "콘텐츠", review: "리뷰", table: "테이블", settings: "매장 설정", template: "가져오기 양식",
+  fixed: "고정비", staff: "직원", shift: "근무표", attendance: "근태", checkTemplate: "체크리스트 양식", content: "콘텐츠", review: "리뷰", table: "테이블", settings: "매장 설정", template: "가져오기 양식", cashcount: "현금 시재",
 };
 const SKIP = new Set(["checkItem", "batch"]);
-const LINK: Record<string, string> = { tx: "/tablehub/ledger", reservation: "/tablehub/reservations", ingredient: "/tablehub/inventory", stockcount: "/tablehub/inventory", attendance: "/tablehub/attendance", review: "/tablehub/reviews" };
+const LINK: Record<string, string> = { tx: "/tablehub/ledger", cashcount: "/tablehub/ledger", reservation: "/tablehub/reservations", ingredient: "/tablehub/inventory", stockcount: "/tablehub/inventory", attendance: "/tablehub/attendance", review: "/tablehub/reviews" };
 
 /** 알림함에 한 줄 남기고, push 종류를 주면 매니저 이상 기기에도 알린다. 실패해도 호출부 흐름을 막지 않는다. */
 export async function addNotice(storeId: StoreId, title: string, body: string, by: string, link?: string, push?: PushType, sms?: NoticeSms): Promise<void> {
@@ -30,6 +30,7 @@ export async function noticeForSave(records: AnyRecord[], by: string): Promise<v
     const label = LABEL[kind] ?? "기록";
     let body = `${by} 님이 ${label} ${list.length}건을 저장했습니다.`;
     if (kind === "tx" && list.length === 1) { const t = list[0] as Tx; body = `${by} 님이 ${t.type} ${Number(t.amount || 0).toLocaleString("ko-KR")}원 기록을 등록했습니다.`; }
+    if (kind === "cashcount" && list.length === 1) { const c = list[0] as unknown as { date: string; diff: number; counted: number }; body = `${by} 님이 ${c.date.slice(5)} 현금 시재 ${Number(c.counted).toLocaleString("ko-KR")}원을 기록했습니다. ${c.diff === 0 ? "차액 없음" : `차액 ${c.diff > 0 ? "+" : ""}${Number(c.diff).toLocaleString("ko-KR")}원`}`; }
     if (kind === "reservation" && list.length === 1) { const r = list[0] as unknown as { date: string; time: string; name: string; party: number }; body = `${by} 님이 ${r.date} ${r.time} ${r.name} ${r.party}명 예약을 등록했습니다.`; }
     await addNotice(storeId, `${label} 등록`, body, by, LINK[kind], kind === "reservation" ? undefined : "entry");
   }

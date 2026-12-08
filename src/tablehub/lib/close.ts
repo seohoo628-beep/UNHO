@@ -1,5 +1,5 @@
 // 일 매출 마감 입력: 채널·결제수단별 금액을 장부 기록으로 바꾼다(순수 함수).
-import { DELIVERY_CHANNELS, type Channel, type StoreId, type Tx } from "./types";
+import { DELIVERY_CHANNELS, type CashCount, type Channel, type StoreId, type Tx } from "./types";
 
 export const CLOSE_HALL: Channel[] = ["홀", "포장"];
 export const CLOSE_PAYS = ["카드", "현금", "기타"] as const; // 기타 = 계좌이체·간편결제 등
@@ -50,6 +50,43 @@ export function closeAmountsOf(txs: Tx[], storeId: StoreId, date: string): Close
   for (const { channel, pay } of closeCells()) {
     const t = txs.find((x) => x.id === closeId(storeId, date, channel, pay));
     if (t) out[closeKey(channel, pay)] = t.amount;
+  }
+  return out;
+}
+
+// ── 현금 시재 ───────────────────────────────────────────────
+export const CASH_ALERT = 10000; // 차액이 이 금액 이상이면 확인 대상
+export const cashCountId = (storeId: StoreId, date: string) => `cash-${storeId}-${date}`;
+/** 금고에 있어야 할 현금 = 준비금 + 그날 현금 매출(홀·포장). */
+export function buildCashCount(storeId: StoreId, date: string, a: CloseAmounts, float: number, counted: number, memo?: string): CashCount {
+  const cashSales = closeTotals(a).cash;
+  const expected = Math.max(0, Math.round(float)) + cashSales;
+  return { id: cashCountId(storeId, date), kind: "cashcount", storeId, date, float: Math.max(0, Math.round(float)), cashSales, counted: Math.round(counted), expected, diff: Math.round(counted) - expected, memo: memo?.trim() || undefined };
+}
+export const cashOff = (c: CashCount) => Math.abs(c.diff) >= CASH_ALERT;
+
+// ── 마감 누락 ───────────────────────────────────────────────
+const dow = (d: string) => new Date(d + "T00:00:00Z").getUTCDay();
+const shift = (d: string, n: number) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+/**
+ * 어제까지 최근 days 일 중 매출 기록이 하나도 없는 날을 매장별로 찾는다.
+ * 매출을 한 번도 적지 않은 매장, 첫 기록 이전 날짜, 정기 휴무로 보이는 요일(직전 4주 같은 요일에 매출이 한 번도 없음)은 뺀다.
+ */
+export function missingCloses(txs: Tx[], storeIds: StoreId[], today: string, days = 7): { storeId: StoreId; dates: string[] }[] {
+  const out: { storeId: StoreId; dates: string[] }[] = [];
+  for (const storeId of storeIds) {
+    const sold = new Set(txs.filter((t) => t.storeId === storeId && t.type === "매출").map((t) => t.date));
+    if (!sold.size) continue;
+    const first = [...sold].sort()[0];
+    const dates: string[] = [];
+    for (let i = days; i >= 1; i--) {
+      const d = shift(today, -i);
+      if (d <= first || sold.has(d)) continue;
+      const prev = [1, 2, 3, 4].map((w) => shift(d, -7 * w)).filter((x) => x >= first);
+      if (prev.length >= 2 && prev.every((x) => !sold.has(x)) && dow(d) === dow(prev[0])) continue; // 정기 휴무 요일
+      dates.push(d);
+    }
+    if (dates.length) out.push({ storeId, dates });
   }
   return out;
 }

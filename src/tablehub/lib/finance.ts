@@ -192,3 +192,26 @@ export function salesSplit(txs: Tx[], storeIds: StoreId[], from: string, to: str
   }
   return out;
 }
+
+// ── 매장 비교 ───────────────────────────────────────────────
+export interface StoreCompareRow { storeId: StoreId; sales: number; profit: number; costRate: number; laborRate: number; feeRate: number; profitRate: number; worst: string[]; best: string[] }
+/** 매장별 요약을 나란히 놓고, 항목마다 가장 나쁜·좋은 매장을 표시한다(매출이 있는 매장이 둘 이상일 때만). */
+export function storeCompare(rows: { storeId: StoreId; sum: Summary }[]): StoreCompareRow[] {
+  const out: StoreCompareRow[] = rows.map(({ storeId, sum }) => ({ storeId, sales: sum.sales, profit: sum.profit, costRate: sum.costRate, laborRate: sum.laborRate, feeRate: sum.feeRate, profitRate: sum.profitRate, worst: [], best: [] }));
+  const live = out.filter((r) => r.sales > 0);
+  if (live.length < 2) return out;
+  const mark = (key: "sales" | "costRate" | "laborRate" | "profitRate", higherIsBetter: boolean) => {
+    // 원가율·인건비율이 0 이면 기록이 없는 매장이라 비교에서 뺀다.
+    const pool = key === "costRate" || key === "laborRate" ? live.filter((r) => r[key] > 0) : live;
+    if (pool.length < 2) return;
+    const vals = pool.map((r) => r[key]);
+    const hi = Math.max(...vals), lo = Math.min(...vals);
+    if (hi === lo) return;
+    for (const r of pool) {
+      if (r[key] === (higherIsBetter ? lo : hi)) r.worst.push(key);
+      if (r[key] === (higherIsBetter ? hi : lo)) r.best.push(key);
+    }
+  };
+  mark("sales", true); mark("costRate", false); mark("laborRate", false); mark("profitRate", true);
+  return out;
+}
