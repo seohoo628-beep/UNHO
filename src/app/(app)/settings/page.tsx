@@ -15,6 +15,8 @@ import NaverApiSettings from "@/components/NaverApiSettings";
 import { getDriveFolderId, driveConfigured } from "@/lib/drive";
 import { getAnthropicKey } from "@/lib/anthropic";
 import { getOpenAIKey } from "@/lib/transcribe";
+import { smsConfig } from "@/lib/sms";
+import SmsSettings from "@/components/SmsSettings";
 import DbSetupCenter from "@/components/DbSetupCenter";
 import VideoConfigSettings from "@/components/VideoConfigSettings";
 import { checkTables, SETUP_ALL_SQL } from "@/lib/schema-check";
@@ -52,6 +54,12 @@ export default async function SettingsPage({
   const naverShopEnv = !!process.env.ELEVENTH_API_KEY;
   const naverAdEnv = !!(process.env.NAVER_AD_API_KEY && process.env.NAVER_AD_SECRET_KEY && process.env.NAVER_AD_CUSTOMER_ID);
 
+  // 문자 발송(솔라피): 환경변수 또는 설정 저장값
+  const smsCfg = await smsConfig();
+  const smsOk = !!(smsCfg.key && smsCfg.secret && smsCfg.from);
+  const smsEnv = !!(process.env.SOLAPI_API_KEY && process.env.SOLAPI_API_SECRET && process.env.SMS_FROM);
+  const smsFromHint = smsCfg.from ? `${smsCfg.from.slice(0, 3)}…${smsCfg.from.slice(-4)}` : "";
+
   const aiEnvSet = !!process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_API_KEY.trim() !== "";
   const aiKey = await getAnthropicKey();
   const aiConfigured = !!aiKey;
@@ -85,6 +93,7 @@ export default async function SettingsPage({
     { name: "Supabase service_role 키", ok: envOk(process.env.SUPABASE_SERVICE_ROLE_KEY), req: true },
     { name: "Anthropic API 키", ok: aiConfigured, req: true },
     { name: "OpenAI 키(음성 변환)", ok: openaiConfigured, req: false },
+    { name: "문자 발송(솔라피)", ok: smsOk, req: false },
     { name: "11번가 상품검색(경쟁 자동조회)", ok: naverShopOk, req: false },
     { name: "네이버 키워드도구(조회량)", ok: naverAdOk, req: false },
     { name: "Cron 시크릿", ok: envOk(process.env.CRON_SECRET), req: true },
@@ -251,6 +260,9 @@ export default async function SettingsPage({
 
       <div className="section-title">음성 텍스트 변환 (OpenAI Whisper · 선택)</div>
       <AiKeySettings configured={openaiConfigured} fromEnv={openaiEnvSet} provider="openai" />
+
+      <div className="section-title" id="sms">문자 발송 (솔라피 · 예약 문자·마감 알림)</div>
+      <SmsSettings configured={smsOk} fromEnv={smsEnv} fromHint={smsFromHint} />
 
       <div className="section-title">시장조사 API (커머스 마케팅 플랜 · 선택)</div>
       <NaverApiSettings
