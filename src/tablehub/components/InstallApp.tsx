@@ -5,8 +5,11 @@ import { Modal } from "./ui";
 
 type InstallEvent = Event & { prompt: () => void; userChoice: Promise<unknown> };
 
-/** 화면 맨 위의 「앱으로 설치」 띠. 바로 설치를 지원하는 브라우저는 설치 창을 띄우고, 아니면 기기별 방법을 보여 준다. 이미 앱으로 열었으면 숨긴다. */
-export function InstallApp() {
+/**
+ * 「앱으로 설치」. 기본은 화면 맨 위 띠이고, compact 는 상단 바에 늘 남는 작은 버튼이다(띠를 닫아도 다시 설치할 수 있게).
+ * 바로 설치를 지원하는 브라우저는 설치 창을 띄우고, 아니면 기기별 방법을 보여 준다. 이미 앱으로 열었으면 둘 다 숨긴다.
+ */
+export function InstallApp({ compact = false }: { compact?: boolean }) {
   const [ev, setEv] = useState<InstallEvent | null>(null);
   const [show, setShow] = useState(false);
   const [help, setHelp] = useState(false);
@@ -15,13 +18,13 @@ export function InstallApp() {
     const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     let closed = false;
     try { closed = localStorage.getItem("th-install-closed") === "1"; } catch { /* 무시 */ }
-    setShow(!standalone && !closed);
+    setShow(!standalone && (compact || !closed));
     const onPrompt = (e: Event) => { e.preventDefault(); setEv(e as InstallEvent); };
     const onInstalled = () => { setEv(null); setShow(false); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
-  }, []);
+  }, [compact]);
   if (!show) return null;
   async function install() {
     if (!ev) return setHelp(true);
@@ -32,6 +35,7 @@ export function InstallApp() {
   function close() { setShow(false); try { localStorage.setItem("th-install-closed", "1"); } catch { /* 무시 */ } }
   return (
     <>
+    {compact ? <button className="th-btn sm th-install-btn" onClick={install} data-nocapture="">앱 설치</button> : (
     <div className="th-install" data-nocapture="">
       <span>홈 화면에 앱으로 설치</span>
       <span className="th-actions">
@@ -39,6 +43,7 @@ export function InstallApp() {
         <button className="th-btn sm ghost" onClick={close} aria-label="설치 안내 닫기">닫기</button>
       </span>
     </div>
+    )}
       {help && (
         <Modal title="앱으로 설치하기" onClose={() => setHelp(false)}>
           <ul className="th-install-steps">
