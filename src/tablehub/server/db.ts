@@ -21,7 +21,7 @@ export async function loadAll(exclude: Kind[] = []): Promise<AnyRecord[]> {
   const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
   const out: AnyRecord[] = [];
   for (let from = 0; ; from += 1000) {
-    let q = svc.from("th_records").select("*").not("kind", "in", "(photo,member)").order("created_at", { ascending: true }).range(from, from + 999);
+    let q = svc.from("th_records").select("*").not("kind", "in", "(photo,member,push,notice)").order("created_at", { ascending: true }).range(from, from + 999);
     if (exclude.length) q = q.not("kind", "in", `(${exclude.join(",")})`);
     q = q.or(`rec_date.is.null,rec_date.gte.${since}`);
     const { data, error } = await q;

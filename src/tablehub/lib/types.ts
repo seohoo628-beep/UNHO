@@ -191,3 +191,6 @@ export interface Can { staff: boolean; settings: boolean; members: boolean }
 export function canOf(role: Role): Can {
   return { staff: role === "master" || role === "owner" || role === "manager", settings: role === "master" || role === "owner", members: role === "master" };
 }
+
+/** 알림함 한 줄. 직원 입력·가입 신청 등을 매니저 이상이 확인한다(서버에서만 만든다). */
+export interface Notice { id: string; storeId: StoreId; title: string; body: string; by: string; link?: string | null; read: boolean; at: string }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
-import { Kpi, PageHead, Seg } from "@th/components/ui";
+import { Kpi, LineChart, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, periodRange, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
@@ -13,6 +13,13 @@ import { completion } from "@th/lib/checklist";
 import type { Attendance, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
+const svg = (d: React.ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const ICON = {
+  wallet: svg(<><path d="M4 7a2 2 0 0 1 2-2h11v4" /><path d="M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2Z" /><path d="M16 14h.5" /></>),
+  receipt: svg(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" /><path d="M9 8h6M9 12h6" /></>),
+  trend: svg(<><path d="m4 16 5-5 4 4 7-8" /><path d="M15 7h5v5" /></>),
+  calendar: svg(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></>),
+};
 
 export default function Dashboard() {
   const th = useTh();
@@ -42,11 +49,17 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHead eyebrow="YOUR DAILY OPERATIONS" title="매장의 오늘을 한눈에" lead={`${from === to ? from : `${from} — ${to}`} · ${th.scope === "all" ? "전체 매장" : storeName(th.scope)}`}>
-        <Seg value={period} options={PERIODS} onChange={setPeriod} />
-        <CaptureShare name="대시보드" />
-        <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
-      </PageHead>
+      <div className="th-hero">
+        <div className="th-eyebrow">YOUR DAILY OPERATIONS, BEAUTIFULLY CONNECTED</div>
+        <h1>매장의 오늘을 한눈에.</h1>
+        <p>작은 기록이 모여, 더 좋은 매장의 내일을 만듭니다.</p>
+        <div className="th-heroline th-actions">
+          <Seg value={period} options={PERIODS} onChange={setPeriod} />
+          <CaptureShare name="대시보드" />
+          <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
+        </div>
+        <div className="th-heroline"><b>{th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
+      </div>
 
       {(alerts.length > 0 || expiring.length > 0 || low.length > 0) && (
         <div className="th-card" style={{ marginBottom: 16 }}>
@@ -60,23 +73,17 @@ export default function Dashboard() {
       )}
 
       <div className="th-grid c4">
-        <Kpi label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={diff == null ? "직전 기간 자료 없음" : <span className={diff >= 0 ? "th-pos" : "th-neg"}>직전 기간 대비 {diff >= 0 ? "+" : ""}{diff}%</span>} />
-        <Kpi label="식자재 원가율" value={sum.costRate.toFixed(1)} unit="%" sub={`매입 ${man(sum.food)}원`} />
-        <Kpi label="배달 수수료" value={sum.fee.toLocaleString("ko-KR")} unit="원" sub={`배달 매출의 ${sum.feeRate}%${sum.feeEstimated ? " · 일부 추정" : ""}`} />
-        <Kpi label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={`이익률 ${sum.profitRate}% · 세금 미반영`} />
+        <Kpi lead icon={ICON.wallet} label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={diff == null ? "직전 기간 자료 없음" : <span className={diff >= 0 ? "th-pos" : "th-neg"}>직전 기간 대비 {diff >= 0 ? "+" : ""}{diff}%</span>} />
+        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원" sub={`매입·수수료·인건비·고정비 · 원가율 ${sum.costRate.toFixed(1)}%`} />
+        <Kpi icon={ICON.trend} label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={`이익률 ${sum.profitRate}% · 세금 미반영`} />
+        <Kpi icon={ICON.calendar} label="오늘의 예약" value={String(resv.length)} unit="건" sub={`예약 인원 ${resv.reduce((a, r) => a + r.party, 0)}명 · 확정 기준`} />
       </div>
 
       <div className="th-grid c2">
         <div className="th-card">
-          <div className="th-cardhead"><h2>매출 흐름</h2><span className="th-muted th-small">최근 7일 · 검정 매출, 베이지 매입·지출</span></div>
-          <div className="th-chart">
-            {chart.map((c) => (
-              <div className="col" key={c.date} title={`${c.date} 매출 ${c.sales.toLocaleString()}원 / 지출 ${c.expense.toLocaleString()}원`}>
-                <div className="bars"><div className="b" style={{ height: `${(c.sales / peak) * 100}%` }} /><div className="b e" style={{ height: `${(c.expense / peak) * 100}%` }} /></div>
-                <div className="x">{c.date.slice(5).replace("-", ".")}</div>
-              </div>
-            ))}
-          </div>
+          <div className="th-cardhead"><div><h2>매출 흐름</h2><div className="th-muted th-small">최근 7일 매출과 지출을 비교해 보세요.</div></div><span className="th-legend"><span><i />매출</span><span><i className="e" />매입·지출</span></span></div>
+          <LineChart data={chart} />
+          <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between", marginTop: 10, gap: 10, flexWrap: "wrap" }}><span>입력·가져오기 한 장부 기준</span><Link href="/tablehub/ledger" style={{ color: "var(--ink)" }}>장부 자세히 보기 →</Link></div>
         </div>
         <div className="th-card">
           <div className="th-cardhead"><h2>채널별 매출</h2><span className="th-muted th-small">기간 합계</span></div>
@@ -89,26 +96,27 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="th-card">
-        <div className="th-cardhead"><h2>매장별 목표 달성</h2><Link className="th-btn sm" href="/tablehub/settings">목표 설정</Link></div>
+      <div className="th-sectitle"><h2>우리 매장<span>{th.storeIds.length}곳 · 기간 매출과 목표 달성</span></h2>{th.can.settings && <Link className="th-small" href="/tablehub/settings">목표 설정 →</Link>}</div>
+      <div style={{ marginBottom: 16 }}>
         <div className="th-grid c4">
           {STORES.filter((s) => th.storeIds.includes(s.id)).map((s) => {
             const st = th.settings(s.id);
             const t = targetStatus(txs, s.id, th.today, st.dailyTarget);
             const ps = summarize({ txs, fixed: [], from, to, storeIds: [s.id] });
             return (
-              <div key={s.id}>
-                <div className="th-row" style={{ borderBottom: 0, paddingBottom: 6 }}>
-                  <div className="th-mark">{s.mark}</div>
-                  <div className="grow"><div className="th-strong">{s.name}</div><div className="th-muted th-small">기간 매출 {man(ps.sales)}원</div></div>
-                </div>
+              <div key={s.id} className="th-card th-store">
+                <div className="top"><div className={`th-mark m-${s.id}`}>{s.mark}</div><span className="arrow" aria-hidden="true">↗</span></div>
+                <div className="en">{s.en}</div>
+                <div className="nm">{s.name}</div>
+                <div className="th-muted th-small">{s.concept}</div>
+                <div className="foot"><span className="th-muted th-small">기간 매출</span><b>{ps.sales.toLocaleString("ko-KR")}<small className="th-muted" style={{ fontSize: 12, fontWeight: 400 }}> 원</small></b></div>
                 {st.dailyTarget > 0 ? (
                   <>
                     <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between" }}><span>오늘 {t.rate}%</span><span>월 누적 {t.monthRate}%</span></div>
                     <div className={`th-bar${t.rate >= 100 ? " good" : ""}`}><i style={{ width: `${Math.min(100, t.rate)}%` }} /></div>
                     <div className="th-small th-muted" style={{ marginTop: 4 }}>월말 예상 {man(t.forecast)}원 / 목표 {man(t.monthTarget)}원</div>
                   </>
-                ) : <div className="th-small th-muted">일 매출 목표가 설정되지 않았습니다</div>}
+                ) : <div className="th-small th-muted" style={{ marginTop: 6 }}>일 매출 목표 미설정</div>}
               </div>
             );
           })}
