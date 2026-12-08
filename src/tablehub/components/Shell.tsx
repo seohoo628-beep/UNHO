@@ -7,6 +7,7 @@ import { STORES } from "../lib/stores";
 import { useTh } from "../lib/store";
 import { ROLE_LABEL, type CheckItem } from "../lib/types";
 import { thLogout } from "../server/actions";
+import { InstallApp } from "./InstallApp";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -35,6 +36,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
       <div className="th-main">
+        <InstallApp />
         <header className="th-top">
           <div className="th-seg" role="tablist" aria-label="매장 선택">
             {th.stores.length > 1 && <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{th.stores.length === STORES.length ? "전체 매장" : "내 매장 전체"}</button>}
