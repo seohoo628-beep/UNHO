@@ -1,0 +1,70 @@
+// 포스 연동 키와 수신 저장(서버 전용). 키는 해시만 보관하고 원문은 발급 때 한 번만 보여 준다.
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
+import { STORE_IDS } from "../lib/stores";
+import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
+import { toRow } from "./db";
+import type { StoreId } from "../lib/types";
+
+export interface PosKeyData { hash: string; hint: string; issuedAt: string; issuedBy: string; lastAt?: string; lastCount?: number; total?: number }
+const keyId = (storeId: StoreId) => `poskey-${storeId}`;
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export async function posKeyRow(storeId: StoreId): Promise<PosKeyData | null> {
+  const svc = createSupabaseServiceClient();
+  const { data } = await svc.from("th_records").select("data").eq("id", keyId(storeId)).eq("kind", "poskey").maybeSingle();
+  return (data?.data as PosKeyData | undefined) ?? null;
+}
+
+/** 새 키 발급. 기존 키는 즉시 못 쓰게 된다. */
+export async function issuePosKey(storeId: StoreId, by: string): Promise<string> {
+  const key = `thp_${storeId}_${randomBytes(24).toString("base64url")}`;
+  const data: PosKeyData = { hash: sha(key), hint: key.slice(-4), issuedAt: new Date().toISOString(), issuedBy: by };
+  const svc = createSupabaseServiceClient();
+  const { error } = await svc.from("th_records").upsert({ id: keyId(storeId), kind: "poskey", store_id: storeId, data, created_by: by, updated_at: data.issuedAt }, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+  return key;
+}
+
+export async function revokePosKey(storeId: StoreId): Promise<void> {
+  const svc = createSupabaseServiceClient();
+  const { error } = await svc.from("th_records").delete().eq("id", keyId(storeId)).eq("kind", "poskey");
+  if (error) throw new Error(error.message);
+}
+
+/** 키로 매장을 찾는다. 키 안의 매장 표시는 조회용일 뿐이고, 해시가 맞아야 통과한다. */
+export async function storeOfPosKey(key: string): Promise<StoreId | null> {
+  const m = /^thp_([a-z]+)_[A-Za-z0-9_-]{20,}$/.exec(key);
+  if (!m || !STORE_IDS.includes(m[1] as StoreId)) return null;
+  const storeId = m[1] as StoreId;
+  const row = await posKeyRow(storeId).catch(() => null);
+  if (!row) return null;
+  const a = Buffer.from(sha(key)), b = Buffer.from(row.hash);
+  return a.length === b.length && timingSafeEqual(a, b) ? storeId : null;
+}
+
+export async function receivePosSales(storeId: StoreId, sales: PosSaleIn[]): Promise<{ saved: number; canceled: number; menus: number; errors: string[] }> {
+  if (sales.length > POS_MAX) throw new Error(`한 번에 ${POS_MAX}건까지 보낼 수 있습니다.`);
+  const n = normalizePosSales(storeId, sales);
+  const svc = createSupabaseServiceClient();
+  // 다시 보낸 영수증·취소 영수증의 메뉴 줄은 지우고 새로 쓴다.
+  for (const prefix of n.menuPrefixes) {
+    const { error } = await svc.from("th_records").delete().eq("kind", "menusale").eq("store_id", storeId).like("id", `${prefix}%`);
+    if (error) throw new Error(error.message);
+  }
+  if (n.cancelIds.length) {
+    const { error } = await svc.from("th_records").delete().eq("kind", "tx").eq("store_id", storeId).in("id", n.cancelIds);
+    if (error) throw new Error(error.message);
+  }
+  const rows = [...n.txs, ...n.menus].map((r) => toRow(r, "포스 연동"));
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await svc.from("th_records").upsert(rows.slice(i, i + 500), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  const row = await posKeyRow(storeId);
+  if (row) {
+    const now = new Date().toISOString();
+    await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: n.txs.length, total: (row.total ?? 0) + n.txs.length }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
+  }
+  return { saved: n.txs.length, canceled: n.cancelIds.length, menus: n.menus.length, errors: n.errors };
+}

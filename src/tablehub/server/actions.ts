@@ -16,12 +16,13 @@ import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
 import { addNotice, listNotices, markNoticesRead, noticeForSave } from "./notice";
 import { prefsOf, pushId, pushPublicKey, pushReady, pushRow, pushToEndpoint, pushToMasters, pushToStore, type PushData, type PushPrefs } from "./push";
+import { issuePosKey, posKeyRow, revokePosKey } from "./pos";
 
 type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
 
 // 화면 저장 창구(thSave)로는 다룰 수 없는 기록. 전용 함수로만 쓴다.
-const SYSTEM_KINDS = ["member", "photo", "push", "notice"];
+const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey"];
 type Need = "staff" | "settings" | "members";
 const NEED_MSG: Record<Need, string> = { staff: "매니저 이상 권한이 필요합니다.", settings: "대표 권한이 필요합니다.", members: "마스터(대표) 전용 기능입니다." };
 
@@ -601,5 +602,39 @@ export async function thMemberUpdate(id: string, p: MemberPatch): Promise<Res<Me
     const { error } = await svc.from("th_records").update({ data: d, store_id: d.stores[0], updated_at: new Date().toISOString() }).eq("id", id);
     if (error) throw new Error(error.message);
     return { ok: true, data: toMember(id, d, row.created_at) };
+  } catch (e) { return fail(e); }
+}
+
+// ── 포스(POS) 연동 키 ─────────────────────────────────────
+export interface PosInfo { storeId: StoreId; issued: boolean; hint?: string; issuedAt?: string; lastAt?: string; lastCount?: number; total?: number }
+
+/** 매장별 포스 연동 상태(대표 권한). 키 원문은 돌려주지 않는다. */
+export async function thPosInfo(): Promise<Res<PosInfo[]>> {
+  try {
+    const w = await requireLive("settings");
+    const out: PosInfo[] = [];
+    for (const storeId of w.stores) {
+      const k = await posKeyRow(storeId);
+      out.push(k ? { storeId, issued: true, hint: k.hint, issuedAt: k.issuedAt, lastAt: k.lastAt, lastCount: k.lastCount, total: k.total } : { storeId, issued: false });
+    }
+    return { ok: true, data: out };
+  } catch (e) { return fail(e); }
+}
+
+/** 연동 키 발급·재발급. 원문은 이 응답에서 한 번만 보여 준다. 기존 키는 즉시 무효가 된다. */
+export async function thPosIssue(storeId: StoreId): Promise<Res<string>> {
+  try {
+    const w = await requireLive("settings");
+    needStore(w, storeId);
+    return { ok: true, data: await issuePosKey(storeId, w.name) };
+  } catch (e) { return fail(e); }
+}
+
+export async function thPosRevoke(storeId: StoreId): Promise<Res<true>> {
+  try {
+    const w = await requireLive("settings");
+    needStore(w, storeId);
+    await revokePosKey(storeId);
+    return { ok: true, data: true };
   } catch (e) { return fail(e); }
 }

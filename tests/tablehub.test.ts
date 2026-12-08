@@ -201,3 +201,27 @@ test("구글맵 주소에서 좌표: 핀 좌표를 화면 중심보다 먼저 �
   assert.equal(coordsFromMapUrl("https://maps.app.goo.gl/abc"), null);
   assert.ok(Math.abs(distM(37.5665, 126.978, 37.5665, 126.9791) - 97) < 5);
 });
+
+import { normalizePosSales, posSalesOf, posTxId } from "../src/tablehub/lib/pos";
+
+test("포스 수신: 판매를 매출 기록과 메뉴 줄로 바꾸고, 같은 영수증은 같은 id 가 된다", () => {
+  const sales = posSalesOf({ sales: [
+    { receiptNo: "R-1", date: "2026-12-09", time: "18:32", amount: "86,000", channel: "매장", pay: "카드", items: [{ menu: "스테이크", qty: 1, amount: 62000 }, { name: "와인", qty: 2, amount: 24000 }, { menu: "", qty: 1 }] },
+    { receiptNo: "R-2", canceled: true },
+    { receiptNo: "", date: "2026-12-09", amount: 1000 },
+    { receiptNo: "R-4", date: "12/09", amount: 1000 },
+    { receiptNo: "R-5", date: "2026-12-09", amount: 0 },
+  ] });
+  const n = normalizePosSales("black", sales);
+  assert.equal(n.txs.length, 1);
+  const t = n.txs[0];
+  assert.equal(t.id, posTxId("black", "R-1"));
+  assert.deepEqual([t.type, t.channel, t.amount, t.date, t.time, t.orderNo, t.pay], ["매출", "홀", 86000, "2026-12-09", "18:32", "R-1", "카드"]);
+  assert.equal(n.menus.length, 2);
+  assert.deepEqual(n.menus.map((m) => [m.menu, m.qty, m.amount]), [["스테이크", 1, 62000], ["와인", 2, 24000]]);
+  assert.deepEqual(n.cancelIds, [posTxId("black", "R-2")]);
+  assert.equal(n.errors.length, 3);
+  assert.notEqual(posTxId("black", "R-1"), posTxId("daewoon", "R-1"));
+  assert.equal(posSalesOf({ receiptNo: "A", date: "2026-12-09", amount: 1 }).length, 1);
+  assert.equal(posSalesOf("x").length, 0);
+});
