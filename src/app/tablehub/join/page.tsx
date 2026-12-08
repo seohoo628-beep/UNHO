@@ -5,7 +5,7 @@ import { useTh } from "@th/lib/store";
 import { Field, PageHead, Seg } from "@th/components/ui";
 import { STORES } from "@th/lib/stores";
 import { ROLE_LABEL, type MemberRole, type StoreId } from "@th/lib/types";
-import { thLogin, thLogout, thSignup } from "@th/server/actions";
+import { thChangePassword, thLogin, thLogout, thSignup } from "@th/server/actions";
 
 type Tab = "로그인" | "가입 신청";
 const ROLE_NOTE: Record<MemberRole, string> = {
@@ -44,7 +44,7 @@ export default function Join() {
 
   if (th.mode === "live") return (
     <>
-      <PageHead eyebrow="ACCOUNT" title="로그인됨" lead={`${ROLE_LABEL[th.role]} · ${th.userName}`} />
+      <PageHead eyebrow="ACCOUNT" title="내 계정" lead={`${ROLE_LABEL[th.role]} · ${th.userName}`} />
       <div className="th-card">
         <p style={{ margin: 0 }}>접근 가능한 매장: {STORES.filter((s) => th.stores.includes(s.id)).map((s) => s.name).join(", ")}</p>
         <div className="th-actions" style={{ marginTop: 14 }}>
@@ -52,6 +52,7 @@ export default function Join() {
           {th.member && <button className="th-btn" onClick={async () => { await thLogout(); location.reload(); }}>로그아웃</button>}
         </div>
       </div>
+      {th.member ? <ChangePassword /> : <div className="th-card"><p className="th-muted" style={{ margin: 0 }}>이 계정의 비밀번호는 운영 플랫폼에서 관리합니다.</p></div>}
     </>
   );
 
@@ -101,5 +102,35 @@ export default function Join() {
         ))}
       </div>
     </>
+  );
+}
+
+function ChangePassword() {
+  const th = useTh();
+  const [f, setF] = useState({ current: "", next: "", next2: "" });
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (f.next !== f.next2) return th.toast("새 비밀번호 확인이 일치하지 않습니다.", true);
+    setBusy(true);
+    const r = await thChangePassword(f.current, f.next);
+    setBusy(false);
+    if (!r.ok) return th.toast(r.error, true);
+    setF({ current: "", next: "", next2: "" });
+    th.toast(r.data);
+  }
+  return (
+    <form className="th-card" style={{ maxWidth: 620 }} onSubmit={submit}>
+      <h2>비밀번호 변경</h2>
+      <div className="th-form" style={{ marginTop: 12 }}>
+        <Field label="현재 비밀번호" wide><input className="th-input" type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
+        <Field label="새 비밀번호(8자 이상)"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="새 비밀번호 확인"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.next2} onChange={(e) => setF({ ...f, next2: e.target.value })} /></Field>
+      </div>
+      <div className="th-actions" style={{ marginTop: 14, justifyContent: "space-between" }}>
+        <span className="th-small th-muted">현재 비밀번호를 잊었으면 대표에게 재설정을 요청해 주세요.</span>
+        <button className="th-btn pri" disabled={busy}>{busy ? "바꾸는 중…" : "비밀번호 변경"}</button>
+      </div>
+    </form>
   );
 }

@@ -43,7 +43,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="who">
             <span>{th.today.replace(/-/g, ".")}</span>
             {th.ready && (th.mode === "live"
-              ? <><span className="th-tag dark">{ROLE_LABEL[th.role]} · {th.userName}</span>{th.member && <button className="th-btn sm ghost" onClick={async () => { await thLogout(); location.href = "/tablehub/join"; }}>로그아웃</button>}</>
+              ? <><Link href="/tablehub/join" className="th-tag dark" title="내 계정·비밀번호 변경">{ROLE_LABEL[th.role]} · {th.userName}</Link>{th.member && <button className="th-btn sm ghost" onClick={async () => { await thLogout(); location.href = "/tablehub/join"; }}>로그아웃</button>}</>
               : <Link className="th-btn sm pri" href="/tablehub/join">로그인·가입</Link>)}
           </div>
         </header>

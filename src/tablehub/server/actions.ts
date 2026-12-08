@@ -401,7 +401,46 @@ export async function thSignup(i: SignupInput): Promise<Res<string>> {
     const data: MemberData = { email, name, phone: String(i.phone || "").replace(/\D/g, "").slice(0, 11) || undefined, stores, reqRole: role, role, status: "pending", ...hashPassword(i.password) };
     const { error } = await svc.from("th_records").upsert({ id, kind: "member", store_id: stores[0], data, dedup_key: email, created_by: name, updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) throw new Error(/th_records|does not exist|schema cache/i.test(error.message) ? "저장소가 아직 준비되지 않았습니다. 대표에게 문의해 주세요." : error.message);
+    await notifySignup(name, stores, role).catch(() => undefined); // 알림 실패가 가입 접수를 막지 않게 한다
     return { ok: true, data: "가입 신청을 접수했습니다. 대표가 승인하면 로그인할 수 있습니다." };
+  } catch (e) { return fail(e); }
+}
+
+const ROLE_KO: Record<MemberRole, string> = { staff: "직원", manager: "매니저", owner: "대표" };
+/** 가입 신청을 대표 번호로 알린다. 누구나 신청할 수 있으므로 최근 1시간 신청이 5건을 넘으면 문자를 멈춘다(승인 화면 배지는 계속 표시). */
+async function notifySignup(name: string, stores: StoreId[], role: MemberRole) {
+  const svc = createSupabaseServiceClient();
+  const since = new Date(Date.now() - 3600000).toISOString();
+  const { count } = await svc.from("th_records").select("id", { count: "exact", head: true }).eq("kind", "member").gte("updated_at", since);
+  if ((count ?? 0) > 5) return;
+  const settings = (await loadKinds(["settings"])) as StoreSettings[];
+  const phones = [...new Set(settings.flatMap((s) => phonesOf(s.ownerPhones || s.reportPhones)))];
+  if (!phones.length) return;
+  const c = await smsConfig().catch(() => null);
+  if (!c?.key || !c.secret || !c.from) return;
+  await sendSmsCore(phones, `[테이블허브] 가입 신청: ${name} (${ROLE_KO[role]} · ${stores.map(storeName).join(", ")}). 가입 승인·권한 메뉴에서 승인해 주세요.`);
+}
+
+/** 로그인한 직원이 자기 비밀번호를 바꾼다. 현재 비밀번호를 다시 확인한다. */
+export async function thChangePassword(current: string, next: string): Promise<Res<string>> {
+  try {
+    const w = await requireLive();
+    if (!w.memberId) throw new Error("가입 계정으로 로그인했을 때만 바꿀 수 있습니다. 대표 계정은 운영 플랫폼에서 바꿉니다.");
+    if (typeof next !== "string" || next.length < 8 || next.length > 72) throw new Error("새 비밀번호는 8자 이상으로 정해 주세요.");
+    const row = await getMemberRow(w.memberId);
+    if (!row) throw new Error("계정을 찾지 못했습니다.");
+    const d = row.data;
+    if ((d.lockUntil ?? 0) > Date.now()) throw new Error("시도가 많아 잠시 잠겼습니다. 10분 뒤 다시 시도해 주세요.");
+    const svc = createSupabaseServiceClient();
+    if (typeof current !== "string" || current.length > 72 || !checkPassword(current, d.salt, d.hash)) {
+      const fails = (d.fails ?? 0) + 1;
+      await svc.from("th_records").update({ data: { ...d, fails: fails >= 5 ? 0 : fails, lockUntil: fails >= 5 ? Date.now() + 10 * 60000 : d.lockUntil } }).eq("id", row.id);
+      throw new Error("현재 비밀번호가 올바르지 않습니다.");
+    }
+    if (current === next) throw new Error("현재 비밀번호와 다른 비밀번호로 정해 주세요.");
+    const { error } = await svc.from("th_records").update({ data: { ...d, ...hashPassword(next), fails: 0, lockUntil: undefined }, updated_at: new Date().toISOString() }).eq("id", row.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, data: "비밀번호를 바꿨습니다." };
   } catch (e) { return fail(e); }
 }
 

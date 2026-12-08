@@ -67,7 +67,7 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
         </div>
         <div className="th-form" style={{ marginTop: 10 }}>
           <Field label="예약 등록 시 접수 문자"><select value={f.resvSms === false ? "0" : "1"} onChange={(e) => setF({ ...f, resvSms: e.target.value === "1" })}><option value="1">고객·대표에게 바로 보냄</option><option value="0">보내지 않음</option></select></Field>
-          <Field label="예약 알림 받을 대표 번호(쉼표로 구분)"><input className="th-input" inputMode="tel" value={f.ownerPhones ?? ""} placeholder="비우면 아침 리포트 수신 번호로 보냅니다" onChange={(e) => setF({ ...f, ownerPhones: e.target.value })} /></Field>
+          <Field label="예약·가입 신청 알림 받을 대표 번호(쉼표로 구분)"><input className="th-input" inputMode="tel" value={f.ownerPhones ?? ""} placeholder="비우면 아침 리포트 수신 번호로 보냅니다" onChange={(e) => setF({ ...f, ownerPhones: e.target.value })} /></Field>
           <Field label="접수 문자 문구 ({매장} {이름} {날짜} {시간} {인원})" wide><input className="th-input" value={f.resvTemplate ?? ""} placeholder={RESV_TEMPLATE} onChange={(e) => setF({ ...f, resvTemplate: e.target.value })} /></Field>
         </div>
         <div className="th-actions" style={{ marginTop: 12, justifyContent: "space-between" }}>
