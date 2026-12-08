@@ -17,7 +17,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@fnb/*": ["./src/fnb/*"],
-      "@dining/*": ["./src/dining/*"]
+      "@dining/*": ["./src/dining/*"],
+      "@th/*": ["./src/tablehub/*"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

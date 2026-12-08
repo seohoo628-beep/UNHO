@@ -38,6 +38,10 @@
     {
       "path": "/api/cron/channel-sales",
       "schedule": "50 21 * * *"
+    },
+    {
+      "path": "/api/cron/tablehub",
+      "schedule": "0 23 * * *"
     }
   ],
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)harubareun' ':(exclude)docs' ':(exclude)projects' ':(exclude).claude' ':(exclude).codex' ':(exclude)*.md'"
