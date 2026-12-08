@@ -29,6 +29,10 @@ export default function Channels() {
         <button className="th-btn pri" onClick={() => setOpen(true)}>파일 가져오기</button>
       </PageHead>
       <div className="th-banner">배달앱·예약 채널은 공식 연동 승인 전이라 실시간 자동 수집이 아닙니다. 하루 한 번 관리화면에서 내려받은 파일을 올리는 방식이며, 연동된 것처럼 표시하지 않습니다.</div>
+      <div className="th-card th-hub" style={{ marginBottom: 14 }}>
+        <div className="grow"><h2 style={{ margin: 0 }}>포스(POS) 매출 자동 수신</h2><p className="th-muted" style={{ margin: "4px 0 0" }}>포스 업체가 결제 내역을 보내 주면 장부에 바로 들어갑니다. 매장별 연동 키와 전달용 규격은 설정에 있습니다.</p></div>
+        <a className="th-btn" href="/tablehub/settings?tab=pos">포스 연동 설정</a>
+      </div>
       <div className="th-grid c3">
         {LIST.map((c) => { const at = last(c.source); return (
           <div className="th-card" key={c.name}>

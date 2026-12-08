@@ -5,18 +5,18 @@ import { RESV_TEMPLATE } from "@th/lib/stores";
 import { Seg } from "@th/components/ui";
 import { useTh } from "@th/lib/store";
 import { Empty, Field, PageHead } from "@th/components/ui";
-import { STORES } from "@th/lib/stores";
-import { DELIVERY_CHANNELS, type StoreSettings, type Template } from "@th/lib/types";
-import { thPlaceFromLink, thPlaceSearch, thSendReportTest, type Place } from "@th/server/actions";
+import { STORES, storeName } from "@th/lib/stores";
+import { DELIVERY_CHANNELS, type StoreId, type StoreSettings, type Template } from "@th/lib/types";
+import { thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
 
-type Tab = "매장 설정" | "매장 위치";
+type Tab = "매장 설정" | "매장 위치" | "포스 연동";
 
 export default function Settings() {
   const th = useTh();
   const locked = !th.can.settings;
   const templates = th.all<Template>("template");
   const [tab, setTab] = useState<Tab>("매장 설정");
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "loc") setTab("매장 위치"); }, []);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "loc") setTab("매장 위치"); if (new URLSearchParams(window.location.search).get("tab") === "pos") setTab("포스 연동"); }, []);
   const mine = STORES.filter((s) => th.storeIds.includes(s.id));
   return (
     <>
@@ -25,9 +25,10 @@ export default function Settings() {
       </PageHead>
       {locked && <div className="th-banner">설정은 대표 권한 계정에서만 바꿀 수 있습니다.</div>}
       {th.mode === "live" && !th.sms && <div className="th-banner">문자 발송 설정(솔라피 키·발신번호)이 없어 아침 리포트와 예약 확인 문자는 보내지지 않습니다. 운영 플랫폼 설정에서 등록해 주세요.</div>}
-      <div style={{ marginBottom: 4 }}><Seg value={tab} options={["매장 설정", "매장 위치"] as const} onChange={setTab} /></div>
+      <div style={{ marginBottom: 4 }}><Seg value={tab} options={["매장 설정", "매장 위치", "포스 연동"] as const} onChange={setTab} /></div>
       {tab === "매장 설정" && mine.map((s) => <StoreCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
       {tab === "매장 위치" && mine.map((s) => <LocationCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
+      {tab === "포스 연동" && <PosPanel locked={locked} />}
       <div className="th-card">
         <div className="th-cardhead"><h2>저장된 가져오기 양식</h2><span className="th-muted th-small">같은 머리글의 파일은 자동으로 인식합니다</span></div>
         {templates.length === 0 ? <Empty>파일을 한 번 가져오면 양식이 저장됩니다</Empty> : <div className="th-list">{templates.map((t) => <div className="th-row" key={t.id}><div className="grow">{t.name}<div className="th-muted th-small">{Object.keys(t.mapping).length}개 열 연결</div></div><button className="th-btn sm ghost danger" onClick={() => th.remove(t.id)}>삭제</button></div>)}</div>}
@@ -155,5 +156,94 @@ function LocationCard({ init, name, mark, locked }: { init: StoreSettings; name:
         </div>
       </fieldset>
     </div>
+  );
+}
+
+const POS_SAMPLE = `{
+  "sales": [
+    {
+      "receiptNo": "20261209-0001",
+      "date": "2026-12-09",
+      "time": "18:32",
+      "amount": 86000,
+      "channel": "홀",
+      "pay": "카드",
+      "items": [
+        { "menu": "한우 채끝 스테이크", "qty": 1, "amount": 62000 },
+        { "menu": "하우스 와인", "qty": 2, "amount": 24000 }
+      ]
+    }
+  ]
+}`;
+
+/** 포스(POS) 연동: 매장별 연동 키를 발급하고, 포스 업체·중계 프로그램이 매출을 보낼 주소와 형식을 보여 준다. */
+function PosPanel({ locked }: { locked: boolean }) {
+  const th = useTh();
+  const [info, setInfo] = useState<PosInfo[] | null>(null);
+  const [shown, setShown] = useState<{ storeId: StoreId; key: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const live = th.mode === "live";
+  const url = typeof window === "undefined" ? "/tablehub/api/pos" : `${window.location.origin}/tablehub/api/pos`;
+  async function load() { const r = await thPosInfo(); if (r.ok) setInfo(r.data); }
+  useEffect(() => { if (live && !locked) void load(); }, [live, locked]);
+  const copy = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => th.toast(`${what} 복사했습니다.`), () => th.toast("복사하지 못했습니다.", true));
+  async function issue(storeId: StoreId, again: boolean) {
+    if (again && !confirm("새 키를 발급하면 지금 쓰는 키는 바로 끊깁니다. 포스 쪽 설정도 새 키로 바꿔야 합니다. 계속할까요?")) return;
+    setBusy(true);
+    const r = await thPosIssue(storeId);
+    setBusy(false);
+    if (!r.ok) return th.toast(r.error, true);
+    setShown({ storeId, key: r.data }); void load();
+  }
+  async function revoke(storeId: StoreId) {
+    if (!confirm("연동을 끊을까요? 이 매장의 포스 매출이 더 이상 들어오지 않습니다. 이미 들어온 매출은 그대로 남습니다.")) return;
+    setBusy(true);
+    const r = await thPosRevoke(storeId);
+    setBusy(false);
+    if (!r.ok) return th.toast(r.error, true);
+    if (shown?.storeId === storeId) setShown(null);
+    void load();
+  }
+  const mine = STORES.filter((s) => th.storeIds.includes(s.id));
+  return (
+    <>
+      <div className="th-card">
+        <div className="th-cardhead"><h2>포스 매출 자동 수신</h2><span className="th-muted th-small">매장별 연동 키로 구분합니다</span></div>
+        <p className="th-muted" style={{ margin: "0 0 10px", lineHeight: 1.7 }}>포스 업체나 중계 프로그램이 결제 내역을 아래 주소로 보내면 장부의 「매출」로 바로 들어갑니다. 같은 영수증 번호를 다시 보내면 덮어쓰므로 중복되지 않고, 취소 건은 <code>canceled: true</code> 로 보내면 지워집니다. 메뉴 줄(items)을 함께 보내면 식자재 사용량과 메뉴 원가 계산에도 쓰입니다.</p>
+        {!live ? <div className="th-banner">체험 모드에서는 키를 발급할 수 없습니다. 대표 계정으로 로그인해 주세요.</div> : locked ? <div className="th-banner">포스 연동은 대표 권한 계정에서만 설정할 수 있습니다.</div> : (
+          <div className="th-list">
+            {mine.map((s) => { const k = info?.find((x) => x.storeId === s.id); return (
+              <div className="th-row" key={s.id} style={{ flexWrap: "wrap" }}>
+                <div className="grow">
+                  <span className="th-strong">{s.name}</span> {k?.issued ? <span className="th-tag good">키 발급됨 ···{k.hint}</span> : <span className="th-tag">미연동</span>}
+                  <div className="th-muted th-small">{k?.issued ? (k.lastAt ? `최근 수신 ${k.lastAt.slice(0, 16).replace("T", " ")} (UTC) · ${k.lastCount ?? 0}건 · 누적 ${k.total ?? 0}건` : "아직 들어온 매출이 없습니다") : "키를 발급해 포스 업체에 전달합니다"}</div>
+                </div>
+                <span className="th-actions">
+                  <button className="th-btn sm" disabled={busy || !info} onClick={() => issue(s.id, !!k?.issued)}>{k?.issued ? "키 재발급" : "키 발급"}</button>
+                  {k?.issued && <button className="th-btn sm ghost danger" disabled={busy} onClick={() => revoke(s.id)}>연동 끊기</button>}
+                </span>
+              </div>); })}
+          </div>
+        )}
+        {shown && (
+          <div className="th-banner" style={{ marginTop: 12 }}>
+            <b>{storeName(shown.storeId)} 연동 키</b> — 지금 한 번만 보입니다. 복사해 포스 업체에 전달하고, 다른 곳에는 공유하지 마세요.
+            <div style={{ margin: "8px 0", wordBreak: "break-all", fontFamily: "ui-monospace, monospace", fontSize: 13 }}>{shown.key}</div>
+            <span className="th-actions"><button className="th-btn sm" onClick={() => copy(shown.key, "연동 키를")}>키 복사</button><button className="th-btn sm ghost" onClick={() => setShown(null)}>가리기</button></span>
+          </div>
+        )}
+      </div>
+      <div className="th-card">
+        <div className="th-cardhead"><h2>포스 업체 전달용 연동 규격</h2><button className="th-btn sm" onClick={() => copy(`[테이블허브 포스 매출 수신 규격]\n주소: POST ${url}\n인증: Authorization: Bearer <연동 키>\n형식: Content-Type: application/json\n한 번에 최대 500건, 같은 receiptNo 는 덮어씀, 취소는 canceled: true\n\n${POS_SAMPLE}`, "규격을")}>규격 복사</button></div>
+        <div className="th-list">
+          <div className="th-row"><div className="grow"><span className="th-strong">주소</span><div className="th-muted th-small" style={{ wordBreak: "break-all" }}>POST {url}</div></div><button className="th-btn sm" onClick={() => copy(url, "주소를")}>복사</button></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">인증</span><div className="th-muted th-small">헤더 Authorization: Bearer &lt;연동 키&gt; · Content-Type: application/json</div></div></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">필수 값</span><div className="th-muted th-small">receiptNo(영수증 번호) · date(YYYY-MM-DD) · amount(부가세 포함 결제 금액, 원)</div></div></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">선택 값</span><div className="th-muted th-small">time(HH:mm) · channel(홀·포장·배민 등, 없으면 홀) · pay(카드·현금) · items(메뉴·수량·금액) · canceled(true 면 취소)</div></div></div>
+        </div>
+        <pre style={{ margin: "12px 0 0", padding: 12, borderRadius: 10, background: "var(--soft)", fontSize: 12, overflowX: "auto", lineHeight: 1.55 }}>{POS_SAMPLE}</pre>
+        <p className="th-small th-muted" style={{ marginTop: 10 }}>포스 업체가 외부 전송(웹훅·API)을 지원하지 않으면 지금처럼 「매입·매출 → 파일 가져오기」로 포스 매출 파일을 올리면 됩니다. 파일로 올린 날짜와 연동으로 들어온 날짜가 겹치면 매출이 두 번 잡히니 한 가지 방식만 써 주세요.</p>
+      </div>
+    </>
   );
 }
