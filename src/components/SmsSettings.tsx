@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveSmsKeys, testSms } from "@/app/(app)/settings/sms-actions";
+import { saveSmsKeys, testSms, checkSmsEgress } from "@/app/(app)/settings/sms-actions";
 
 type Msg = { ok: boolean; text: string } | null;
 
@@ -50,6 +50,13 @@ export default function SmsSettings({ configured, fromEnv, fromHint }: { configu
       setMsg({ ok: r.ok, text: r.message ?? "" });
     });
 
+  const egress = () =>
+    start(async () => {
+      setMsg({ ok: true, text: "고정 IP 확인 중…" });
+      const r = await checkSmsEgress();
+      setMsg({ ok: r.ok, text: r.message ?? "" });
+    });
+
   return (
     <div className="card">
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
@@ -61,7 +68,8 @@ export default function SmsSettings({ configured, fromEnv, fromHint }: { configu
       </div>
       <p className="muted" style={{ fontSize: 12, margin: "0 0 8px", lineHeight: 1.6 }}>
         console.solapi.com → <b>개발/연동 → API Key 관리</b>에서 API Key 와 API Secret 을 만들고, <b>발신번호 관리</b>에 등록(통신사
-        인증)된 번호를 넣습니다. 등록되지 않은 번호로는 발송되지 않습니다. 연결 테스트는 문자를 보내지 않고 키만 확인합니다(잔액은 조회 권한이 있는 키에서만 표시).
+        인증)된 번호를 넣습니다. 솔라피는 발송 키에 <b>서버 고정 IP 등록</b>을 요구합니다. 이 플랫폼 서버는 IP 가 바뀌므로 고정 IP
+        프록시(Vercel 마켓플레이스의 Fixie·QuotaGuard 등)를 프로젝트에 연결한 뒤, 「고정 IP 확인」에 나온 IP 를 솔라피 허용 IP 에 등록해야 발송됩니다. 등록되지 않은 번호로는 발송되지 않습니다. 연결 테스트는 문자를 보내지 않고 키만 확인합니다(잔액은 조회 권한이 있는 키에서만 표시).
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="API Key" autoComplete="off" style={inputStyle} />
@@ -69,6 +77,7 @@ export default function SmsSettings({ configured, fromEnv, fromHint }: { configu
         <input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="발신번호 (숫자만)" inputMode="tel" autoComplete="off" style={{ ...inputStyle, minWidth: 140, flex: "0 0 170px" }} />
         <button className="btn" onClick={save} disabled={pending}>저장</button>
         <button className="btn ghost" onClick={test} disabled={pending}>연결 테스트</button>
+        <button className="btn ghost" onClick={egress} disabled={pending}>고정 IP 확인</button>
         {configured && !fromEnv && <button className="btn ghost" onClick={clear} disabled={pending}>지우기</button>}
       </div>
       {msg && <p className="muted" style={{ fontSize: 12.5, marginTop: 8, marginBottom: 0, color: msg.ok ? "var(--ok)" : "var(--danger)", overflowWrap: "anywhere", lineHeight: 1.6 }}>{msg.text}</p>}

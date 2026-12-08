@@ -13,6 +13,40 @@ export async function smsConfig() {
   return { key: key?.trim() || "", secret: secret?.trim() || "", from: (from || "").replace(/[^\d]/g, "") };
 }
 
+// 솔라피는 문자 발송 키에 고정 IP 등록을 요구하는데, Vercel 서버는 IP 가 바뀐다.
+// 고정 IP 프록시 주소가 환경변수에 있으면 솔라피 요청만 그 경로로 보낸다(Fixie·QuotaGuard 연동은 변수를 자동으로 넣는다).
+export function smsProxyUrl(): string {
+  return (process.env.SMS_PROXY_URL || process.env.FIXIE_URL || process.env.QUOTAGUARDSTATIC_URL || "").trim();
+}
+
+/** 솔라피 API 호출. 프록시가 설정돼 있으면 고정 IP 로 나간다. */
+export async function solapiRequest(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<{ ok: boolean; status: number; data: any }> {
+  const url = `https://api.solapi.com${path}`;
+  const proxy = smsProxyUrl();
+  if (!proxy) {
+    const res = await fetch(url, { method: init.method ?? "GET", headers: init.headers, body: init.body, cache: "no-store" });
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
+  }
+  const [{ HttpsProxyAgent }, https] = await Promise.all([import("https-proxy-agent"), import("https")]);
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: init.method ?? "GET", headers: init.headers, agent: new HttpsProxyAgent(proxy), timeout: 20000 }, (res) => {
+      let buf = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => { buf += c; });
+      res.on("end", () => {
+        const status = res.statusCode ?? 0;
+        let data: any = {};
+        try { data = JSON.parse(buf); } catch { /* 본문이 JSON 이 아니면 빈 객체 */ }
+        resolve({ ok: status >= 200 && status < 300, status, data });
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("프록시 응답 시간 초과")));
+    req.on("error", reject);
+    if (init.body) req.write(init.body);
+    req.end();
+  });
+}
+
 export function onlyDigits(s: string): string {
   return String(s || "").replace(/[^\d]/g, "");
 }
@@ -36,13 +70,17 @@ export async function sendSmsCore(numbers: string[], text: string): Promise<SmsS
   const messages = to.map((t) => ({ to: t, from, text: body, type: isLong ? "LMS" : "SMS" }));
 
   try {
-    const res = await fetch("https://api.solapi.com/messages/v4/send-many/detail", {
+    const res = await solapiRequest("/messages/v4/send-many/detail", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: auth },
       body: JSON.stringify({ messages }),
     });
-    const data: any = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: `발송 실패: ${data?.errorMessage || data?.message || res.status}` };
+    const data = res.data;
+    if (!res.ok) {
+      const why = String(data?.errorMessage || data?.message || res.status);
+      const hint = /허용되지 않은 IP/.test(why) && !smsProxyUrl() ? " 솔라피는 고정 IP 등록이 필요합니다. 설정의 문자 발송 안내를 확인하세요." : "";
+      return { ok: false, error: `발송 실패: ${why}${hint}` };
+    }
     const cnt = data?.groupInfo?.count ?? {};
     const sent = Number(cnt?.registeredSuccess ?? messages.length) || 0;
     const failed = Number(cnt?.registeredFailed ?? 0) || 0;
