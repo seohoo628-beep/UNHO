@@ -2,7 +2,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-import type { AnyRecord, Notice, StoreId, Tx } from "../lib/types";
+import type { AnyRecord, Notice, NoticeSms, StoreId, Tx } from "../lib/types";
 import { storeName } from "../lib/stores";
 import { pushToStore, type PushType } from "./push";
 
@@ -14,9 +14,9 @@ const SKIP = new Set(["checkItem", "batch"]);
 const LINK: Record<string, string> = { tx: "/tablehub/ledger", reservation: "/tablehub/reservations", ingredient: "/tablehub/inventory", stockcount: "/tablehub/inventory", attendance: "/tablehub/attendance", review: "/tablehub/reviews" };
 
 /** 알림함에 한 줄 남기고, push 종류를 주면 매니저 이상 기기에도 알린다. 실패해도 호출부 흐름을 막지 않는다. */
-export async function addNotice(storeId: StoreId, title: string, body: string, by: string, link?: string, push?: PushType): Promise<void> {
+export async function addNotice(storeId: StoreId, title: string, body: string, by: string, link?: string, push?: PushType, sms?: NoticeSms): Promise<void> {
   try {
-    await createSupabaseServiceClient().from("th_records").insert({ id: `notice-${randomUUID()}`, kind: "notice", store_id: storeId, data: { title: `[${storeName(storeId)}] ${title}`, body, by, link: link ?? null, read: false }, created_by: by, updated_at: new Date().toISOString() });
+    await createSupabaseServiceClient().from("th_records").insert({ id: `notice-${randomUUID()}`, kind: "notice", store_id: storeId, data: { title: `[${storeName(storeId)}] ${title}`, body, by, link: link ?? null, read: false, ...(sms ? { sms } : {}) }, created_by: by, updated_at: new Date().toISOString() });
   } catch { /* 알림 기록 실패는 무시 */ }
   if (push) await pushToStore(storeId, { title: `${title} · ${storeName(storeId)}`, body, link: link ?? "/tablehub" }, push, by);
 }

@@ -34,6 +34,7 @@ export default function Reservations() {
         <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
         <button className="th-btn pri" onClick={() => setModal("paste")}>알림 붙여넣기</button>
       </PageHead>
+      <button className="th-fab" onClick={() => setModal("add")} aria-label="예약 직접 등록">+ 예약</button>
       <div className="th-grid c4">
         <Kpi label={`${date.slice(5).replace("-", "/")} 예약`} value={String(day.filter((r) => r.status !== "취소").length)} unit="건" sub={`${day.filter((r) => r.status !== "취소").reduce((a, r) => a + r.party, 0)}명`} />
         <Kpi label="노쇼율" value={stats.rate.toFixed(1)} unit="%" sub={`처리된 예약 ${stats.total}건 중 ${stats.noshow}건`} />
@@ -47,8 +48,32 @@ export default function Reservations() {
           {(tab === "예약" || tab === "테이블 현황") && <div className="th-actions"><button className="th-btn sm" onClick={() => setDate(addDays(date, -1))}>이전</button><input className="th-input" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ width: 150 }} /><button className="th-btn sm" onClick={() => setDate(addDays(date, 1))}>다음</button></div>}
         </div>
 
+        {tab === "예약" && day.length > 0 && (
+          <div className="th-mcards">
+            {day.map((r) => {
+              const h = hist.get((r.phone ?? "").replace(/\D/g, ""));
+              return (
+                <div className="th-mcard col" key={r.id}>
+                  <div className="row">
+                    <b className="time">{r.time}</b>
+                    <div className="grow">
+                      <div className="l1"><b>{maskName(r.name)} · {r.party}명</b>{h && h.noshows > 0 && <span className="th-tag bad">노쇼 {h.noshows}회</span>}{h && h.visits >= 2 && <span className="th-tag good">{h.visits}회 방문</span>}</div>
+                      <div className="l2">{storeName(r.storeId)} · {r.channel}{maskPhone(r.phone) ? ` · ${maskPhone(r.phone)}` : ""}</div>
+                      {[r.request, r.note].filter(Boolean).length > 0 && <div className="l2">{[r.request, r.note].filter(Boolean).join(" · ")}</div>}
+                    </div>
+                  </div>
+                  <div className="ctl">
+                    <select value={r.status} onChange={(e) => set(r, { status: e.target.value as ResvStatus })} aria-label="상태">{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
+                    <select value={r.tableId ?? ""} onChange={(e) => set(r, { tableId: e.target.value || undefined })} aria-label="좌석"><option value="">좌석 미지정</option>{tables.filter((t) => t.storeId === r.storeId).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.seats})</option>)}</select>
+                    <button className="th-btn sm ghost" onClick={() => { const note = prompt("고객 메모 (알레르기·선호 좌석·기념일)", r.note ?? ""); if (note != null) set(r, { note: note || undefined }); }}>메모</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {tab === "예약" && (day.length === 0 ? <Empty>이 날짜에 예약이 없습니다</Empty> : (
-          <div className="th-tablewrap"><table>
+          <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>시간</th><th>예약자</th><th>매장</th><th>인원</th><th>좌석</th><th>채널</th><th>요청·메모</th><th>상태</th><th /></tr></thead>
             <tbody>{day.map((r) => {
               const h = hist.get((r.phone ?? "").replace(/\D/g, ""));

@@ -193,4 +193,6 @@ export function canOf(role: Role): Can {
 }
 
 /** 알림함 한 줄. 직원 입력·가입 신청 등을 매니저 이상이 확인한다(서버에서만 만든다). */
-export interface Notice { id: string; storeId: StoreId; title: string; body: string; by: string; link?: string | null; read: boolean; at: string }
+/** 알림에 딸린 문자 발송 결과. sent는 발송 서비스가 접수했다는 뜻이고 휴대폰 수신 완료를 뜻하지 않는다. */
+export interface NoticeSms { status: "sent" | "failed" | "off"; to?: string; error?: string; resvId?: string; resentAt?: string }
+export interface Notice { id: string; storeId: StoreId; title: string; body: string; by: string; link?: string | null; read: boolean; at: string; sms?: NoticeSms }

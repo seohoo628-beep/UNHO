@@ -7,7 +7,7 @@ import { addDays, detectAlerts } from "../lib/finance";
 import { expiringSoon } from "../lib/inventory";
 import { STORES } from "../lib/stores";
 import type { CheckItem, Ingredient, Notice, Reservation, Tx } from "../lib/types";
-import { thNoticeRead, thNotices, thPushInfo, thPushPrefs, thPushSubscribe, thPushUnsubscribe } from "../server/actions";
+import { thNoticeRead, thNotices, thResvResend, thPushInfo, thPushPrefs, thPushSubscribe, thPushUnsubscribe } from "../server/actions";
 import { InstallApp } from "./InstallApp";
 import { Modal } from "./ui";
 
@@ -165,6 +165,13 @@ function NotifyBell() {
   const unread = notices.filter((n) => !n.read).length;
   const count = unread + today.filter((t) => t.warn).length;
 
+  async function resend(n: Notice) {
+    if (!confirm("예약 접수 문자를 다시 보낼까요? 문자 비용이 발생합니다.")) return;
+    const res = await thResvResend(n.id);
+    if (!res.ok) return th.toast(res.error, true);
+    setNotices((list) => list.map((x) => (x.id === n.id ? { ...x, sms: res.data } : x)));
+    th.toast(res.data.status === "sent" ? "발송 서비스에 접수했습니다." : res.data.error ?? "보내지 못했습니다.", res.data.status !== "sent");
+  }
   async function read(ids?: string[]) {
     setNotices((list) => list.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)));
     const res = await thNoticeRead(ids);
@@ -196,13 +203,20 @@ function NotifyBell() {
                     <div className="grow">
                       <div className="th-strong">{n.title}</div>
                       <div>{n.body}</div>
+                      {n.sms && (
+                        <div className="th-sms">
+                          <div><span className={`th-tag ${n.sms.status === "sent" ? "good" : n.sms.status === "failed" ? "bad" : "warn"}`}>{n.sms.status === "sent" ? "문자 발송 접수" : n.sms.status === "failed" ? "문자 발송 실패" : "문자 미발송"}</span>{n.sms.to && <span className="th-muted th-small"> {n.sms.to}</span>}</div>
+                          {n.sms.error && <div className={`th-smserr${n.sms.status === "failed" ? " bad" : ""}`}>{n.sms.error}</div>}
+                          {n.sms.status !== "sent" && n.sms.resvId && <button className="th-btn sm" onClick={() => resend(n)}>문자 재발송</button>}
+                        </div>
+                      )}
                       <div className="th-muted th-small">{when(n.at)}{n.link && <> · <Link href={n.link} onClick={() => setOpen(false)} style={{ textDecoration: "underline" }}>바로 가기</Link></>}</div>
                     </div>
                     {!n.read && <button className="th-btn sm" onClick={() => read([n.id])}>확인</button>}
                   </div>
                 ))}
               </div>
-              <div className="th-muted th-small" style={{ marginBottom: 14 }}>앱을 열어 둔 동안 30초마다 새 알림을 확인합니다.</div>
+              <div className="th-muted th-small" style={{ marginBottom: 14 }}>앱을 열어 둔 동안 30초마다 새 알림을 확인합니다. 「문자 발송 접수」는 발송 서비스가 접수했다는 뜻이며 휴대폰 수신 완료와는 다릅니다.</div>
             </>
           )}
           <PushSwitch />

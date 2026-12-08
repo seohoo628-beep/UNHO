@@ -18,6 +18,7 @@ const ICON = {
   wallet: svg(<><path d="M4 7a2 2 0 0 1 2-2h11v4" /><path d="M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2Z" /><path d="M16 14h.5" /></>),
   receipt: svg(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" /><path d="M9 8h6M9 12h6" /></>),
   trend: svg(<><path d="m4 16 5-5 4 4 7-8" /><path d="M15 7h5v5" /></>),
+  store: svg(<><path d="M4 10h16l-1.2-5H5.2Z" /><path d="M5 10v9h14v-9" /><path d="M10 19v-5h4v5" /></>),
   calendar: svg(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></>),
 };
 
@@ -122,6 +123,12 @@ export default function Dashboard() {
           })}
         </div>
       </div>
+
+      <Link href="/tablehub/channels" className="th-card th-hub">
+        <span className="ico" aria-hidden="true">{ICON.store}</span>
+        <span className="grow"><b>흩어진 채널, 한곳에서 간편하게.</b><span className="th-muted th-small">배달부터 예약, 플레이스와 SNS까지 바로 연결하세요.</span></span>
+        <span className="th-btn sm">채널 허브 ↗</span>
+      </Link>
 
       <div className="th-grid c2">
         <div className="th-card">

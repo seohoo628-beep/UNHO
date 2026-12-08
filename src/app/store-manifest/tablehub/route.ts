@@ -12,8 +12,8 @@ export function GET() {
     start_url: "/tablehub",
     scope: "/tablehub",
     display: "standalone",
-    background_color: "#f6f3ee",
-    theme_color: "#1d1b18",
+    background_color: "#121916",
+    theme_color: "#121916",
     orientation: "portrait-primary",
     lang: "ko",
     icons: [
