@@ -151,3 +151,44 @@ export function channelMix(byChannel: Record<string, number>): { channel: Channe
   const total = Object.values(byChannel).reduce((a, b) => a + b, 0);
   return Object.entries(byChannel).sort((a, b) => b[1] - a[1]).map(([channel, amount]) => ({ channel, amount, share: pct(amount, total) }));
 }
+
+// ── 월별 추이·결제수단 구분 ─────────────────────────────────
+export interface MonthPoint { month: string; sales: number; expense: number; diff: number | null }
+/** endMonth(YYYY-MM)까지 n개월의 월별 매출·지출. diff 는 전월 대비 매출 증감률(%), 전월 매출이 없으면 null. */
+export function monthlySales(txs: Tx[], storeIds: StoreId[], endMonth: string, n = 12): MonthPoint[] {
+  const [ey, em] = endMonth.split("-").map(Number);
+  const months: string[] = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.UTC(ey, em - 1 - i, 1)); months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`); }
+  const at = new Map(months.map((m) => [m, { month: m, sales: 0, expense: 0, diff: null as number | null }]));
+  for (const t of txs) {
+    if (!storeIds.includes(t.storeId)) continue;
+    const o = at.get(t.date.slice(0, 7));
+    if (!o) continue;
+    if (t.type === "매출") o.sales += t.amount; else o.expense += t.amount;
+  }
+  const out = months.map((m) => at.get(m)!);
+  out.forEach((o, i) => { const prev = i > 0 ? out[i - 1].sales : 0; o.diff = prev > 0 ? Math.round(((o.sales - prev) / prev) * 1000) / 10 : null; });
+  return out;
+}
+
+export type PayGroup = "카드" | "현금" | "배달앱" | "기타";
+export function payGroup(t: Tx): PayGroup {
+  const p = (t.pay ?? "").replace(/\s/g, "");
+  if (p.includes("배달") || (!p && DELIVERY_SET.has(t.channel ?? ""))) return "배달앱";
+  if (p.includes("카드")) return "카드";
+  if (p.includes("현금")) return "현금";
+  return "기타";
+}
+const DELIVERY_SET = new Set<string>(["배민", "쿠팡이츠", "요기요", "땡겨요"]);
+export interface SalesSplit { total: number; hall: number; delivery: number; pay: Record<PayGroup, number> }
+/** 기간 매출을 홀(홀·포장·기타)과 배달, 결제수단별로 나눈다. */
+export function salesSplit(txs: Tx[], storeIds: StoreId[], from: string, to: string): SalesSplit {
+  const out: SalesSplit = { total: 0, hall: 0, delivery: 0, pay: { 카드: 0, 현금: 0, 배달앱: 0, 기타: 0 } };
+  for (const t of txs) {
+    if (t.type !== "매출" || !storeIds.includes(t.storeId) || t.date < from || t.date > to) continue;
+    out.total += t.amount;
+    if (DELIVERY_SET.has(t.channel ?? "")) out.delivery += t.amount; else out.hall += t.amount;
+    out.pay[payGroup(t)] += t.amount;
+  }
+  return out;
+}

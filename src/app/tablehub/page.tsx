@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
-import { Kpi, LineChart, Seg } from "@th/components/ui";
+import { Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { STORES, storeName } from "@th/lib/stores";
-import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, periodRange, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
+import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
 import { estimateLabor } from "@th/lib/payroll";
 import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
@@ -47,6 +47,10 @@ export default function Dashboard() {
   const checks = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today);
   const comp = completion(checks);
   const mix = channelMix(sum.byChannel);
+  const months = monthlySales(txs, th.storeIds, th.today.slice(0, 7), 12);
+  const monthsShown = months.slice(Math.max(0, months.findIndex((m) => m.sales > 0 || m.expense > 0)));
+  const split = salesSplit(txs, th.storeIds, from, to);
+  const share = (v: number) => (split.total > 0 ? Math.round((v / split.total) * 1000) / 10 : 0);
 
   const noLoc = th.storeIds.filter((s) => th.settings(s).lat == null);
   const noTel = th.storeIds.filter((s) => !th.settings(s).ownerPhones?.trim());
@@ -108,6 +112,30 @@ export default function Dashboard() {
               <div className="th-bar"><i style={{ width: `${m.share}%` }} /></div>
             </div>
           ))}
+        </div>
+      </div>
+
+      <div className="th-grid c2">
+        <div className="th-card">
+          <div className="th-cardhead"><div><h2>월별 매출 추이</h2><div className="th-muted th-small">최근 {monthsShown.length}개월 · 아래 숫자는 전월 대비</div></div><Link className="th-small" href="/tablehub/pnl" style={{ color: "var(--ink)" }}>손익 보기 →</Link></div>
+          {monthsShown.every((m) => m.sales === 0) ? <div className="th-empty">아직 매출 기록이 없습니다</div> : <MonthBars data={monthsShown} current={th.today.slice(0, 7)} />}
+          <div className="th-small th-muted" style={{ marginTop: 8 }}>이번 달은 오늘까지의 누적이라 전월 대비를 표시하지 않습니다.</div>
+        </div>
+        <div className="th-card">
+          <div className="th-cardhead"><h2>홀·배달, 결제수단</h2><span className="th-muted th-small">기간 합계</span></div>
+          {split.total === 0 ? <div className="th-empty">기간 내 매출이 없습니다</div> : (
+            <>
+              <div className="th-split"><i style={{ width: `${share(split.hall)}%` }} /><i className="b" style={{ width: `${share(split.delivery)}%` }} /></div>
+              <div className="th-splitleg">
+                <div><span><i />홀·포장</span><b>{split.hall.toLocaleString("ko-KR")}원</b><em>{share(split.hall)}%</em></div>
+                <div><span><i className="b" />배달</span><b>{split.delivery.toLocaleString("ko-KR")}원</b><em>{share(split.delivery)}%</em></div>
+              </div>
+              <div className="th-paygrid">
+                {(["카드", "현금", "배달앱", "기타"] as const).map((k) => <div key={k}><span>{k}</span><b>{split.pay[k].toLocaleString("ko-KR")}</b><em>{share(split.pay[k])}%</em></div>)}
+              </div>
+              <div className="th-small th-muted" style={{ marginTop: 8 }}>결제수단은 입력·가져온 자료에 적힌 값 기준입니다. 「일 매출 마감」으로 적으면 카드·현금이 정확히 나뉩니다.</div>
+            </>
+          )}
         </div>
       </div>
 

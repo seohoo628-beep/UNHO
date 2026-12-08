@@ -201,3 +201,32 @@ test("구글맵 주소에서 좌표: 핀 좌표를 화면 중심보다 먼저 �
   assert.equal(coordsFromMapUrl("https://maps.app.goo.gl/abc"), null);
   assert.ok(Math.abs(distM(37.5665, 126.978, 37.5665, 126.9791) - 97) < 5);
 });
+
+import { monthlySales, salesSplit } from "../src/tablehub/lib/finance";
+import { buildCloseTxs, closeAmountsOf, closeId, closeKey, closeTotals } from "../src/tablehub/lib/close";
+
+test("일 매출 마감: 칸별 금액이 합계와 장부 기록으로 바뀌고, 다시 저장하면 같은 id 로 덮어쓴다", () => {
+  const a = { [closeKey("홀", "카드")]: 500000, [closeKey("홀", "현금")]: 120000, [closeKey("포장", "기타")]: 30000, [closeKey("배민", "배달앱정산")]: 200000 };
+  assert.deepEqual(closeTotals(a), { hall: 650000, delivery: 200000, card: 500000, cash: 120000, etc: 30000, total: 850000 });
+  const { save, removeIds } = buildCloseTxs("black", "2026-12-09", a, { 배민: 10 });
+  assert.equal(save.length, 4);
+  assert.equal(save.reduce((x, t) => x + t.amount, 0), 850000);
+  const baemin = save.find((t) => t.channel === "배민")!;
+  assert.deepEqual([baemin.fee, baemin.settle, baemin.feeEstimated, baemin.category, baemin.pay], [20000, 180000, true, "배달 매출", "배달앱정산"]);
+  assert.equal(save.find((t) => t.pay === "현금")!.id, closeId("black", "2026-12-09", "홀", "현금"));
+  assert.equal(removeIds.length, 6);
+  assert.ok(removeIds.includes(closeId("black", "2026-12-09", "포장", "카드")));
+  assert.deepEqual(closeAmountsOf(save, "black", "2026-12-09"), a);
+  assert.deepEqual(closeAmountsOf(save, "daewoon", "2026-12-09"), {});
+});
+
+test("월별 매출 추이와 홀·배달·결제수단 구분", () => {
+  const mk = (id: string, date: string, amount: number, channel: string, pay?: string, type = "매출") => ({ id, kind: "tx", storeId: "black", date, type, channel, pay, category: "매장 매출", amount }) as unknown as Tx;
+  const txs = [mk("1", "2026-10-03", 100, "홀", "카드"), mk("2", "2026-11-10", 150, "홀", "현금"), mk("3", "2026-12-01", 120, "배민"), mk("4", "2026-12-02", 30, "포장", "신용카드"), mk("5", "2026-12-02", 40, "홀", "계좌"), mk("6", "2026-12-03", 70, "홀", "기타", "지출")];
+  const m = monthlySales(txs, ["black"], "2026-12", 4);
+  assert.deepEqual(m.map((x) => [x.month, x.sales, x.expense, x.diff]), [["2026-09", 0, 0, null], ["2026-10", 100, 0, null], ["2026-11", 150, 0, 50], ["2026-12", 190, 70, 26.7]]);
+  assert.equal(monthlySales(txs, ["black"], "2027-01", 2)[0].month, "2026-12");
+  const s = salesSplit(txs, ["black"], "2026-12-01", "2026-12-31");
+  assert.deepEqual(s, { total: 190, hall: 70, delivery: 120, pay: { 카드: 30, 현금: 0, 배달앱: 120, 기타: 40 } });
+  assert.equal(salesSplit(txs, ["daewoon"], "2026-12-01", "2026-12-31").total, 0);
+});

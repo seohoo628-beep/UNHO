@@ -27,6 +27,24 @@ export function Kpi({ label, value, unit, sub, tone, icon, lead }: { label: stri
 }
 
 /** 최근 며칠의 매출(실선)과 매입·지출(점선) 선 그래프. */
+/** 월별 매출 막대. 막대 위에 금액(만 원), 아래에 월과 전월 대비 증감률을 적는다. */
+export function MonthBars({ data, current }: { data: { month: string; sales: number; diff: number | null }[]; current?: string }) {
+  const peak = Math.max(1, ...data.map((d) => d.sales));
+  const man = (v: number) => (v >= 10000 ? `${Math.round(v / 10000).toLocaleString("ko-KR")}만` : v ? v.toLocaleString("ko-KR") : "-");
+  return (
+    <div className="th-mbars" role="img" aria-label="월별 매출 추이">
+      {data.map((d) => (
+        <div className={`col ${d.month === current ? "now" : ""}`} key={d.month} title={`${d.month} 매출 ${d.sales.toLocaleString("ko-KR")}원`}>
+          <span className="v">{man(d.sales)}</span>
+          <div className="track"><i style={{ height: `${Math.max(d.sales ? 3 : 0, (d.sales / peak) * 100)}%` }} /></div>
+          <span className="m">{Number(d.month.slice(5))}월</span>
+          {d.month === current ? <span className="d">진행 중</span> : <span className={`d ${d.diff == null ? "" : d.diff >= 0 ? "th-pos" : "th-neg"}`}>{d.diff == null ? "\u00a0" : `${d.diff >= 0 ? "+" : ""}${d.diff}%`}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LineChart({ data }: { data: { date: string; sales: number; expense: number }[] }) {
   const W = 640, H = 220, L = 44, R = 10, T = 12, B = 26;
   const raw = Math.max(1, ...data.map((d) => Math.max(d.sales, d.expense)));
