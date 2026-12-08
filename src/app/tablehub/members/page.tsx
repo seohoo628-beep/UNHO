@@ -30,7 +30,7 @@ export default function Members() {
   }
   return (
     <>
-      <PageHead eyebrow="ACCESS" title="가입 승인·권한" lead="직원이 각자 이메일로 가입 신청하면 여기서 승인합니다. 권한과 매장은 언제든 바꿀 수 있고 바로 적용됩니다." />
+      <PageHead eyebrow="ACCESS" title="가입 승인·권한" lead="직원이 각자 이메일로 가입 신청하면 여기서 승인합니다. 권한과 매장은 언제든 바꿀 수 있고 바로 적용됩니다. 신청이 들어오면 설정의 대표 번호로 알림 문자가 갑니다." />
       <div className="th-card">
         <div className="th-cardhead"><Seg value={tab} options={(["승인 대기", "승인됨", "반려"] as Tab[]).map((t) => ({ v: t, l: `${t} ${count(t)}` }))} onChange={setTab} /><span className="th-small th-muted">가입 주소: /tablehub/join</span></div>
         {list == null ? <Empty>불러오는 중입니다…</Empty> : rows.length === 0 ? <Empty>{tab === "승인 대기" ? "승인을 기다리는 신청이 없습니다" : "해당하는 계정이 없습니다"}</Empty> : (
