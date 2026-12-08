@@ -106,7 +106,21 @@ function AttendanceInner() {
           {tab === "근무표" && <div className="th-actions"><button className="th-btn sm" onClick={() => setWeek(addDays(week, -7))}>이전 주</button><span className="th-small th-muted">{week} 주</span><button className="th-btn sm" onClick={() => setWeek(addDays(week, 7))}>다음 주</button></div>}
         </div>
         {tab === "출퇴근 기록" && (recs.length === 0 ? <Empty>출퇴근 기록이 없습니다. 매장에서 출근 버튼을 눌러 주세요.</Empty> : (
-          <div className="th-tablewrap"><table>
+          <><div className="th-mcards">{recs.slice(0, 200).map((r) => {
+            const sh = shifts.find((x) => x.staffId === r.staffId && x.date === r.date);
+            const j = judge(sh, r, r.date < th.today);
+            return (
+              <div className="th-mcard" key={r.id}>
+                <div className="grow">
+                  <div className="l1"><b>{r.staffName}</b>{j === "정상" ? <span className="th-tag good">정상</span> : j === "스케줄 없음" ? <span className="th-tag">근무표 없음</span> : <span className="th-tag bad">{j}</span>}<span className={`th-tag ${r.verify === "검증됨" ? "good" : "warn"}`}>{r.verify}</span></div>
+                  <div className="l2">{r.date.slice(5)} · {storeName(r.storeId)} · {hm(r.inAt)} – {hm(r.outAt) || <span className="th-neg">퇴근 미기록</span>}</div>
+                  {r.editedBy && <div className="l2">수정 {r.editedBy}</div>}
+                </div>
+                <div className="side"><b>{workedHours(r) ? `${workedHours(r)}시간` : ""}</b>{th.can.staff && <button className="th-btn sm ghost" onClick={() => setEdit(r)}>수정</button>}</div>
+              </div>
+            );
+          })}</div>
+          <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>날짜</th><th>이름</th><th>매장</th><th>출근</th><th>퇴근</th><th className="num">근무</th><th>근무표 대비</th><th>검증</th><th /></tr></thead>
             <tbody>{recs.slice(0, 200).map((r) => {
               const sh = shifts.find((s) => s.staffId === r.staffId && s.date === r.date);
@@ -121,10 +135,24 @@ function AttendanceInner() {
                 </tr>
               );
             })}</tbody>
-          </table></div>
+          </table></div></>
         ))}
         {tab === "근무표" && (staff.length === 0 ? <Empty>{th.can.staff ? "직원·급여 메뉴에서 직원을 먼저 등록해 주세요" : "근무표는 매니저 이상 권한에서 관리합니다"}</Empty> : (
-          <div className="th-tablewrap"><table>
+          <><div className="th-mcards">{staff.map((s) => {
+            const mine = days.map((d) => shifts.find((x) => x.staffId === s.id && x.date === d));
+            const total = mine.reduce((a, x) => a + (x ? shiftHours(x) : 0), 0);
+            return (
+              <div className="th-mcard col" key={s.id}>
+                <div className="row"><div className="grow"><div className="l1"><b>{s.name}</b></div><div className="l2">{storeName(s.storeId)}</div></div><div className="side"><b className={total > 40 ? "th-neg" : ""}>{total}시간</b></div></div>
+                <div className="th-shiftgrid">{mine.map((x, i) => (
+                  <button key={i} className={`th-shiftcell ${x ? "on" : ""}`} onClick={() => addShift(s.id, days[i])} aria-label={`${s.name} ${days[i]} 근무`}>
+                    <span>{"일월화수목금토"[new Date(days[i] + "T00:00:00Z").getUTCDay()]} {days[i].slice(8)}</span><b>{x ? `${x.start}-${x.end}` : "+"}</b>
+                  </button>
+                ))}</div>
+              </div>
+            );
+          })}<p className="th-small th-muted" style={{ marginTop: 8 }}>칸을 눌러 근무 시간을 넣습니다.</p></div>
+          <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>직원</th>{days.map((d) => <th key={d}>{d.slice(5)} {"일월화수목금토"[new Date(d + "T00:00:00Z").getUTCDay()]}</th>)}<th className="num">주 합계</th></tr></thead>
             <tbody>{staff.map((s) => {
               const mine = days.map((d) => shifts.find((x) => x.staffId === s.id && x.date === d));
@@ -133,7 +161,7 @@ function AttendanceInner() {
                 {mine.map((x, i) => <td key={i}><button className="th-btn sm ghost" style={{ padding: "0 4px" }} onClick={() => addShift(s.id, days[i])}>{x ? `${x.start}-${x.end}` : "+"}</button></td>)}
                 <td className={`num ${total > 40 ? "th-neg" : ""}`}>{total}시간</td></tr>;
             })}</tbody>
-          </table><p className="th-small th-muted" style={{ marginTop: 8 }}>칸을 눌러 근무 시간을 넣습니다. 근무표가 있으면 지각·조퇴·결근을 자동으로 표시합니다.</p></div>
+          </table><p className="th-small th-muted" style={{ marginTop: 8 }}>칸을 눌러 근무 시간을 넣습니다. 근무표가 있으면 지각·조퇴·결근을 자동으로 표시합니다.</p></div></>
         ))}
       </div>
       {edit && <EditAtt rec={edit} onClose={() => setEdit(null)} />}

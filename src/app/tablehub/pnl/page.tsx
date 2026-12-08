@@ -39,8 +39,22 @@ export default function Pnl() {
         <button className="th-btn" onClick={() => window.print()}>인쇄</button>
       </PageHead>
 
+      <div className="th-mcards th-pnlm">
+        {cols.map((c) => (
+          <div className="th-card" key={c.name}>
+            <div className="th-cardhead"><h2>{c.name}</h2></div>
+            {c.rows.map((r) => (
+              <div className={`th-pnlrow ${r.strong ? "strong" : ""}`} key={r.label}>
+                <span>{r.label}</span>
+                <span className={r.label.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}>{r.amount.toLocaleString("ko-KR")}<em>{r.rate}%</em></span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
       <div className="th-card">
-        <div className="th-tablewrap">
+        <div className="th-tablewrap th-desk">
           <table>
             <thead><tr><th>항목</th>{cols.map((c) => <th key={c.name} className="num">{c.name}</th>)}</tr></thead>
             <tbody>
@@ -66,10 +80,16 @@ export default function Pnl() {
           <button className="th-btn pri" onClick={addFixed}>추가</button>
         </div>
         {fixed.length === 0 ? <Empty>등록된 고정비가 없습니다</Empty> : (
-          <div className="th-tablewrap"><table>
+          <><div className="th-mcards">{fixed.map((x) => (
+            <div className="th-mcard" key={x.id}>
+              <div className="grow"><div className="l1"><b>{x.name}</b><span className="th-tag">{x.category}</span></div><div className="l2">{storeName(x.storeId)}</div></div>
+              <div className="side"><b>{x.monthly.toLocaleString("ko-KR")}</b><button className="th-btn sm ghost danger" onClick={() => th.remove(x.id)}>삭제</button></div>
+            </div>
+          ))}</div>
+          <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>매장</th><th>분류</th><th>항목</th><th className="num">월 금액</th><th /></tr></thead>
             <tbody>{fixed.map((x) => <tr key={x.id}><td>{storeName(x.storeId)}</td><td>{x.category}</td><td>{x.name}</td><td className="num">{x.monthly.toLocaleString("ko-KR")}</td><td className="num"><button className="th-btn sm ghost danger" onClick={() => th.remove(x.id)}>삭제</button></td></tr>)}</tbody>
-          </table></div>
+          </table></div></>
         )}
       </div>
     </>
