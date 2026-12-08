@@ -40,7 +40,13 @@ export async function testSms(): Promise<Result> {
       cache: "no-store",
     });
     const data: any = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, message: `연결 실패: ${data?.errorMessage || data?.message || res.status}` };
+    const tail0 = from ? "" : " 발신번호가 아직 없어 발송은 되지 않습니다.";
+    // 서명은 통과했지만 이 키에 잔액 조회 권한만 없는 경우: 키 자체는 맞다. 발송 권한은 실제 발송 때 확인된다.
+    const errText = String(data?.errorMessage || data?.message || "");
+    if (!res.ok && (res.status === 403 || data?.errorCode === "Forbidden") && /권한|permission|scope/i.test(errText)) {
+      return { ok: true, message: `키가 확인되었습니다. 이 키에는 잔액 조회 권한이 없어 잔액은 표시하지 못합니다(발송과는 무관).${tail0}` };
+    }
+    if (!res.ok) return { ok: false, message: `연결 실패: ${errText || res.status}` };
     const bal = Number(data?.balance ?? 0) + Number(data?.point ?? 0);
     const tail = from ? "" : " 발신번호가 아직 없어 발송은 되지 않습니다.";
     return { ok: true, message: `키가 확인되었습니다. 잔액 ${bal.toLocaleString("ko-KR")}원.${tail}` };
