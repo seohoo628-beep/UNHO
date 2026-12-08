@@ -2,8 +2,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-import type { AnyRecord, Notice, StoreId, Tx } from "../lib/types";
+import type { AnyRecord, Notice, NoticeSms, StoreId, Tx } from "../lib/types";
 import { storeName } from "../lib/stores";
+import { pushToStore, type PushType } from "./push";
 
 const LABEL: Record<string, string> = {
   tx: "장부", reservation: "예약", ingredient: "식자재", recipe: "레시피", stockcount: "재고 실사", menusale: "메뉴 판매", vendor: "거래처",
@@ -12,11 +13,12 @@ const LABEL: Record<string, string> = {
 const SKIP = new Set(["checkItem", "batch"]);
 const LINK: Record<string, string> = { tx: "/tablehub/ledger", reservation: "/tablehub/reservations", ingredient: "/tablehub/inventory", stockcount: "/tablehub/inventory", attendance: "/tablehub/attendance", review: "/tablehub/reviews" };
 
-/** 알림함에 한 줄 남긴다. 실패해도 호출부 흐름을 막지 않는다. */
-export async function addNotice(storeId: StoreId, title: string, body: string, by: string, link?: string): Promise<void> {
+/** 알림함에 한 줄 남기고, push 종류를 주면 매니저 이상 기기에도 알린다. 실패해도 호출부 흐름을 막지 않는다. */
+export async function addNotice(storeId: StoreId, title: string, body: string, by: string, link?: string, push?: PushType, sms?: NoticeSms): Promise<void> {
   try {
-    await createSupabaseServiceClient().from("th_records").insert({ id: `notice-${randomUUID()}`, kind: "notice", store_id: storeId, data: { title: `[${storeName(storeId)}] ${title}`, body, by, link: link ?? null, read: false }, created_by: by, updated_at: new Date().toISOString() });
+    await createSupabaseServiceClient().from("th_records").insert({ id: `notice-${randomUUID()}`, kind: "notice", store_id: storeId, data: { title: `[${storeName(storeId)}] ${title}`, body, by, link: link ?? null, read: false, ...(sms ? { sms } : {}) }, created_by: by, updated_at: new Date().toISOString() });
   } catch { /* 알림 기록 실패는 무시 */ }
+  if (push) await pushToStore(storeId, { title: `${title} · ${storeName(storeId)}`, body, link: link ?? "/tablehub" }, push, by);
 }
 
 /** 저장한 기록 묶음을 매장·종류별로 요약해 알림함에 남긴다. */
@@ -29,7 +31,7 @@ export async function noticeForSave(records: AnyRecord[], by: string): Promise<v
     let body = `${by} 님이 ${label} ${list.length}건을 저장했습니다.`;
     if (kind === "tx" && list.length === 1) { const t = list[0] as Tx; body = `${by} 님이 ${t.type} ${Number(t.amount || 0).toLocaleString("ko-KR")}원 기록을 등록했습니다.`; }
     if (kind === "reservation" && list.length === 1) { const r = list[0] as unknown as { date: string; time: string; name: string; party: number }; body = `${by} 님이 ${r.date} ${r.time} ${r.name} ${r.party}명 예약을 등록했습니다.`; }
-    await addNotice(storeId, `${label} 등록`, body, by, LINK[kind]);
+    await addNotice(storeId, `${label} 등록`, body, by, LINK[kind], kind === "reservation" ? undefined : "entry");
   }
 }
 

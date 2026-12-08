@@ -45,6 +45,7 @@ function Ledger() {
         <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
         <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
       </PageHead>
+      <button className="th-fab" onClick={() => setModal("add")} aria-label="거래 직접 등록">+ 등록</button>
 
       <div className="th-grid c4">
         <Kpi label="조회 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={`${sum.salesCount}건`} />
@@ -59,7 +60,20 @@ function Ledger() {
           <Seg value={period} options={PERIODS} onChange={setPeriod} />
         </div>
         {shown.length === 0 ? <Empty>{from} — {to} 기간에 기록이 없습니다. 파일 가져오기로 시작해 보세요.</Empty> : (
-          <div className="th-tablewrap">
+          <>
+          <div className="th-mcards">
+            {shown.slice(0, 300).map((t) => (
+              <div className="th-mcard" key={t.id}>
+                <div className="grow">
+                  <div className="l1"><span className={`th-tag ${t.type === "매출" ? "good" : ""}`}>{t.type}</span><b>{t.type === "매출" ? t.channel ?? "홀" : t.category}</b></div>
+                  <div className="l2">{t.date.slice(5).replace("-", ".")} {t.time} · {storeName(t.storeId)}{[t.vendor, t.memo].filter(Boolean).length ? ` · ${[t.vendor, t.memo].filter(Boolean).join(" · ")}` : ""}</div>
+                  {t.fee ? <div className="l2">수수료 {t.fee.toLocaleString("ko-KR")}원{t.feeEstimated ? " 추정" : ""}</div> : null}
+                </div>
+                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b><button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button></div>
+              </div>
+            ))}
+          </div>
+          <div className="th-tablewrap th-desk">
             <table>
               <thead><tr><th>거래일</th><th>매장</th><th>유형</th><th>채널·분류</th><th>내용</th><th className="num">금액</th><th className="num">수수료</th><th /></tr></thead>
               <tbody>
@@ -78,6 +92,7 @@ function Ledger() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
       </div>

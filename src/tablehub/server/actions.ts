@@ -5,7 +5,7 @@ import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
-import type { AnyRecord, Attendance, Kind, Member, Notice, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff } from "../lib/types";
+import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff } from "../lib/types";
 import { canOf } from "../lib/types";
 import { RESV_TEMPLATE, STORE_IDS, storeName } from "../lib/stores";
 import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
@@ -15,7 +15,7 @@ import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
 import { addNotice, listNotices, markNoticesRead, noticeForSave } from "./notice";
-import { pushId, pushPublicKey, pushReady, pushToEndpoint, pushToMasters, pushToStore, type PushData } from "./push";
+import { prefsOf, pushId, pushPublicKey, pushReady, pushRow, pushToEndpoint, pushToMasters, pushToStore, type PushData, type PushPrefs } from "./push";
 
 type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
@@ -140,7 +140,7 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
     const b = { ...batch, count: main(fresh), skipped: main(records) - main(fresh) } as AnyRecord;
     const { error } = await svc.from("th_records").insert(toRow(b, w.name));
     if (error) throw new Error(error.message);
-    if (w.role !== "master" && fresh.length) await addNotice(batch.storeId, "가져오기", `${w.name} 님이 파일에서 ${fresh.length}건을 가져왔습니다.`, w.name, "/tablehub/ledger");
+    if (w.role !== "master" && fresh.length) await addNotice(batch.storeId, "가져오기", `${w.name} 님이 파일에서 ${fresh.length}건을 가져왔습니다.`, w.name, "/tablehub/ledger", "entry");
     return { ok: true, data: { saved: [...fresh, b], skipped: records.length - fresh.length } };
   } catch (e) { return fail(e); }
 }
@@ -271,7 +271,7 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
       const rec: Attendance = { id: `att-${randomUUID()}`, kind: "attendance", storeId: i.storeId, staffId, staffName: w.name, memberId: w.memberId, date, inAt: now, verify, gpsOk, qrOk, distanceM: dist };
       const { error } = await svc.from("th_records").insert(toRow(rec, w.name));
       if (error) throw new Error(error.message);
-      if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance");
+      if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance", "punch");
       return { ok: true, data: rec };
     }
     const target = mine.find((r) => !r.outAt);
@@ -279,7 +279,7 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
     const rec: Attendance = { ...target, outAt: now, verify: target.verify === "검증됨" && verify === "검증됨" ? "검증됨" : "부분 검증" };
     const { error } = await svc.from("th_records").update(toRow(rec, w.name)).eq("id", rec.id);
     if (error) throw new Error(error.message);
-    if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance");
+    if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance", "punch");
     return { ok: true, data: rec };
   } catch (e) { return fail(e); }
 }
@@ -300,7 +300,29 @@ export async function thSendReportTest(): Promise<Res<string>> {
 const fill = (tpl: string, r: Reservation) => tpl.replace(/\{매장\}/g, storeName(r.storeId)).replace(/\{이름\}/g, r.name).replace(/\{날짜\}/g, `${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))}`).replace(/\{시간\}/g, r.time).replace(/\{인원\}/g, String(r.party));
 const phonesOf = (v?: string) => [...new Set((v ?? "").split(/[,\s]+/).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 9))];
 
-/** 방금 등록한 예약의 접수 문자를 고객과 대표에게 보낸다. 내용은 DB에 저장된 값으로만 만든다(한 번에 20건까지, 예약당 1회). */
+const maskTel = (p: string) => (p.length >= 8 ? `${p.slice(0, 3)}-****-${p.slice(-4)}` : "****");
+/** 예약 한 건의 접수 문자를 고객과 대표에게 보내고 결과를 돌려준다. */
+async function sendResvSms(r: Reservation, st: StoreSettings | undefined, by: string, smsOn: boolean): Promise<{ customer: number; owner: number; sms: NoticeSms }> {
+  if (!smsOn) return { customer: 0, owner: 0, sms: { status: "off", error: "문자 발송 설정(발송 키·발신번호)이 없어 보내지 않았습니다.", resvId: r.id } };
+  if (st?.resvSms === false) return { customer: 0, owner: 0, sms: { status: "off", error: "이 매장은 예약 접수 문자를 꺼 두었습니다.", resvId: r.id } };
+  const phone = (r.phone ?? "").replace(/\D/g, "");
+  const owners = phonesOf(st?.ownerPhones || st?.reportPhones);
+  let customer = 0, owner = 0; const errors: string[] = []; const to: string[] = [];
+  if (phone.length >= 9) {
+    to.push(maskTel(phone));
+    const res = await sendSmsCore([phone], fill(st?.resvTemplate || RESV_TEMPLATE, r));
+    if (res.ok) customer++; else errors.push(res.error || "고객 문자 발송 실패");
+  }
+  if (owners.length) {
+    to.push(...owners.map(maskTel));
+    const res = await sendSmsCore(owners, fill("[예약 접수] {매장} {날짜} {시간} {이름} {인원}명", r) + ` · ${r.channel}${phone ? ` · ${phone}` : ""}${r.request ? ` · 요청: ${r.request.slice(0, 40)}` : ""} (등록 ${by})`);
+    if (res.ok) owner += owners.length; else errors.push(res.error || "대표 문자 발송 실패");
+  }
+  if (!to.length) return { customer, owner, sms: { status: "off", error: "받을 번호가 없습니다. 고객 연락처나 설정의 대표 번호를 넣어 주세요.", resvId: r.id } };
+  return { customer, owner, sms: { status: errors.length ? "failed" : "sent", to: to.join(", "), error: errors[0], resvId: r.id } };
+}
+
+/** 방금 등록한 예약의 접수 문자를 고객과 대표에게 보낸다. 내용은 DB에 저장된 값으로만 만든다(한 번에 20건까지, 예약당 1회). 결과는 알림함에 남긴다. */
 export async function thResvNotify(ids: string[]): Promise<Res<{ customer: number; owner: number; note?: string }>> {
   try {
     const w = await requireLive();
@@ -314,20 +336,35 @@ export async function thResvNotify(ids: string[]): Promise<Res<{ customer: numbe
     const smsOn = !!(c?.key && c.secret && c.from);
     let customer = 0, owner = 0;
     for (const r of list) {
-      const st = settings.find((x) => x.storeId === r.storeId);
       if (r.notified || r.status !== "확정" || r.date < today) continue;
-      await pushToStore(r.storeId, { title: `예약 접수 · ${storeName(r.storeId)}`, body: fill("{날짜} {시간} {이름} {인원}명", r) + ` (등록 ${w.name})`, link: "/tablehub/reservations" });
-      if (!smsOn || st?.resvSms === false) { await svc.from("th_records").update(toRow({ ...r, notified: true }, w.name)).eq("id", r.id); continue; }
-      const phone = (r.phone ?? "").replace(/\D/g, "");
-      if (phone.length >= 9) { const res = await sendSmsCore([phone], fill(st?.resvTemplate || RESV_TEMPLATE, r)); if (res.ok) customer++; }
-      const owners = phonesOf(st?.ownerPhones || st?.reportPhones);
-      if (owners.length) {
-        const res = await sendSmsCore(owners, fill("[예약 접수] {매장} {날짜} {시간} {이름} {인원}명", r) + ` · ${r.channel}${phone ? ` · ${phone}` : ""}${r.request ? ` · 요청: ${r.request.slice(0, 40)}` : ""} (등록 ${w.name})`);
-        if (res.ok) owner += owners.length;
-      }
+      await pushToStore(r.storeId, { title: `예약 접수 · ${storeName(r.storeId)}`, body: fill("{날짜} {시간} {이름} {인원}명", r) + ` (등록 ${w.name})`, link: "/tablehub/reservations" }, "resv", w.name);
+      const res = await sendResvSms(r, settings.find((x) => x.storeId === r.storeId), w.name, smsOn);
+      customer += res.customer; owner += res.owner;
+      await addNotice(r.storeId, "예약 접수 문자", fill("{날짜} {시간} {이름} {인원}명", r) + ` 예약 (등록 ${w.name})`, w.name, "/tablehub/reservations", undefined, res.sms);
       await svc.from("th_records").update(toRow({ ...r, notified: true }, w.name)).eq("id", r.id);
     }
     return { ok: true, data: { customer, owner, note: smsOn ? undefined : "문자 발송 설정이 없어 접수 문자는 보내지 않았습니다." } };
+  } catch (e) { return fail(e); }
+}
+
+/** 알림함에서 예약 접수 문자를 다시 보낸다(매니저 이상). 문자 비용이 든다. */
+export async function thResvResend(noticeId: string): Promise<Res<NoticeSms>> {
+  try {
+    const w = await requireLive("staff");
+    const svc = createSupabaseServiceClient();
+    const { data: n } = await svc.from("th_records").select("id,store_id,data").eq("kind", "notice").eq("id", String(noticeId)).maybeSingle();
+    const note = n as { id: string; store_id: StoreId; data: { sms?: NoticeSms } & Record<string, unknown> } | null;
+    if (!note || !w.stores.includes(note.store_id) || !note.data.sms?.resvId) throw new Error("다시 보낼 수 있는 알림이 아닙니다.");
+    const { data: row } = await svc.from("th_records").select("*").eq("kind", "reservation").eq("id", note.data.sms.resvId).maybeSingle();
+    if (!row) throw new Error("예약이 삭제되어 다시 보낼 수 없습니다.");
+    const r = fromRow(row as Row) as Reservation;
+    if (r.status !== "확정") throw new Error(`예약 상태가 「${r.status}」라 보내지 않았습니다.`);
+    const settings = (await loadKinds(["settings"])) as StoreSettings[];
+    const c = await smsConfig().catch(() => null);
+    const res = await sendResvSms(r, settings.find((x) => x.storeId === r.storeId), w.name, !!(c?.key && c.secret && c.from));
+    const sms: NoticeSms = { ...res.sms, resentAt: new Date().toISOString() };
+    await svc.from("th_records").update({ data: { ...note.data, sms } }).eq("id", note.id).eq("kind", "notice");
+    return { ok: true, data: sms };
   } catch (e) { return fail(e); }
 }
 
@@ -354,11 +391,25 @@ export async function thPushSubscribe(sub: PushSub): Promise<Res<string>> {
     const w = await requireLive();
     if (!pushReady()) throw new Error("알림 발송 키가 아직 설정되지 않았습니다.");
     if (!/^https:\/\//.test(sub?.endpoint ?? "") || sub.endpoint.length > 1000 || !sub.p256dh || !sub.auth || sub.p256dh.length > 300 || sub.auth.length > 100) throw new Error("알림 등록 정보가 올바르지 않습니다.");
-    const data: PushData = { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, stores: w.stores, role: w.role, name: w.name };
+    const prev = await pushRow(sub.endpoint);
+    const data: PushData = { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, stores: w.stores, role: w.role, name: w.name, prefs: prev?.data.prefs };
     const { error } = await createSupabaseServiceClient().from("th_records").upsert({ id: pushId(sub.endpoint), kind: "push", store_id: w.stores[0], data, created_by: w.name, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
     await pushToEndpoint(sub.endpoint, { title: "테이블허브 알림이 켜졌습니다", body: "예약 접수 등 매장 소식을 이 기기로 알려 드립니다." });
     return { ok: true, data: "이 기기의 알림을 켰습니다." };
+  } catch (e) { return fail(e); }
+}
+/** 이 기기가 받을 알림 종류. 등록돼 있지 않으면 null. */
+export async function thPushPrefs(endpoint: string, set?: PushPrefs): Promise<Res<Required<PushPrefs> | null>> {
+  try {
+    const w = await requireLive();
+    const row = await pushRow(String(endpoint));
+    if (!row) return { ok: true, data: null };
+    if (!set) return { ok: true, data: prefsOf(row.data) };
+    const prefs = { ...prefsOf(row.data), ...Object.fromEntries((["resv", "entry", "punch"] as const).filter((k) => typeof set[k] === "boolean").map((k) => [k, set[k]])) };
+    const { error } = await createSupabaseServiceClient().from("th_records").update({ data: { ...row.data, stores: w.stores, role: w.role, name: w.name, prefs }, updated_at: new Date().toISOString() }).eq("id", row.id).eq("kind", "push");
+    if (error) throw new Error(error.message);
+    return { ok: true, data: prefs };
   } catch (e) { return fail(e); }
 }
 /** 이 기기의 알림 등록을 지운다. */

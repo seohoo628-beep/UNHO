@@ -6,7 +6,13 @@ import webpush from "web-push";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type { Role, StoreId } from "../lib/types";
 
-export interface PushData { endpoint: string; p256dh: string; auth: string; stores: StoreId[]; role: Role; name: string }
+/** 기기별 수신 설정. 값이 없으면 예약·직원 입력은 받고, 출퇴근은 받지 않는다. */
+export interface PushPrefs { resv?: boolean; entry?: boolean; punch?: boolean }
+export type PushType = keyof PushPrefs;
+export interface PushData { endpoint: string; p256dh: string; auth: string; stores: StoreId[]; role: Role; name: string; prefs?: PushPrefs }
+const DEFAULT_PREFS: Required<PushPrefs> = { resv: true, entry: true, punch: false };
+export const prefsOf = (d: Pick<PushData, "prefs">): Required<PushPrefs> => ({ ...DEFAULT_PREFS, ...(d.prefs ?? {}) });
+const MANAGERS: Role[] = ["master", "owner", "manager"];
 export interface PushMsg { title: string; body: string; link?: string }
 
 export function pushPublicKey(): string | null {
@@ -46,9 +52,19 @@ async function all(): Promise<{ id: string; data: PushData }[]> {
   return (data ?? []) as { id: string; data: PushData }[];
 }
 
-/** 그 매장을 맡은 기기 전부에 알린다. 실패는 호출부 흐름을 막지 않는다. */
-export async function pushToStore(storeId: StoreId, msg: PushMsg): Promise<number> {
-  try { return await send((await all()).filter((r) => (r.data.stores ?? []).includes(storeId)), msg); } catch { return 0; }
+/**
+ * 그 매장을 맡은 기기에 알린다. 예약(resv)은 담당 직원 모두, 직원 입력(entry)·출퇴근(punch)은 매니저 이상에게만 간다.
+ * 기기에서 그 종류를 꺼 두었거나 본인이 한 일이면 보내지 않는다. 실패는 호출부 흐름을 막지 않는다.
+ */
+export async function pushToStore(storeId: StoreId, msg: PushMsg, type: PushType = "resv", by?: string): Promise<number> {
+  try {
+    return await send((await all()).filter((r) => (r.data.stores ?? []).includes(storeId) && prefsOf(r.data)[type] && (type === "resv" || MANAGERS.includes(r.data.role)) && (!by || r.data.name !== by)), msg);
+  } catch { return 0; }
+}
+/** 한 기기의 등록 정보(없으면 null). */
+export async function pushRow(endpoint: string): Promise<{ id: string; data: PushData } | null> {
+  const { data } = await createSupabaseServiceClient().from("th_records").select("id,data").eq("kind", "push").eq("id", pushId(endpoint)).maybeSingle();
+  return (data as { id: string; data: PushData } | null) ?? null;
 }
 /** 마스터(대표) 기기에만 알린다. */
 export async function pushToMasters(msg: PushMsg): Promise<number> {
