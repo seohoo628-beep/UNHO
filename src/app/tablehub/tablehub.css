@@ -290,3 +290,9 @@
 .th-pnlrow em { font-style:normal; color:var(--sub); font-size:12px; font-weight:400; margin-left:8px; display:inline-block; min-width:44px; }
 .th-setup { border-color:var(--warn); }
 .th-setup a.th-btn { text-decoration:none; flex:none; }
+
+/* 근무표 모바일: 직원별 7일 칸 */
+.th-shiftgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; width:100%; }
+.th-shiftcell { display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 2px; border:1px solid var(--line); border-radius:9px; background:transparent; color:var(--sub); font-size:11.5px; cursor:pointer; min-height:46px; }
+.th-shiftcell b { font-size:12px; color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.th-shiftcell.on { background:var(--hover); border-color:transparent; }
