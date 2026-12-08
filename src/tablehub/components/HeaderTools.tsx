@@ -7,7 +7,7 @@ import { addDays, detectAlerts } from "../lib/finance";
 import { expiringSoon } from "../lib/inventory";
 import { STORES } from "../lib/stores";
 import type { CheckItem, Ingredient, Notice, Reservation, Tx } from "../lib/types";
-import { thNoticeRead, thNotices, thPushInfo, thPushSubscribe, thPushUnsubscribe } from "../server/actions";
+import { thNoticeRead, thNotices, thPushInfo, thPushPrefs, thPushSubscribe, thPushUnsubscribe } from "../server/actions";
 import { InstallApp } from "./InstallApp";
 import { Modal } from "./ui";
 
@@ -59,6 +59,14 @@ function PushSwitch() {
   const th = useTh();
   const [state, setState] = useState<"loading" | "off" | "on" | "unsupported" | "nokey" | "denied">("loading");
   const [busy, setBusy] = useState(false);
+  const [prefs, setPrefs] = useState<{ resv: boolean; entry: boolean; punch: boolean } | null>(null);
+  const [ep, setEp] = useState("");
+  async function loadPrefs(endpoint: string) { setEp(endpoint); const r = await thPushPrefs(endpoint); if (r.ok) setPrefs(r.data); }
+  async function setPref(k: "resv" | "entry" | "punch", v: boolean) {
+    setPrefs((p) => (p ? { ...p, [k]: v } : p));
+    const r = await thPushPrefs(ep, { [k]: v });
+    if (!r.ok) th.toast(r.error, true);
+  }
   useEffect(() => {
     (async () => {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState("unsupported");
@@ -66,7 +74,9 @@ function PushSwitch() {
       const info = await thPushInfo();
       if (!info.ok || !info.data.key) return setState("nokey");
       const reg = await navigator.serviceWorker.getRegistration("/tablehub");
-      setState((await reg?.pushManager.getSubscription()) ? "on" : "off");
+      const sub = await reg?.pushManager.getSubscription();
+      setState(sub ? "on" : "off");
+      if (sub) await loadPrefs(sub.endpoint);
     })().catch(() => setState("unsupported"));
   }, []);
   async function turnOn() {
@@ -80,7 +90,7 @@ function PushSwitch() {
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(info.data.key) }));
       const res = await thPushSubscribe({ endpoint: sub.endpoint, p256dh: b64(sub.getKey("p256dh")), auth: b64(sub.getKey("auth")) });
       if (!res.ok) { await sub.unsubscribe().catch(() => undefined); return th.toast(res.error, true); }
-      setState("on"); th.toast(res.data);
+      setState("on"); th.toast(res.data); await loadPrefs(sub.endpoint);
     } catch (e) { th.toast(`알림을 켜지 못했습니다: ${(e as Error).message}`, true); } finally { setBusy(false); }
   }
   async function turnOff() {
@@ -95,7 +105,7 @@ function PushSwitch() {
   const text: Record<typeof state, string> = {
     loading: "알림 상태를 확인하는 중입니다.",
     off: "켜 두면 앱을 닫아도 예약 접수와 가입 신청을 이 기기로 알려 드립니다.",
-    on: "이 기기로 알림을 받는 중입니다. 예약 접수와 가입 신청(대표)을 알려 드립니다.",
+    on: "이 기기로 알림을 받는 중입니다. 받을 종류를 아래에서 고르세요. 가입 신청은 대표 기기로 항상 갑니다.",
     unsupported: "이 브라우저는 기기 알림을 지원하지 않습니다. 아이폰은 홈 화면에 앱으로 설치한 뒤 그 앱에서 켤 수 있습니다.",
     nokey: "서버에 알림 발송 키가 아직 없어 기기 알림을 켤 수 없습니다. 알림함은 그대로 쓸 수 있습니다.",
     denied: "이 브라우저에서 알림이 차단돼 있습니다. 브라우저 설정의 사이트 알림에서 허용으로 바꿔 주세요.",
@@ -104,6 +114,13 @@ function PushSwitch() {
     <div className="th-pushbox">
       <div><div className="th-strong">이 기기로 알림 받기</div><div className="th-muted th-small">{th.mode !== "live" ? "로그인하면 켤 수 있습니다." : text[state]}</div></div>
       {th.mode === "live" && state === "off" && <button className="th-btn pri" disabled={busy} onClick={turnOn}>알림 켜기</button>}
+      {th.mode === "live" && state === "on" && prefs && (
+        <div className="th-prefs">
+          <label><input type="checkbox" className="th-check" checked={prefs.resv} onChange={(e) => setPref("resv", e.target.checked)} />예약 접수</label>
+          {th.can.staff && <label><input type="checkbox" className="th-check" checked={prefs.entry} onChange={(e) => setPref("entry", e.target.checked)} />직원 입력(장부·식자재 등)</label>}
+          {th.can.staff && <label><input type="checkbox" className="th-check" checked={prefs.punch} onChange={(e) => setPref("punch", e.target.checked)} />출퇴근</label>}
+        </div>
+      )}
       {th.mode === "live" && state === "on" && <button className="th-btn" disabled={busy} onClick={turnOff}>알림 끄기</button>}
     </div>
   );

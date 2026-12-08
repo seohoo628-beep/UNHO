@@ -15,7 +15,7 @@ import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
 import { addNotice, listNotices, markNoticesRead, noticeForSave } from "./notice";
-import { pushId, pushPublicKey, pushReady, pushToEndpoint, pushToMasters, pushToStore, type PushData } from "./push";
+import { prefsOf, pushId, pushPublicKey, pushReady, pushRow, pushToEndpoint, pushToMasters, pushToStore, type PushData, type PushPrefs } from "./push";
 
 type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
@@ -140,7 +140,7 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
     const b = { ...batch, count: main(fresh), skipped: main(records) - main(fresh) } as AnyRecord;
     const { error } = await svc.from("th_records").insert(toRow(b, w.name));
     if (error) throw new Error(error.message);
-    if (w.role !== "master" && fresh.length) await addNotice(batch.storeId, "가져오기", `${w.name} 님이 파일에서 ${fresh.length}건을 가져왔습니다.`, w.name, "/tablehub/ledger");
+    if (w.role !== "master" && fresh.length) await addNotice(batch.storeId, "가져오기", `${w.name} 님이 파일에서 ${fresh.length}건을 가져왔습니다.`, w.name, "/tablehub/ledger", "entry");
     return { ok: true, data: { saved: [...fresh, b], skipped: records.length - fresh.length } };
   } catch (e) { return fail(e); }
 }
@@ -271,7 +271,7 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
       const rec: Attendance = { id: `att-${randomUUID()}`, kind: "attendance", storeId: i.storeId, staffId, staffName: w.name, memberId: w.memberId, date, inAt: now, verify, gpsOk, qrOk, distanceM: dist };
       const { error } = await svc.from("th_records").insert(toRow(rec, w.name));
       if (error) throw new Error(error.message);
-      if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance");
+      if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance", "punch");
       return { ok: true, data: rec };
     }
     const target = mine.find((r) => !r.outAt);
@@ -279,7 +279,7 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
     const rec: Attendance = { ...target, outAt: now, verify: target.verify === "검증됨" && verify === "검증됨" ? "검증됨" : "부분 검증" };
     const { error } = await svc.from("th_records").update(toRow(rec, w.name)).eq("id", rec.id);
     if (error) throw new Error(error.message);
-    if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance");
+    if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance", "punch");
     return { ok: true, data: rec };
   } catch (e) { return fail(e); }
 }
@@ -316,7 +316,7 @@ export async function thResvNotify(ids: string[]): Promise<Res<{ customer: numbe
     for (const r of list) {
       const st = settings.find((x) => x.storeId === r.storeId);
       if (r.notified || r.status !== "확정" || r.date < today) continue;
-      await pushToStore(r.storeId, { title: `예약 접수 · ${storeName(r.storeId)}`, body: fill("{날짜} {시간} {이름} {인원}명", r) + ` (등록 ${w.name})`, link: "/tablehub/reservations" });
+      await pushToStore(r.storeId, { title: `예약 접수 · ${storeName(r.storeId)}`, body: fill("{날짜} {시간} {이름} {인원}명", r) + ` (등록 ${w.name})`, link: "/tablehub/reservations" }, "resv", w.name);
       if (!smsOn || st?.resvSms === false) { await svc.from("th_records").update(toRow({ ...r, notified: true }, w.name)).eq("id", r.id); continue; }
       const phone = (r.phone ?? "").replace(/\D/g, "");
       if (phone.length >= 9) { const res = await sendSmsCore([phone], fill(st?.resvTemplate || RESV_TEMPLATE, r)); if (res.ok) customer++; }
@@ -354,11 +354,25 @@ export async function thPushSubscribe(sub: PushSub): Promise<Res<string>> {
     const w = await requireLive();
     if (!pushReady()) throw new Error("알림 발송 키가 아직 설정되지 않았습니다.");
     if (!/^https:\/\//.test(sub?.endpoint ?? "") || sub.endpoint.length > 1000 || !sub.p256dh || !sub.auth || sub.p256dh.length > 300 || sub.auth.length > 100) throw new Error("알림 등록 정보가 올바르지 않습니다.");
-    const data: PushData = { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, stores: w.stores, role: w.role, name: w.name };
+    const prev = await pushRow(sub.endpoint);
+    const data: PushData = { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, stores: w.stores, role: w.role, name: w.name, prefs: prev?.data.prefs };
     const { error } = await createSupabaseServiceClient().from("th_records").upsert({ id: pushId(sub.endpoint), kind: "push", store_id: w.stores[0], data, created_by: w.name, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
     await pushToEndpoint(sub.endpoint, { title: "테이블허브 알림이 켜졌습니다", body: "예약 접수 등 매장 소식을 이 기기로 알려 드립니다." });
     return { ok: true, data: "이 기기의 알림을 켰습니다." };
+  } catch (e) { return fail(e); }
+}
+/** 이 기기가 받을 알림 종류. 등록돼 있지 않으면 null. */
+export async function thPushPrefs(endpoint: string, set?: PushPrefs): Promise<Res<Required<PushPrefs> | null>> {
+  try {
+    const w = await requireLive();
+    const row = await pushRow(String(endpoint));
+    if (!row) return { ok: true, data: null };
+    if (!set) return { ok: true, data: prefsOf(row.data) };
+    const prefs = { ...prefsOf(row.data), ...Object.fromEntries((["resv", "entry", "punch"] as const).filter((k) => typeof set[k] === "boolean").map((k) => [k, set[k]])) };
+    const { error } = await createSupabaseServiceClient().from("th_records").update({ data: { ...row.data, stores: w.stores, role: w.role, name: w.name, prefs }, updated_at: new Date().toISOString() }).eq("id", row.id).eq("kind", "push");
+    if (error) throw new Error(error.message);
+    return { ok: true, data: prefs };
   } catch (e) { return fail(e); }
 }
 /** 이 기기의 알림 등록을 지운다. */
