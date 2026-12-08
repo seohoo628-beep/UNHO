@@ -1,31 +1,39 @@
 "use client";
 
 import { useState } from "react";
+import { RESV_TEMPLATE } from "@th/lib/stores";
+import { Seg } from "@th/components/ui";
 import { useTh } from "@th/lib/store";
 import { Empty, Field, PageHead } from "@th/components/ui";
 import { STORES } from "@th/lib/stores";
 import { DELIVERY_CHANNELS, type StoreSettings, type Template } from "@th/lib/types";
-import { thSendReportTest } from "@th/server/actions";
+import { thPlaceFromLink, thPlaceSearch, thSendReportTest, type Place } from "@th/server/actions";
+
+type Tab = "매장 설정" | "매장 위치";
 
 export default function Settings() {
   const th = useTh();
-  const locked = th.mode === "live" && th.role !== "master";
+  const locked = !th.can.settings;
   const templates = th.all<Template>("template");
+  const [tab, setTab] = useState<Tab>("매장 설정");
+  const mine = STORES.filter((s) => th.storeIds.includes(s.id));
   return (
     <>
       <PageHead eyebrow="A WORKSPACE THAT WORKS FOR YOU" title="설정·알림" lead="매장별 목표, 수수료율, 근태 기준, 알림을 정합니다.">
-        {th.mode === "live" && th.role === "master" && <button className="th-btn" onClick={async () => { const r = await thSendReportTest(); th.toast(r.ok ? `아침 리포트 테스트: ${r.data}` : r.error, !r.ok); }}>아침 리포트 테스트 발송</button>}
+        {th.mode === "live" && th.can.members && <button className="th-btn" onClick={async () => { const r = await thSendReportTest(); th.toast(r.ok ? `아침 리포트 테스트: ${r.data}` : r.error, !r.ok); }}>아침 리포트 테스트 발송</button>}
       </PageHead>
-      {locked && <div className="th-banner">설정은 대표(마스터) 계정에서만 바꿀 수 있습니다.</div>}
+      {locked && <div className="th-banner">설정은 대표 권한 계정에서만 바꿀 수 있습니다.</div>}
       {th.mode === "live" && !th.sms && <div className="th-banner">문자 발송 설정(솔라피 키·발신번호)이 없어 아침 리포트와 예약 확인 문자는 보내지지 않습니다. 운영 플랫폼 설정에서 등록해 주세요.</div>}
-      {STORES.filter((s) => th.storeIds.includes(s.id)).map((s) => <StoreCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
+      <div style={{ marginBottom: 4 }}><Seg value={tab} options={["매장 설정", "매장 위치"] as const} onChange={setTab} /></div>
+      {tab === "매장 설정" && mine.map((s) => <StoreCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
+      {tab === "매장 위치" && mine.map((s) => <LocationCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
       <div className="th-card">
         <div className="th-cardhead"><h2>저장된 가져오기 양식</h2><span className="th-muted th-small">같은 머리글의 파일은 자동으로 인식합니다</span></div>
         {templates.length === 0 ? <Empty>파일을 한 번 가져오면 양식이 저장됩니다</Empty> : <div className="th-list">{templates.map((t) => <div className="th-row" key={t.id}><div className="grow">{t.name}<div className="th-muted th-small">{Object.keys(t.mapping).length}개 열 연결</div></div><button className="th-btn sm ghost danger" onClick={() => th.remove(t.id)}>삭제</button></div>)}</div>}
       </div>
       <div className="th-card">
         <h2>정기 알림</h2>
-        <p className="th-muted" style={{ margin: "8px 0 0" }}>매일 08:00에 전날 실적(매장별 매출, 목표 달성률, 확인 필요 항목, 오늘 예약)을 아침 리포트 수신 번호로 문자로 보냅니다. 같은 시각에 내일 예약 고객에게 확인 문자를 보냅니다(매장별로 켠 경우). 수신 번호가 없거나 문자 설정이 없으면 보내지 않습니다.</p>
+        <p className="th-muted" style={{ margin: "8px 0 0" }}>예약을 등록하면 고객에게 접수 문자, 대표 번호로 접수 알림을 바로 보냅니다(매장별로 끌 수 있음). 매일 08:00에 전날 실적(매장별 매출, 목표 달성률, 확인 필요 항목, 오늘 예약)을 아침 리포트 수신 번호로 문자로 보냅니다. 같은 시각에 내일 예약 고객에게 확인 문자를 보냅니다(매장별로 켠 경우). 수신 번호가 없거나 문자 설정이 없으면 보내지 않습니다.</p>
       </div>
     </>
   );
@@ -35,17 +43,14 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
   const th = useTh();
   const [f, setF] = useState<StoreSettings>(init);
   const num = (k: keyof StoreSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? undefined : Number(e.target.value) } as StoreSettings);
-  function here() {
-    if (!navigator.geolocation) return th.toast("이 기기는 위치를 지원하지 않습니다.", true);
-    navigator.geolocation.getCurrentPosition((p) => { setF({ ...f, lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }); th.toast("현재 위치를 입력했습니다. 저장을 눌러 주세요."); }, () => th.toast("위치 권한이 필요합니다.", true), { enableHighAccuracy: true, timeout: 20000 });
-  }
   async function save() {
-    const radiusM = Math.min(300, Math.max(30, f.radiusM || 100));
-    if (await th.save({ ...f, radiusM, dailyTarget: f.dailyTarget || 0 })) th.toast(`${name} 설정을 저장했습니다.`);
+    // 위치·반경은 「매장 위치」 탭이 관리하므로 저장된 값을 그대로 둔다.
+    const cur = th.settings(f.storeId);
+    if (await th.save({ ...f, lat: cur.lat, lng: cur.lng, placeName: cur.placeName, address: cur.address, radiusM: cur.radiusM, qrRequired: cur.qrRequired, dailyTarget: f.dailyTarget || 0 })) th.toast(`${name} 설정을 저장했습니다.`);
   }
   return (
     <div className="th-card">
-      <div className="th-cardhead"><div className="th-row" style={{ border: 0, padding: 0 }}><div className="th-mark">{mark}</div><h2>{name}</h2></div><span className={`th-tag ${f.lat != null ? "good" : "warn"}`}>{f.lat != null ? "좌표 설정됨" : "좌표 미설정"}</span></div>
+      <div className="th-cardhead"><div className="th-row" style={{ border: 0, padding: 0 }}><div className="th-mark">{mark}</div><h2>{name}</h2></div><span className={`th-tag ${init.lat != null ? "good" : "warn"}`}>{init.lat != null ? "위치 등록됨" : "위치 미등록"}</span></div>
       <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="th-form">
           <Field label="일 매출 목표(원)"><input className="th-input" inputMode="numeric" value={f.dailyTarget || ""} onChange={num("dailyTarget")} /></Field>
@@ -54,22 +59,98 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
           {DELIVERY_CHANNELS.map((c) => <Field key={c} label={`${c} 수수료율(%)`}><input className="th-input" inputMode="decimal" value={f.feeRates[c] ?? ""} onChange={(e) => setF({ ...f, feeRates: { ...f.feeRates, [c]: e.target.value === "" ? undefined : Number(e.target.value) } })} /></Field>)}
         </div>
         <div className="th-form" style={{ marginTop: 10 }}>
-          <Field label="위도"><input className="th-input" inputMode="decimal" value={f.lat ?? ""} onChange={num("lat")} /></Field>
-          <Field label="경도"><input className="th-input" inputMode="decimal" value={f.lng ?? ""} onChange={num("lng")} /></Field>
-          <Field label="근태 허용 반경(30~300m)"><input className="th-input" inputMode="numeric" value={f.radiusM ?? ""} onChange={num("radiusM")} /></Field>
-          <Field label="출근 QR"><select value={f.qrRequired ? "1" : "0"} onChange={(e) => setF({ ...f, qrRequired: e.target.value === "1" })}><option value="0">선택 (GPS 또는 QR)</option><option value="1">필수 (QR + GPS)</option></select></Field>
-          <button type="button" className="th-btn" onClick={here}>현재 위치 입력</button>
-        </div>
-        <div className="th-form" style={{ marginTop: 10 }}>
           <Field label="최저임금 시급(원)"><input className="th-input" inputMode="numeric" value={f.minWage ?? ""} onChange={num("minWage")} /></Field>
           <Field label="상시 근로자"><select value={f.fivePlus ? "1" : "0"} onChange={(e) => setF({ ...f, fivePlus: e.target.value === "1" })}><option value="0">5인 미만 (가산수당 미적용)</option><option value="1">5인 이상 (연장·야간 가산)</option></select></Field>
           <Field label="아침 리포트 수신 번호(쉼표로 구분)"><input className="th-input" inputMode="tel" value={f.reportPhones ?? ""} onChange={(e) => setF({ ...f, reportPhones: e.target.value })} /></Field>
           <Field label="예약 전날 확인 문자"><select value={f.remindSms ? "1" : "0"} onChange={(e) => setF({ ...f, remindSms: e.target.value === "1" })}><option value="0">보내지 않음</option><option value="1">보냄</option></select></Field>
           <Field label="확인 문자 문구 ({매장} {이름} {시간} {인원})" wide><input className="th-input" value={f.remindTemplate ?? ""} placeholder="[{매장}] {이름}님, 내일 {시간} {인원}명 예약 확인 문자입니다. 변경·취소는 매장으로 연락 부탁드립니다." onChange={(e) => setF({ ...f, remindTemplate: e.target.value })} /></Field>
         </div>
+        <div className="th-form" style={{ marginTop: 10 }}>
+          <Field label="예약 등록 시 접수 문자"><select value={f.resvSms === false ? "0" : "1"} onChange={(e) => setF({ ...f, resvSms: e.target.value === "1" })}><option value="1">고객·대표에게 바로 보냄</option><option value="0">보내지 않음</option></select></Field>
+          <Field label="예약 알림 받을 대표 번호(쉼표로 구분)"><input className="th-input" inputMode="tel" value={f.ownerPhones ?? ""} placeholder="비우면 아침 리포트 수신 번호로 보냅니다" onChange={(e) => setF({ ...f, ownerPhones: e.target.value })} /></Field>
+          <Field label="접수 문자 문구 ({매장} {이름} {날짜} {시간} {인원})" wide><input className="th-input" value={f.resvTemplate ?? ""} placeholder={RESV_TEMPLATE} onChange={(e) => setF({ ...f, resvTemplate: e.target.value })} /></Field>
+        </div>
         <div className="th-actions" style={{ marginTop: 12, justifyContent: "space-between" }}>
-          <span className="th-small th-muted">최저임금 기본값은 2026년 시급 10,320원입니다. 해가 바뀌면 고시 금액으로 고쳐 주세요. 좌표는 매장 출입구에서 「현재 위치 입력」으로 넣는 것이 가장 정확합니다.</span>
+          <span className="th-small th-muted">최저임금 기본값은 2026년 시급 10,320원입니다. 해가 바뀌면 고시 금액으로 고쳐 주세요. 매장 위치와 출퇴근 반경은 「매장 위치」 탭에서 정합니다.</span>
           <button type="button" className="th-btn pri" onClick={save}>설정 저장</button>
+        </div>
+      </fieldset>
+    </div>
+  );
+}
+
+function LocationCard({ init, name, mark, locked }: { init: StoreSettings; name: string; mark: string; locked: boolean }) {
+  const th = useTh();
+  const [f, setF] = useState({ lat: init.lat, lng: init.lng, placeName: init.placeName ?? "", address: init.address ?? "", radiusM: init.radiusM, qrRequired: init.qrRequired });
+  const [q, setQ] = useState(name);
+  const [link, setLink] = useState("");
+  const [found, setFound] = useState<Place[] | null>(null);
+  const [source, setSource] = useState("");
+  const [busy, setBusy] = useState(false);
+  const demo = th.mode !== "live";
+  const has = f.lat != null && f.lng != null;
+
+  async function search() {
+    if (demo) return th.toast("체험 모드에서는 지도 검색을 쓰지 않습니다. 로그인 후 이용해 주세요.", true);
+    setBusy(true);
+    const r = await thPlaceSearch(q);
+    setBusy(false);
+    if (!r.ok) return th.toast(r.error, true);
+    setFound(r.data.places); setSource(r.data.source);
+  }
+  async function fromLink() {
+    if (demo) return th.toast("체험 모드에서는 링크 읽기를 쓰지 않습니다.", true);
+    setBusy(true);
+    const r = await thPlaceFromLink(link);
+    setBusy(false);
+    if (!r.ok) return th.toast(r.error, true);
+    setF({ ...f, lat: r.data.lat, lng: r.data.lng }); th.toast("링크에서 위치를 읽었습니다. 지도를 확인하고 저장해 주세요.");
+  }
+  function here() {
+    if (!navigator.geolocation) return th.toast("이 기기는 위치를 지원하지 않습니다.", true);
+    navigator.geolocation.getCurrentPosition((p) => { setF({ ...f, lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }); th.toast("현재 위치를 넣었습니다. 지도를 확인하고 저장해 주세요."); }, () => th.toast("위치 권한이 필요합니다.", true), { enableHighAccuracy: true, timeout: 20000 });
+  }
+  async function save() {
+    if (!has) return th.toast("위치를 먼저 정해 주세요.", true);
+    const radiusM = Math.min(300, Math.max(30, f.radiusM || 100));
+    if (await th.save({ ...th.settings(init.storeId), lat: f.lat, lng: f.lng, placeName: f.placeName || undefined, address: f.address || undefined, radiusM, qrRequired: f.qrRequired })) th.toast(`${name} 위치를 저장했습니다.`);
+  }
+  const numOr = (v: string) => (v === "" || Number.isNaN(Number(v)) ? undefined : Number(v));
+  return (
+    <div className="th-card">
+      <div className="th-cardhead"><div className="th-row" style={{ border: 0, padding: 0 }}><div className="th-mark">{mark}</div><h2>{name}</h2></div><span className={`th-tag ${has ? "good" : "warn"}`}>{has ? "위치 등록됨" : "위치 미등록"}</span></div>
+      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="th-form">
+          <Field label="상호 또는 주소로 검색" wide><input className="th-input" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(); } }} /></Field>
+          <button type="button" className="th-btn pri" disabled={busy} onClick={search}>{busy ? "찾는 중…" : "지도에서 검색"}</button>
+          <button type="button" className="th-btn" onClick={here}>현재 위치 사용</button>
+        </div>
+        {found && (found.length === 0 ? <p className="th-small th-muted" style={{ marginTop: 10 }}>검색 결과가 없습니다. 도로명 주소로 다시 찾거나 아래에 구글맵 링크를 붙여 넣어 주세요.</p> : (
+          <div className="th-list" style={{ marginTop: 10 }}>
+            {found.map((p, i) => <div className="th-row" key={i}><div className="grow"><span className="th-strong">{p.name}</span><div className="th-muted th-small">{p.address}</div></div><button type="button" className="th-btn sm" onClick={() => { setF({ ...f, lat: p.lat, lng: p.lng, placeName: p.name, address: p.address }); setFound(null); }}>이 위치로</button></div>)}
+            <p className="th-small th-muted" style={{ margin: "6px 0 0" }}>{source === "google" ? "구글 지도 검색 결과입니다." : "구글 지도 키가 없어 공개 지도(오픈스트리트맵)로 검색했습니다. 상호가 안 나오면 도로명 주소나 구글맵 링크를 써 주세요."}</p>
+          </div>
+        ))}
+        <div className="th-form" style={{ marginTop: 10 }}>
+          <Field label="구글맵 링크 붙여넣기 (공유 링크 또는 주소창 주소)" wide><input className="th-input" value={link} placeholder="https://maps.app.goo.gl/…" onChange={(e) => setLink(e.target.value)} /></Field>
+          <button type="button" className="th-btn" disabled={busy || !link.trim()} onClick={fromLink}>링크에서 위치 읽기</button>
+          <a className="th-btn ghost" href={`https://www.google.com/maps/search/${encodeURIComponent(q)}`} target="_blank" rel="noreferrer">구글맵 열기</a>
+        </div>
+        {has && (
+          <>
+            <iframe title={`${name} 위치`} src={`https://www.google.com/maps?q=${f.lat},${f.lng}&z=17&hl=ko&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" style={{ width: "100%", height: 260, border: 0, borderRadius: 12, marginTop: 12 }} />
+            <p className="th-small th-muted" style={{ marginTop: 6 }}>{f.placeName && <b>{f.placeName} · </b>}{f.address || "핀이 매장 출입구와 다르면 아래 좌표를 고치거나 매장에서 「현재 위치 사용」을 눌러 주세요."}</p>
+          </>
+        )}
+        <div className="th-form" style={{ marginTop: 10 }}>
+          <Field label="위도"><input className="th-input" inputMode="decimal" value={f.lat ?? ""} onChange={(e) => setF({ ...f, lat: numOr(e.target.value) })} /></Field>
+          <Field label="경도"><input className="th-input" inputMode="decimal" value={f.lng ?? ""} onChange={(e) => setF({ ...f, lng: numOr(e.target.value) })} /></Field>
+          <Field label="출퇴근 허용 반경(30~300m)"><input className="th-input" inputMode="numeric" value={f.radiusM ?? ""} onChange={(e) => setF({ ...f, radiusM: numOr(e.target.value) ?? 0 })} /></Field>
+          <Field label="출퇴근 확인 방식"><select value={f.qrRequired ? "1" : "0"} onChange={(e) => setF({ ...f, qrRequired: e.target.value === "1" })}><option value="0">GPS (매장 반경 안에서 버튼)</option><option value="1">GPS + 매장 QR</option></select></Field>
+        </div>
+        <div className="th-actions" style={{ marginTop: 12, justifyContent: "space-between" }}>
+          <span className="th-small th-muted">직원은 이 위치의 반경 안에서만 출퇴근을 기록할 수 있습니다. 건물 안에서는 GPS 오차가 있어 반경 100m 안팎을 권합니다.</span>
+          <button type="button" className="th-btn pri" onClick={save}>위치 저장</button>
         </div>
       </fieldset>
     </div>

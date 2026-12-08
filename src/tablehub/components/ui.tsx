@@ -35,11 +35,12 @@ export function Field({ label, children, wide }: { label: string; children: Reac
 
 /** 매장 선택. 상단에서 한 매장을 골랐으면 그 매장이 기본값. */
 export function StoreSelect({ value, onChange }: { value: StoreId; onChange: (s: StoreId) => void }) {
-  return <select value={value} onChange={(e) => onChange(e.target.value as StoreId)}>{STORES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>;
+  const th = useTh();
+  return <select value={value} onChange={(e) => onChange(e.target.value as StoreId)}>{STORES.filter((s) => th.stores.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>;
 }
 export function useDefaultStore(): StoreId {
   const th = useTh();
-  return th.scope === "all" ? STORES[0].id : th.scope;
+  return th.scope === "all" || !th.stores.includes(th.scope) ? (th.stores[0] ?? STORES[0].id) : th.scope;
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

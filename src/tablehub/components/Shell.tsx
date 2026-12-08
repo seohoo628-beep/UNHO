@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV } from "../lib/nav";
+import { NAV as ALL_NAV } from "../lib/nav";
 import { STORES } from "../lib/stores";
 import { useTh } from "../lib/store";
-import type { CheckItem } from "../lib/types";
+import { ROLE_LABEL, type CheckItem } from "../lib/types";
+import { thLogout } from "../server/actions";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const th = useTh();
   const on = (href: string) => (href === "/tablehub" ? path === href : path.startsWith(href));
   const todo = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today && !c.done).length;
+  const NAV = ALL_NAV.filter((n) => !n.need || th.can[n.need]);
   const groups = [...new Set(NAV.map((n) => n.group))];
   return (
     <div className="th-shell">
@@ -25,6 +27,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>
                   {n.label}
                   {n.href === "/tablehub/checklist" && todo > 0 && <span className="cnt">{todo}</span>}
+                  {n.href === "/tablehub/members" && th.pending > 0 && <span className="cnt">{th.pending}</span>}
                 </Link>
               ))}
             </div>
@@ -34,19 +37,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="th-main">
         <header className="th-top">
           <div className="th-seg" role="tablist" aria-label="매장 선택">
-            <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>전체 매장</button>
-            {STORES.map((s) => <button key={s.id} className={th.scope === s.id ? "on" : ""} onClick={() => th.setScope(s.id)}>{s.name}</button>)}
+            {th.stores.length > 1 && <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{th.stores.length === STORES.length ? "전체 매장" : "내 매장 전체"}</button>}
+            {STORES.filter((s) => th.stores.includes(s.id)).map((s) => <button key={s.id} className={th.scope === s.id || th.stores.length === 1 ? "on" : ""} onClick={() => th.setScope(s.id)}>{s.name}</button>)}
           </div>
           <div className="who">
             <span>{th.today.replace(/-/g, ".")}</span>
             {th.ready && (th.mode === "live"
-              ? <span className="th-tag dark">{th.role === "master" ? "마스터" : "직원"} · {th.userName}</span>
-              : <a className="th-btn sm pri" href="/login?next=/tablehub">로그인</a>)}
+              ? <><span className="th-tag dark">{ROLE_LABEL[th.role]} · {th.userName}</span>{th.member && <button className="th-btn sm ghost" onClick={async () => { await thLogout(); location.href = "/tablehub/join"; }}>로그아웃</button>}</>
+              : <Link className="th-btn sm pri" href="/tablehub/join">로그인·가입</Link>)}
           </div>
         </header>
         <main className="th-content">
           {th.ready && th.mode === "demo" && (
-            <div className="th-banner"><b>체험 모드</b> 예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. 로그인하면 실제 데이터로 저장됩니다.</div>
+            <div className="th-banner"><b>체험 모드</b> 예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. <Link href="/tablehub/join" style={{ textDecoration: "underline" }}>가입 후 대표 승인</Link>을 받으면 실제 데이터로 저장됩니다.</div>
           )}
           {th.ready && th.mode === "live" && !th.dbReady && (
             <div className="th-banner bad"><b>저장소 준비 필요</b> 데이터베이스에 테이블허브 테이블이 아직 없습니다. 운영 플랫폼 설정의 DB 설정에서 0113 마이그레이션을 실행해 주세요. 그 전에는 저장되지 않습니다.</div>

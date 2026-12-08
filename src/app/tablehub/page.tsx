@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Kpi, PageHead, Seg } from "@th/components/ui";
+import { CaptureShare } from "@th/components/Capture";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, periodRange, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
 import { estimateLabor } from "@th/lib/payroll";
@@ -43,6 +44,7 @@ export default function Dashboard() {
     <>
       <PageHead eyebrow="YOUR DAILY OPERATIONS" title="매장의 오늘을 한눈에" lead={`${from === to ? from : `${from} — ${to}`} · ${th.scope === "all" ? "전체 매장" : storeName(th.scope)}`}>
         <Seg value={period} options={PERIODS} onChange={setPeriod} />
+        <CaptureShare name="대시보드" />
         <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
       </PageHead>
 

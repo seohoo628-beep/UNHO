@@ -1,0 +1,73 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useTh } from "@th/lib/store";
+import { Empty, PageHead, Seg } from "@th/components/ui";
+import { STORES } from "@th/lib/stores";
+import { ROLE_LABEL, type Member, type MemberRole, type StoreId } from "@th/lib/types";
+import { thMemberUpdate, thMembers, type MemberPatch } from "@th/server/actions";
+
+type Tab = "승인 대기" | "승인됨" | "반려";
+const STATUS: Record<Tab, Member["status"]> = { "승인 대기": "pending", "승인됨": "approved", "반려": "rejected" };
+
+export default function Members() {
+  const th = useTh();
+  const [list, setList] = useState<Member[] | null>(null);
+  const [tab, setTab] = useState<Tab>("승인 대기");
+  const load = useCallback(async () => { const r = await thMembers(); if (r.ok) setList(r.data); else { setList([]); th.toast(r.error, true); } }, [th]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (th.can.members) load(); }, [th.can.members]);
+
+  if (!th.can.members) return <><PageHead eyebrow="ACCESS" title="가입 승인·권한" lead="직원 가입 신청을 승인하고 권한과 매장을 정합니다." /><div className="th-card"><Empty>{th.mode === "demo" ? "대표(마스터) 계정으로 로그인하면 가입 신청을 승인할 수 있습니다" : "마스터(대표) 전용 메뉴입니다"}</Empty></div></>;
+
+  const rows = (list ?? []).filter((m) => m.status === STATUS[tab]);
+  const count = (t: Tab) => (list ?? []).filter((m) => m.status === STATUS[t]).length;
+  async function patch(m: Member, p: MemberPatch, msg: string) {
+    const r = await thMemberUpdate(m.id, p);
+    if (!r.ok) return th.toast(r.error, true);
+    setList((prev) => (prev ?? []).flatMap((x) => (x.id !== m.id ? [x] : r.data ? [r.data] : [])));
+    th.toast(msg);
+  }
+  return (
+    <>
+      <PageHead eyebrow="ACCESS" title="가입 승인·권한" lead="직원이 각자 이메일로 가입 신청하면 여기서 승인합니다. 권한과 매장은 언제든 바꿀 수 있고 바로 적용됩니다." />
+      <div className="th-card">
+        <div className="th-cardhead"><Seg value={tab} options={(["승인 대기", "승인됨", "반려"] as Tab[]).map((t) => ({ v: t, l: `${t} ${count(t)}` }))} onChange={setTab} /><span className="th-small th-muted">가입 주소: /tablehub/join</span></div>
+        {list == null ? <Empty>불러오는 중입니다…</Empty> : rows.length === 0 ? <Empty>{tab === "승인 대기" ? "승인을 기다리는 신청이 없습니다" : "해당하는 계정이 없습니다"}</Empty> : (
+          <div className="th-list">{rows.map((m) => <MemberRow key={m.id} m={m} onPatch={patch} />)}</div>
+        )}
+      </div>
+      <div className="th-card">
+        <h2>권한 구분</h2>
+        <p className="th-muted" style={{ margin: "8px 0 0" }}>직원: 매출·매입, 식자재, 예약, 체크리스트 입력과 본인 출퇴근. 매니저: 직원 권한에 직원·급여, 근무표, 근태 수정 추가. 대표: 매니저 권한에 매장 설정·위치·알림 추가. 가입 승인과 계정 관리는 마스터만 합니다. 모든 계정은 승인받은 매장의 기록만 봅니다.</p>
+      </div>
+    </>
+  );
+}
+
+function MemberRow({ m, onPatch }: { m: Member; onPatch: (m: Member, p: MemberPatch, msg: string) => Promise<void> }) {
+  const [role, setRole] = useState<MemberRole>(m.role);
+  const [stores, setStores] = useState<StoreId[]>(m.stores);
+  const changed = role !== m.role || stores.join() !== m.stores.join();
+  const toggle = (id: StoreId) => setStores(stores.includes(id) ? stores.filter((s) => s !== id) : STORES.map((s) => s.id).filter((s) => s === id || stores.includes(s)));
+  return (
+    <div className="th-row" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
+      <div className="grow" style={{ minWidth: 220 }}>
+        <span className="th-strong">{m.name}</span> <span className="th-muted th-small">{m.email}{m.phone ? ` · ${m.phone}` : ""}</span>
+        <div className="th-muted th-small">신청 {m.createdAt?.slice(0, 10)} · 신청 권한 {ROLE_LABEL[m.reqRole]}</div>
+        <div className="th-actions" style={{ flexWrap: "wrap", marginTop: 8 }}>
+          {STORES.map((s) => <label key={s.id} className={`th-btn sm${stores.includes(s.id) ? " pri" : ""}`} style={{ cursor: "pointer" }}><input type="checkbox" checked={stores.includes(s.id)} onChange={() => toggle(s.id)} style={{ marginRight: 6 }} />{s.name}</label>)}
+        </div>
+      </div>
+      <div className="th-actions" style={{ flexWrap: "wrap" }}>
+        <select value={role} onChange={(e) => setRole(e.target.value as MemberRole)} aria-label="권한">{(["staff", "manager", "owner"] as MemberRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+        {m.status !== "approved" && <button className="th-btn sm pri" disabled={!stores.length} onClick={() => onPatch(m, { status: "approved", role, stores }, `${m.name}님을 ${ROLE_LABEL[role]} 권한으로 승인했습니다.`)}>승인</button>}
+        {m.status === "approved" && changed && <button className="th-btn sm pri" disabled={!stores.length} onClick={() => onPatch(m, { role, stores }, "권한과 매장을 바꿨습니다.")}>변경 저장</button>}
+        {m.status === "pending" && <button className="th-btn sm" onClick={() => onPatch(m, { status: "rejected" }, "신청을 반려했습니다.")}>반려</button>}
+        {m.status === "approved" && <button className="th-btn sm" onClick={() => { if (confirm(`${m.name}님의 접속을 막을까요? 다시 승인할 수 있습니다.`)) onPatch(m, { status: "rejected" }, "접속을 막았습니다."); }}>접속 차단</button>}
+        {m.status === "approved" && <button className="th-btn sm ghost" onClick={() => { const pw = prompt(`${m.name}님의 새 비밀번호(8자 이상)`); if (pw) onPatch(m, { password: pw }, "비밀번호를 재설정했습니다. 본인에게 전달해 주세요."); }}>비밀번호 재설정</button>}
+        {m.status !== "pending" && <button className="th-btn sm ghost danger" onClick={() => { if (confirm(`${m.name}님의 계정을 삭제할까요? 되돌릴 수 없습니다.`)) onPatch(m, { remove: true }, "계정을 삭제했습니다."); }}>삭제</button>}
+      </div>
+    </div>
+  );
+}
