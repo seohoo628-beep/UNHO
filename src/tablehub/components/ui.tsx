@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { STORES } from "../lib/stores";
 import type { StoreId } from "../lib/types";
 import { useTh } from "../lib/store";
@@ -14,13 +15,42 @@ export function PageHead({ eyebrow, title, lead, children }: { eyebrow: string; 
   );
 }
 
-export function Kpi({ label, value, unit, sub, tone }: { label: string; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg" }) {
+export function Kpi({ label, value, unit, sub, tone, icon, lead }: { label: string; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg"; icon?: React.ReactNode; lead?: boolean }) {
   return (
-    <div className="th-card th-kpi">
+    <div className={`th-card th-kpi${lead ? " lead" : ""}`}>
+      {icon && <span className="ico" aria-hidden="true">{icon}</span>}
       <div className="lbl">{label}</div>
       <div className={`val${tone ? ` th-${tone}` : ""}`}>{value}{unit && <small>{unit}</small>}</div>
       {sub && <div className="sub">{sub}</div>}
     </div>
+  );
+}
+
+/** 최근 며칠의 매출(실선)과 매입·지출(점선) 선 그래프. */
+export function LineChart({ data }: { data: { date: string; sales: number; expense: number }[] }) {
+  const W = 640, H = 220, L = 44, R = 10, T = 12, B = 26;
+  const raw = Math.max(1, ...data.map((d) => Math.max(d.sales, d.expense)));
+  const step = Math.pow(10, Math.floor(Math.log10(raw)));
+  const peak = Math.ceil(raw / step) * step;
+  const x = (i: number) => L + (data.length <= 1 ? 0 : (i * (W - L - R)) / (data.length - 1));
+  const y = (v: number) => T + (1 - v / peak) * (H - T - B);
+  const path = (k: "sales" | "expense") => data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(d[k]).toFixed(1)}`).join(" ");
+  const fmt = (v: number) => (v >= 10000 ? `${Math.round(v / 10000).toLocaleString("ko-KR")}만` : v.toLocaleString("ko-KR"));
+  return (
+    <svg className="th-line" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="최근 매출과 지출 추이">
+      {[0, 0.25, 0.5, 0.75, 1].map((r) => (
+        <g key={r}><line className="grid" x1={L} x2={W - R} y1={y(peak * r)} y2={y(peak * r)} /><text x={L - 8} y={y(peak * r) + 4} textAnchor="end">{fmt(peak * r)}</text></g>
+      ))}
+      {data.length > 0 && <path className="area" d={`${path("sales")} L${x(data.length - 1).toFixed(1)} ${y(0)} L${x(0).toFixed(1)} ${y(0)} Z`} />}
+      <path className="e" d={path("expense")} />
+      <path className="s" d={path("sales")} />
+      {data.map((d, i) => (
+        <g key={d.date}>
+          <circle className="pt" cx={x(i)} cy={y(d.sales)} r={2.6}><title>{`${d.date} 매출 ${d.sales.toLocaleString("ko-KR")}원 / 지출 ${d.expense.toLocaleString("ko-KR")}원`}</title></circle>
+          <text x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}>{d.date.slice(5).replace("-", ".")}</text>
+        </g>
+      ))}
+    </svg>
   );
 }
 
@@ -43,14 +73,19 @@ export function useDefaultStore(): StoreId {
   return th.scope === "all" || !th.stores.includes(th.scope) ? (th.stores[0] ?? STORES[0].id) : th.scope;
 }
 
+/** 화면 전체를 덮는 창. 상단 바 안에서 열어도 잘리지 않게 .th 바로 아래에 그린다. */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
+  const [host, setHost] = React.useState<Element | null>(null);
+  React.useEffect(() => { setHost(document.querySelector(".th") ?? document.body); }, []);
+  if (!host) return null;
+  return createPortal(
     <div className="th-modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-label={title}>
         <div className="th-cardhead"><h2>{title}</h2><button className="th-btn sm ghost" onClick={onClose}>닫기</button></div>
         {children}
       </div>
-    </div>
+    </div>,
+    host,
   );
 }
 

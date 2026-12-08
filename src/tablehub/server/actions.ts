@@ -5,7 +5,7 @@ import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
-import type { AnyRecord, Attendance, Kind, Member, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff } from "../lib/types";
+import type { AnyRecord, Attendance, Kind, Member, Notice, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff } from "../lib/types";
 import { canOf } from "../lib/types";
 import { RESV_TEMPLATE, STORE_IDS, storeName } from "../lib/stores";
 import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
@@ -14,12 +14,14 @@ import { todayKst, addDays } from "../lib/finance";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
+import { addNotice, listNotices, markNoticesRead, noticeForSave } from "./notice";
+import { pushId, pushPublicKey, pushReady, pushToEndpoint, pushToMasters, pushToStore, type PushData } from "./push";
 
 type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
 
 // 화면 저장 창구(thSave)로는 다룰 수 없는 기록. 전용 함수로만 쓴다.
-const SYSTEM_KINDS = ["member", "photo"];
+const SYSTEM_KINDS = ["member", "photo", "push", "notice"];
 type Need = "staff" | "settings" | "members";
 const NEED_MSG: Record<Need, string> = { staff: "매니저 이상 권한이 필요합니다.", settings: "대표 권한이 필요합니다.", members: "마스터(대표) 전용 기능입니다." };
 
@@ -95,6 +97,7 @@ export async function thSave(records: AnyRecord[]): Promise<Res<number>> {
       const { error } = await svc.from("th_records").upsert(records.slice(i, i + 500).map((r) => toRow(r, w.name)), { onConflict: "id" });
       if (error) throw new Error(error.message);
     }
+    if (w.role !== "master") await noticeForSave(records, w.name);
     return { ok: true, data: records.length };
   } catch (e) { return fail(e); }
 }
@@ -137,6 +140,7 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
     const b = { ...batch, count: main(fresh), skipped: main(records) - main(fresh) } as AnyRecord;
     const { error } = await svc.from("th_records").insert(toRow(b, w.name));
     if (error) throw new Error(error.message);
+    if (w.role !== "master" && fresh.length) await addNotice(batch.storeId, "가져오기", `${w.name} 님이 파일에서 ${fresh.length}건을 가져왔습니다.`, w.name, "/tablehub/ledger");
     return { ok: true, data: { saved: [...fresh, b], skipped: records.length - fresh.length } };
   } catch (e) { return fail(e); }
 }
@@ -267,6 +271,7 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
       const rec: Attendance = { id: `att-${randomUUID()}`, kind: "attendance", storeId: i.storeId, staffId, staffName: w.name, memberId: w.memberId, date, inAt: now, verify, gpsOk, qrOk, distanceM: dist };
       const { error } = await svc.from("th_records").insert(toRow(rec, w.name));
       if (error) throw new Error(error.message);
+      if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance");
       return { ok: true, data: rec };
     }
     const target = mine.find((r) => !r.outAt);
@@ -274,6 +279,7 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
     const rec: Attendance = { ...target, outAt: now, verify: target.verify === "검증됨" && verify === "검증됨" ? "검증됨" : "부분 검증" };
     const { error } = await svc.from("th_records").update(toRow(rec, w.name)).eq("id", rec.id);
     if (error) throw new Error(error.message);
+    if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance");
     return { ok: true, data: rec };
   } catch (e) { return fail(e); }
 }
@@ -305,11 +311,13 @@ export async function thResvNotify(ids: string[]): Promise<Res<{ customer: numbe
     const list = ((data ?? []) as Row[]).map(fromRow).filter((r) => w.stores.includes(r.storeId)) as Reservation[];
     const settings = (await loadKinds(["settings"])) as StoreSettings[];
     const c = await smsConfig().catch(() => null);
-    if (!c?.key || !c.secret || !c.from) return { ok: true, data: { customer: 0, owner: 0, note: "문자 발송 설정이 없어 접수 문자는 보내지 않았습니다." } };
+    const smsOn = !!(c?.key && c.secret && c.from);
     let customer = 0, owner = 0;
     for (const r of list) {
       const st = settings.find((x) => x.storeId === r.storeId);
-      if (st?.resvSms === false || r.notified || r.status !== "확정" || r.date < today) continue;
+      if (r.notified || r.status !== "확정" || r.date < today) continue;
+      await pushToStore(r.storeId, { title: `예약 접수 · ${storeName(r.storeId)}`, body: fill("{날짜} {시간} {이름} {인원}명", r) + ` (등록 ${w.name})`, link: "/tablehub/reservations" });
+      if (!smsOn || st?.resvSms === false) { await svc.from("th_records").update(toRow({ ...r, notified: true }, w.name)).eq("id", r.id); continue; }
       const phone = (r.phone ?? "").replace(/\D/g, "");
       if (phone.length >= 9) { const res = await sendSmsCore([phone], fill(st?.resvTemplate || RESV_TEMPLATE, r)); if (res.ok) customer++; }
       const owners = phonesOf(st?.ownerPhones || st?.reportPhones);
@@ -319,7 +327,47 @@ export async function thResvNotify(ids: string[]): Promise<Res<{ customer: numbe
       }
       await svc.from("th_records").update(toRow({ ...r, notified: true }, w.name)).eq("id", r.id);
     }
-    return { ok: true, data: { customer, owner } };
+    return { ok: true, data: { customer, owner, note: smsOn ? undefined : "문자 발송 설정이 없어 접수 문자는 보내지 않았습니다." } };
+  } catch (e) { return fail(e); }
+}
+
+// ── 알림함 ─────────────────────────────────────────────────
+/** 알림함(최근 100건). 직원 입력 내역이라 매니저 이상만 본다. */
+export async function thNotices(): Promise<Res<Notice[]>> {
+  try { const w = await requireLive("staff"); return { ok: true, data: await listNotices(w.stores) }; } catch (e) { return fail(e); }
+}
+/** 알림을 읽음으로 바꾼다. ids가 없으면 내 매장의 미확인 전부. */
+export async function thNoticeRead(ids?: string[]): Promise<Res<number>> {
+  try { const w = await requireLive("staff"); return { ok: true, data: await markNoticesRead(w.stores, ids) }; } catch (e) { return fail(e); }
+}
+
+// ── 기기 알림(웹푸시) ──────────────────────────────────────
+export interface PushSub { endpoint: string; p256dh: string; auth: string }
+
+/** 이 서버가 기기 알림을 보낼 수 있는지와 구독에 쓸 공개 키. */
+export async function thPushInfo(): Promise<Res<{ key: string | null }>> {
+  return { ok: true, data: { key: pushReady() ? pushPublicKey() : null } };
+}
+/** 이 기기를 알림 대상으로 등록한다. 맡은 매장의 예약 접수 등을 받는다. */
+export async function thPushSubscribe(sub: PushSub): Promise<Res<string>> {
+  try {
+    const w = await requireLive();
+    if (!pushReady()) throw new Error("알림 발송 키가 아직 설정되지 않았습니다.");
+    if (!/^https:\/\//.test(sub?.endpoint ?? "") || sub.endpoint.length > 1000 || !sub.p256dh || !sub.auth || sub.p256dh.length > 300 || sub.auth.length > 100) throw new Error("알림 등록 정보가 올바르지 않습니다.");
+    const data: PushData = { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, stores: w.stores, role: w.role, name: w.name };
+    const { error } = await createSupabaseServiceClient().from("th_records").upsert({ id: pushId(sub.endpoint), kind: "push", store_id: w.stores[0], data, created_by: w.name, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    await pushToEndpoint(sub.endpoint, { title: "테이블허브 알림이 켜졌습니다", body: "예약 접수 등 매장 소식을 이 기기로 알려 드립니다." });
+    return { ok: true, data: "이 기기의 알림을 켰습니다." };
+  } catch (e) { return fail(e); }
+}
+/** 이 기기의 알림 등록을 지운다. */
+export async function thPushUnsubscribe(endpoint: string): Promise<Res<string>> {
+  try {
+    await requireLive();
+    const { error } = await createSupabaseServiceClient().from("th_records").delete().eq("id", pushId(String(endpoint))).eq("kind", "push");
+    if (error) throw new Error(error.message);
+    return { ok: true, data: "이 기기의 알림을 껐습니다." };
   } catch (e) { return fail(e); }
 }
 
@@ -401,6 +449,7 @@ export async function thSignup(i: SignupInput): Promise<Res<string>> {
     const data: MemberData = { email, name, phone: String(i.phone || "").replace(/\D/g, "").slice(0, 11) || undefined, stores, reqRole: role, role, status: "pending", ...hashPassword(i.password) };
     const { error } = await svc.from("th_records").upsert({ id, kind: "member", store_id: stores[0], data, dedup_key: email, created_by: name, updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) throw new Error(/th_records|does not exist|schema cache/i.test(error.message) ? "저장소가 아직 준비되지 않았습니다. 대표에게 문의해 주세요." : error.message);
+    await addNotice(stores[0], "가입 신청", `${name} 님이 가입을 신청했습니다. 가입 승인·권한 메뉴에서 승인해 주세요.`, name, "/tablehub/members");
     await notifySignup(name, stores, role).catch(() => undefined); // 알림 실패가 가입 접수를 막지 않게 한다
     return { ok: true, data: "가입 신청을 접수했습니다. 대표가 승인하면 로그인할 수 있습니다." };
   } catch (e) { return fail(e); }
@@ -413,6 +462,7 @@ async function notifySignup(name: string, stores: StoreId[], role: MemberRole) {
   const since = new Date(Date.now() - 3600000).toISOString();
   const { count } = await svc.from("th_records").select("id", { count: "exact", head: true }).eq("kind", "member").gte("updated_at", since);
   if ((count ?? 0) > 5) return;
+  await pushToMasters({ title: "가입 신청", body: `${name} (${ROLE_KO[role]} · ${stores.map(storeName).join(", ")})`, link: "/tablehub/members" });
   const settings = (await loadKinds(["settings"])) as StoreSettings[];
   const phones = [...new Set(settings.flatMap((s) => phonesOf(s.ownerPhones || s.reportPhones)))];
   if (!phones.length) return;
