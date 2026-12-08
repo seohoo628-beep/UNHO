@@ -44,7 +44,7 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
   function close() { setShow(false); try { localStorage.setItem("th-install-closed", "1"); } catch { /* 무시 */ } }
   return (
     <>
-    {compact ? <button className="th-btn sm th-install-btn" onClick={install} data-nocapture="">앱 설치</button> : (
+    {compact ? <button className="th-btn sm th-install-btn" onClick={install} data-nocapture="">{inApp ? "설치 안내" : "앱 설치"}</button> : (
     <div className="th-install" data-nocapture="">
       <span>홈 화면에 앱으로 설치</span>
       <span className="th-actions">
@@ -54,10 +54,11 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
     </div>
     )}
       {help && (
-        <Modal title="앱으로 설치하기" onClose={() => setHelp(false)}>
+        <Modal title={inApp ? "설치 안내" : "앱으로 설치하기"} onClose={() => setHelp(false)}>
           {inApp && (
             <div className="th-install-inapp">
-              <p>지금 앱 화면으로 열려 있습니다. 홈 화면에 <b>테이블허브</b> 아이콘이 따로 없다면, 아래 주소를 브라우저에서 열어 설치합니다.</p>
+              <p><b>이 기기에는 이미 앱으로 설치되어 있습니다.</b> 추가로 설치할 것은 없습니다. 홈 화면에 아이콘이 안 보이면 앱 서랍에서 「테이블허브」를 찾아 길게 눌러 홈 화면에 추가합니다.</p>
+              <p>직원이나 다른 기기에 설치할 때는 주소를 보내 아래 방법대로 설치합니다.</p>
               <p className="th-actions">
                 <button className="th-btn sm" onClick={copy}>{copied ? "복사했습니다" : "주소 복사"}</button>
                 {android && <a className="th-btn sm ghost" href={`intent://${window.location.host}/tablehub#Intent;scheme=https;package=com.android.chrome;end`}>크롬에서 열기</a>}

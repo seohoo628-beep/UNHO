@@ -30,13 +30,23 @@ export default function StaffPage() {
       <PageHead eyebrow="PEOPLE ARE THE HEART OF YOUR BUSINESS" title="직원·급여" lead="근태 기록이 급여 참고 계산으로 이어집니다. 실제 지급과 신고는 대표가 확인 후 진행합니다.">
         <button className="th-btn pri" onClick={() => setEdit("new")}>직원 등록</button>
       </PageHead>
+      {tab === "직원 명부" && <button className="th-fab" onClick={() => setEdit("new")} aria-label="직원 등록">+ 직원</button>}
       {alerts.length > 0 && <div className="th-banner bad">서류 만료 임박: {alerts.map((a) => `${a.name} ${a.doc} ${a.daysLeft < 0 ? `${-a.daysLeft}일 지남` : `${a.daysLeft}일 남음`}`).join(" · ")}</div>}
       <div className="th-card">
         <div className="th-cardhead"><Seg value={tab} options={["직원 명부", "급여 참고 계산"] as const} onChange={setTab} />
           {tab === "급여 참고 계산" && <div className="th-actions"><input className="th-input" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 150 }} /><button className="th-btn sm" onClick={exportCsv}>CSV 내보내기</button></div>}
         </div>
         {tab === "직원 명부" && (staff.length === 0 ? <Empty>함께하는 직원을 등록해 주세요</Empty> : (
-          <div className="th-tablewrap"><table>
+          <><div className="th-mcards">{staff.map((s) => { const below = s.wageType === "시급" && s.wage < th.settings(s.storeId).minWage; return (
+            <div className="th-mcard" key={s.id}>
+              <div className="grow">
+                <div className="l1"><b>{s.name}</b><span className="th-muted th-small">{s.role}</span>{s.active ? <span className="th-tag good">재직</span> : <span className="th-tag">퇴사</span>}{below && <span className="th-tag bad">최저임금 미만</span>}</div>
+                <div className="l2">{storeName(s.storeId)} · {s.wageType} {s.wage.toLocaleString("ko-KR")}원{s.hireDate ? ` · 입사 ${s.hireDate}` : ""}</div>
+                {(s.healthCertExpiry || s.contractEnd) && <div className="l2">{s.healthCertExpiry ? `보건증 ${s.healthCertExpiry}` : ""}{s.healthCertExpiry && s.contractEnd ? " · " : ""}{s.contractEnd ? `계약 종료 ${s.contractEnd}` : ""}</div>}
+              </div>
+              <div className="side"><button className="th-btn sm ghost" onClick={() => setEdit(s)}>수정</button></div>
+            </div>); })}</div>
+          <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>이름·직책</th><th>매장</th><th>급여</th><th>입사일</th><th>보건증 만료</th><th>계약 종료</th><th>상태</th><th /></tr></thead>
             <tbody>{staff.map((s) => { const below = s.wageType === "시급" && s.wage < th.settings(s.storeId).minWage; return (
               <tr key={s.id}><td className="th-strong">{s.name} <span className="th-muted th-small">{s.role}</span></td><td>{storeName(s.storeId)}</td>
@@ -44,11 +54,21 @@ export default function StaffPage() {
                 <td>{s.hireDate ?? ""}</td><td>{s.healthCertExpiry ?? ""}</td><td>{s.contractEnd ?? ""}</td>
                 <td>{s.active ? <span className="th-tag good">재직</span> : <span className="th-tag">퇴사</span>}</td>
                 <td className="num"><button className="th-btn sm ghost" onClick={() => setEdit(s)}>수정</button><button className="th-btn sm ghost danger" onClick={() => confirm(`${s.name} 직원을 삭제할까요?`) && th.remove(s.id)}>삭제</button></td></tr>); })}</tbody>
-          </table></div>
+          </table></div></>
         ))}
         {tab === "급여 참고 계산" && (pays.length === 0 ? <Empty>재직 중인 직원이 없습니다</Empty> : (
           <>
-            <div className="th-tablewrap"><table>
+            <div className="th-mcards">{pays.map((p) => (
+              <div className="th-mcard" key={p.staffId}>
+                <div className="grow">
+                  <div className="l1"><b>{p.name}</b>{p.belowMinWage && <span className="th-tag bad">최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}건</span>}</div>
+                  <div className="l2">{p.wageType} {p.wage.toLocaleString("ko-KR")} · {p.days}일 · {p.hours}시간</div>
+                  <div className="l2">기본 {p.base.toLocaleString("ko-KR")} · 주휴 {p.weeklyHoliday.toLocaleString("ko-KR")} · 연장·야간 {(p.overtime + p.night).toLocaleString("ko-KR")}</div>
+                </div>
+                <div className="side"><span className="th-small th-muted">합계(참고)</span><b>{p.total.toLocaleString("ko-KR")}</b></div>
+              </div>
+            ))}</div>
+            <div className="th-tablewrap th-desk"><table>
               <thead><tr><th>이름</th><th>급여 형태</th><th className="num">근무일</th><th className="num">근무시간</th><th className="num">기본급</th><th className="num">주휴수당</th><th className="num">연장·야간</th><th className="num">합계(참고)</th></tr></thead>
               <tbody>{pays.map((p) => (
                 <tr key={p.staffId}><td className="th-strong">{p.name}{p.belowMinWage && <span className="th-tag bad" style={{ marginLeft: 6 }}>최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn" style={{ marginLeft: 6 }}>퇴근 미기록 {p.missingOut}건</span>}</td>

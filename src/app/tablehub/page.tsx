@@ -48,6 +48,14 @@ export default function Dashboard() {
   const comp = completion(checks);
   const mix = channelMix(sum.byChannel);
 
+  const noLoc = th.storeIds.filter((s) => th.settings(s).lat == null);
+  const noTel = th.storeIds.filter((s) => !th.settings(s).ownerPhones?.trim());
+  const setup = th.mode === "live" && th.can.settings ? [
+    noLoc.length ? { text: `매장 위치 미등록 ${noLoc.length}곳`, sub: `${noLoc.map((s) => names[s]).join(", ")} · 등록해야 직원이 출퇴근을 기록할 수 있습니다`, href: "/tablehub/settings?tab=loc", cta: "위치 등록" } : null,
+    noTel.length ? { text: `알림 받을 번호 미등록 ${noTel.length}곳`, sub: `${noTel.map((s) => names[s]).join(", ")} · 예약·가입 신청 문자를 받을 번호입니다`, href: "/tablehub/settings", cta: "번호 등록" } : null,
+    !th.sms ? { text: "문자 발송 설정 없음", sub: "솔라피 키·발신번호가 없어 예약 접수 문자와 아침 리포트가 나가지 않습니다", href: "/tablehub/settings", cta: "안내 보기" } : null,
+  ].filter((x): x is { text: string; sub: string; href: string; cta: string } => !!x) : [];
+
   return (
     <>
       <div className="th-hero">
@@ -73,6 +81,12 @@ export default function Dashboard() {
         </div>
       )}
 
+      {setup.length > 0 && (
+        <div className="th-card th-setup" data-nocapture="">
+          <div className="th-cardhead"><h2>먼저 끝낼 설정 {setup.length}건</h2><span className="th-muted th-small">끝내면 이 안내는 사라집니다</span></div>
+          <div className="th-list">{setup.map((x) => <div className="th-row" key={x.text}><div className="grow"><span className="th-strong">{x.text}</span><div className="th-muted th-small">{x.sub}</div></div><Link className="th-btn sm" href={x.href}>{x.cta}</Link></div>)}</div>
+        </div>
+      )}
       <div className="th-grid c4">
         <Kpi lead icon={ICON.wallet} label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={diff == null ? "직전 기간 자료 없음" : <span className={diff >= 0 ? "th-pos" : "th-neg"}>직전 기간 대비 {diff >= 0 ? "+" : ""}{diff}%</span>} />
         <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원" sub={`매입·수수료·인건비·고정비 · 원가율 ${sum.costRate.toFixed(1)}%`} />

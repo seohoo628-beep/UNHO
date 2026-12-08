@@ -54,6 +54,7 @@ export default function Inventory() {
         <button className="th-btn" onClick={() => { setEditRecipe(null); setModal("recipe"); }}>레시피 등록</button>
         <button className="th-btn pri" onClick={() => { setEdit(null); setModal("ing"); }}>식자재 등록</button>
       </PageHead>
+      {tab !== "재고 실사" && <button className="th-fab" onClick={() => { setEdit(null); setModal("ing"); }} aria-label="식자재 등록">+ 식자재</button>}
       <div className="th-grid c4">
         <Kpi label="안전재고 미만" value={String(low.length)} unit="개" tone={low.length ? "neg" : undefined} sub={low.slice(0, 3).map((i) => i.name).join(", ") || "부족 품목 없음"} />
         <Kpi label="소비기한 3일 이내" value={String(exp.length)} unit="개" tone={exp.length ? "neg" : undefined} sub={exp.slice(0, 3).map((i) => i.name).join(", ") || "임박 품목 없음"} />
@@ -65,7 +66,17 @@ export default function Inventory() {
         <div className="th-cardhead"><Seg value={tab} options={["재고", "메뉴 원가", "발주 제안", "재고 실사"] as const} onChange={setTab} /></div>
 
         {tab === "재고" && (ings.length === 0 ? <Empty>식자재를 등록해 주세요</Empty> : (
-          <div className="th-tablewrap"><table>
+          <><div className="th-mcards">{ings.map((i) => (
+            <div className="th-mcard" key={i.id}>
+              <div className="grow">
+                <div className="l1"><b>{i.name}</b>{i.stock < i.safety ? <span className="th-tag bad">재고 부족</span> : <span className="th-tag good">적정</span>}</div>
+                <div className="l2">{storeName(i.storeId)} · {i.category}{i.vendor ? ` · ${i.vendor}` : ""}</div>
+                <div className="l2">안전재고 {i.safety}{i.unit} · 단가 {i.unitPrice.toLocaleString("ko-KR")}원{i.expiry ? ` · 소비기한 ${i.expiry.slice(5)}` : ""}</div>
+              </div>
+              <div className="side"><b className={i.stock < i.safety ? "th-neg" : ""}>{i.stock}{i.unit}</b><button className="th-btn sm ghost" onClick={() => { setEdit(i); setModal("ing"); }}>수정</button></div>
+            </div>
+          ))}</div>
+          <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>품목</th><th>매장</th><th className="num">재고</th><th className="num">안전재고</th><th className="num">단가</th><th>거래처</th><th>소비기한</th><th>상태</th><th /></tr></thead>
             <tbody>{ings.map((i) => (
               <tr key={i.id}>
@@ -77,14 +88,23 @@ export default function Inventory() {
                 <td className="num"><button className="th-btn sm ghost" onClick={() => { setEdit(i); setModal("ing"); }}>수정</button><button className="th-btn sm ghost danger" onClick={() => confirm(`${i.name}을(를) 삭제할까요?`) && th.remove(i.id)}>삭제</button></td>
               </tr>
             ))}</tbody>
-          </table></div>
+          </table></div></>
         ))}
 
         {tab === "메뉴 원가" && (
           <>
             {noRecipe.length > 0 && <p className="th-banner">최근 7일 판매 메뉴 중 레시피가 없는 메뉴: {noRecipe.slice(0, 8).join(", ")}{noRecipe.length > 8 ? ` 외 ${noRecipe.length - 8}개` : ""}. 레시피를 등록해야 원가와 사용량이 계산됩니다.</p>}
             {costs.length === 0 ? <Empty>레시피를 등록하면 메뉴별 원가율이 계산됩니다</Empty> : (
-              <div className="th-tablewrap"><table>
+              <><div className="th-mcards">{costs.map(({ r, c }) => (
+                <div className="th-mcard" key={r.id}>
+                  <div className="grow">
+                    <div className="l1"><b>{r.menu}</b>{c.missing > 0 && <span className="th-tag warn">재료 {c.missing}개 누락</span>}</div>
+                    <div className="l2">{storeName(r.storeId)} · 판매가 {r.price.toLocaleString("ko-KR")} · 원가 {c.cost.toLocaleString("ko-KR")}</div>
+                  </div>
+                  <div className="side"><b className={c.rate > th.settings(r.storeId).costCap ? "th-neg" : ""}>{c.rate}%</b><button className="th-btn sm ghost" onClick={() => { setEditRecipe(r); setModal("recipe"); }}>수정</button></div>
+                </div>
+              ))}</div>
+              <div className="th-tablewrap th-desk"><table>
                 <thead><tr><th>메뉴</th><th>매장</th><th className="num">판매가</th><th className="num">원가</th><th className="num">원가율</th><th className="num">7일 판매</th><th /></tr></thead>
                 <tbody>{costs.map(({ r, c }) => {
                   const cap = th.settings(r.storeId).costCap;
@@ -98,7 +118,7 @@ export default function Inventory() {
                     </tr>
                   );
                 })}</tbody>
-              </table></div>
+              </table></div></>
             )}
             <p className="th-small th-muted" style={{ marginTop: 8 }}>원가는 식자재의 최신 단가 × 레시피 사용량입니다. 원가율이 매장 설정의 상한을 넘으면 빨간색으로 표시합니다.</p>
           </>
@@ -113,7 +133,16 @@ export default function Inventory() {
                 return <span key={sid} className="th-actions"><button className="th-btn sm" onClick={() => navigator.clipboard.writeText(txt).then(() => th.toast("발주서를 복사했습니다."))}>{storeName(sid)} 발주서 복사</button><button className="th-btn sm" onClick={() => download(`발주서_${storeName(sid)}_${vendor}_${th.today}.txt`, txt, "text/plain;charset=utf-8")}>저장</button></span>;
               })}</div>
             </div>
-            <div className="th-tablewrap"><table>
+            <div className="th-mcards">{lines.map((l) => (
+              <div className="th-mcard" key={l.ingredientId}>
+                <div className="grow">
+                  <div className="l1"><b>{l.name}</b>{l.daysLeft != null && l.daysLeft <= 3 && <span className="th-tag bad">{l.daysLeft}일 남음</span>}</div>
+                  <div className="l2">{storeName(ings.find((i) => i.id === l.ingredientId)!.storeId)} · 재고 {l.stock}{l.unit} / 안전 {l.safety}{l.unit}{l.dailyUse ? ` · 하루 ${l.dailyUse}` : ""}</div>
+                </div>
+                <div className="side"><span className="th-small th-muted">제안</span><b>{l.suggest}{l.unit}</b></div>
+              </div>
+            ))}</div>
+            <div className="th-tablewrap th-desk"><table>
               <thead><tr><th>품목</th><th>매장</th><th className="num">재고</th><th className="num">안전재고</th><th className="num">하루 사용</th><th className="num">남은 일수</th><th className="num">제안 수량</th></tr></thead>
               <tbody>{lines.map((l) => <tr key={l.ingredientId}><td className="th-strong">{l.name}</td><td>{storeName(ings.find((i) => i.id === l.ingredientId)!.storeId)}</td><td className="num">{l.stock}{l.unit}</td><td className="num th-muted">{l.safety}{l.unit}</td><td className="num">{l.dailyUse || "-"}</td><td className={`num ${l.daysLeft != null && l.daysLeft <= 3 ? "th-neg" : ""}`}>{l.daysLeft ?? "-"}</td><td className="num th-strong">{l.suggest}{l.unit}</td></tr>)}</tbody>
             </table></div>
@@ -123,7 +152,16 @@ export default function Inventory() {
 
         {tab === "재고 실사" && (ings.length === 0 ? <Empty>식자재를 등록해 주세요</Empty> : (
           <>
-            <div className="th-tablewrap"><table>
+            <div className="th-mcards">{ings.map((i) => { const last = counts.find((c) => c.ingredientId === i.id); return (
+              <div className="th-mcard" key={i.id}>
+                <div className="grow">
+                  <div className="l1"><b>{i.name}</b></div>
+                  <div className="l2">{storeName(i.storeId)} · 장부 {i.stock}{i.unit} · 이론 {theoretical(i)}{i.unit}</div>
+                  {last && <div className={`l2 ${lossRate(last) >= 5 ? "th-neg" : ""}`}>최근 로스율 {lossRate(last)}% ({last.date.slice(5)})</div>}
+                </div>
+                <input className="th-input" style={{ width: 104, flex: "none" }} inputMode="decimal" placeholder={`수량(${i.unit})`} aria-label={`${i.name} 실사 수량`} value={counted[i.id] ?? ""} onChange={(e) => setCounted({ ...counted, [i.id]: e.target.value })} />
+              </div>); })}</div>
+            <div className="th-tablewrap th-desk"><table>
               <thead><tr><th>품목</th><th>매장</th><th className="num">장부 재고</th><th className="num">이론 재고</th><th>실사 수량</th><th className="num">최근 로스율</th></tr></thead>
               <tbody>{ings.map((i) => { const last = counts.find((c) => c.ingredientId === i.id); return (
                 <tr key={i.id}><td className="th-strong">{i.name}</td><td>{storeName(i.storeId)}</td><td className="num">{i.stock}{i.unit}</td><td className="num">{theoretical(i)}{i.unit}</td>
