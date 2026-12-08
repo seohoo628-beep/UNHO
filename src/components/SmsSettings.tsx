@@ -61,7 +61,7 @@ export default function SmsSettings({ configured, fromEnv, fromHint }: { configu
       </div>
       <p className="muted" style={{ fontSize: 12, margin: "0 0 8px", lineHeight: 1.6 }}>
         console.solapi.com → <b>개발/연동 → API Key 관리</b>에서 API Key 와 API Secret 을 만들고, <b>발신번호 관리</b>에 등록(통신사
-        인증)된 번호를 넣습니다. 등록되지 않은 번호로는 발송되지 않습니다. 연결 테스트는 문자를 보내지 않고 키와 잔액만 확인합니다.
+        인증)된 번호를 넣습니다. 등록되지 않은 번호로는 발송되지 않습니다. 연결 테스트는 문자를 보내지 않고 키만 확인합니다(잔액은 조회 권한이 있는 키에서만 표시).
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="API Key" autoComplete="off" style={inputStyle} />
