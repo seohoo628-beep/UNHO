@@ -101,6 +101,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/api/cron") ||
     path.startsWith("/api/starz-config") || // STARZ 공유 모드 공개 설정
     path.startsWith("/fnb") || // F&B 매장관리 플랫폼: 로그인 없이 공개 접근
+    path.startsWith("/tablehub") || // 테이블허브: 비로그인은 체험 모드(예시 데이터, 저장 안 됨)
     path.startsWith("/dining") || // 다이닝(신미집·대운목장) 통합 플랫폼: 로그인 없이 공개 접근
     path.startsWith("/sinmi") || // 신미집 전용 플랫폼: 로그인 없이 공개 접근
     path.startsWith("/daeun") || // 대운목장 전용 플랫폼: 로그인 없이 공개 접근

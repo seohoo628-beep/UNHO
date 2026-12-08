@@ -1,0 +1,161 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { findHeaderRow, headersOf, guessMapping, normalizeRows, markDuplicates, parseDateTime, parseAmount, parseTime, normalizeChannel, signatureOf, estimateFee, type Grid } from "../src/tablehub/lib/importer";
+import { summarize, targetStatus, detectAlerts, periodRange, pnlRows } from "../src/tablehub/lib/finance";
+import { menuCost, theoreticalUsage, applyPurchase, orderSuggestions, lossRate } from "../src/tablehub/lib/inventory";
+import { calcPay, workedHours, judge, docAlerts, shiftHours } from "../src/tablehub/lib/payroll";
+import { makeQrToken, verifyQrToken, distanceM } from "../src/tablehub/lib/geo";
+import { parseReservationText, parseTxText, maskPhone } from "../src/tablehub/lib/textparse";
+import { parseReviewText, reviewStats, noShowStats, customerHistory } from "../src/tablehub/lib/reviews";
+import { itemsToGenerate, canComplete } from "../src/tablehub/lib/checklist";
+import { defaultSettings } from "../src/tablehub/lib/stores";
+import type { Tx, Ingredient, Recipe, Staff, Attendance, Reservation } from "../src/tablehub/lib/types";
+
+const pos: Grid = [
+  ["○○포스 매출 내역"], [],
+  ["결제일시", "주문번호", "메뉴명", "수량", "결제금액", "결제수단"],
+  ["2026-12-07 12:31", "A001", "한우 채끝", 2, "128,000", "신한카드"],
+  ["2026-12-07 19:02", "A002", "하우스 와인", 1, 45000, "현금"],
+  ["합계", "", "", 3, 173000, ""],
+];
+
+test("가져오기: 머리글 찾기·매핑·정규화·합계 행 제외", () => {
+  const h = findHeaderRow(pos);
+  assert.equal(h, 2);
+  const map = guessMapping(headersOf(pos, h), "tx-sales");
+  assert.equal(map.date, "결제일시"); assert.equal(map.amount, "결제금액"); assert.equal(map.orderNo, "주문번호"); assert.equal(map.menu, "메뉴명");
+  const rows = normalizeRows(pos, h, { target: "tx-sales", storeId: "black", mapping: map });
+  assert.equal(rows.length, 2);
+  assert.deepEqual([rows[0].date, rows[0].time, rows[0].amount, rows[0].qty], ["2026-12-07", "12:31", 128000, 2]);
+  assert.ok(rows.every((r) => r.ok));
+});
+
+test("가져오기: 같은 파일을 두 번 올리면 전부 중복", () => {
+  const h = findHeaderRow(pos);
+  const o = { target: "tx-sales" as const, storeId: "black" as const, mapping: guessMapping(headersOf(pos, h), "tx-sales") };
+  const first = normalizeRows(pos, h, o);
+  const second = markDuplicates(normalizeRows(pos, h, o), new Set(first.map((r) => r.dedupKey)));
+  assert.ok(second.every((r) => r.duplicate));
+  // 번호 없는 같은 금액 결제 두 건은 서로 다른 행으로 남는다
+  const g: Grid = [["일자", "금액"], ["2026-12-07", 9000], ["2026-12-07", 9000]];
+  const r = normalizeRows(g, 0, { target: "tx-sales", storeId: "black", mapping: { date: "일자", amount: "금액" } });
+  assert.notEqual(r[0].dedupKey, r[1].dedupKey);
+});
+
+test("가져오기: 배달앱 정산 파일", () => {
+  const g: Grid = [["주문일시", "주문번호", "주문금액", "수수료", "정산예정금액", "정산예정일"], ["2026.12.07 18:20", "B1", "32,000", "-4,160", "27,840", "2026.12.10"]];
+  const rows = normalizeRows(g, 0, { target: "tx-sales", storeId: "daewoon", mapping: guessMapping(headersOf(g, 0), "tx-sales"), defaultChannel: "배민" });
+  assert.deepEqual([rows[0].channel, rows[0].amount, rows[0].fee, rows[0].settle, rows[0].settleDate], ["배민", 32000, 4160, 27840, "2026-12-10"]);
+  assert.equal(estimateFee(32000, 13), 4160);
+});
+
+test("날짜·금액·시간·채널 읽기", () => {
+  assert.deepEqual(parseDateTime("2026년 12월 7일 오후 7:05"), { date: "2026-12-07", time: "19:05" });
+  assert.deepEqual(parseDateTime("20261207"), { date: "2026-12-07", time: "" });
+  assert.equal(parseDateTime("12/7", 2026)?.date, "2026-12-07");
+  assert.equal(parseDateTime(46363)?.date, "2026-12-07");
+  assert.equal(parseDateTime("메모"), null);
+  assert.equal(parseAmount("(1,200)"), -1200); assert.equal(parseAmount("₩15,000원"), 15000);
+  assert.equal(parseTime("오전 12:10"), "00:10");
+  assert.equal(normalizeChannel("배달의민족"), "배민"); assert.equal(normalizeChannel("", "포장"), "포장");
+  assert.equal(signatureOf(["일 자", "금액"]), signatureOf(["일자", "금액 "]));
+});
+
+const tx = (p: Partial<Tx>): Tx => ({ id: Math.random().toString(36), kind: "tx", storeId: "black", date: "2026-12-07", type: "매출", category: "매장 매출", amount: 0, ...p });
+
+test("손익: 채널·수수료·원가율·고정비 일할", () => {
+  const txs = [tx({ amount: 700000, channel: "홀" }), tx({ amount: 300000, channel: "배민", fee: 39000 }), tx({ type: "매입", category: "식자재", amount: 350000 }), tx({ type: "지출", category: "소모품", amount: 20000 })];
+  const s = summarize({ txs, fixed: [{ id: "f", kind: "fixed", storeId: "black", name: "임대료", monthly: 3100000, category: "임대료" }], from: "2026-12-07", to: "2026-12-07", storeIds: ["black"] });
+  assert.equal(s.sales, 1000000); assert.equal(s.fee, 39000); assert.equal(s.food, 350000); assert.equal(s.fixed, 100000);
+  assert.equal(s.costRate, 35); assert.equal(s.feeRate, 13);
+  assert.equal(s.profit, 1000000 - 39000 - 350000 - 100000 - 20000);
+  assert.equal(pnlRows(s).at(-1)!.amount, s.profit);
+  assert.deepEqual(periodRange("주", "2026-12-08"), { from: "2026-12-07", to: "2026-12-13" });
+});
+
+test("목표 달성률·이상 징후", () => {
+  const txs = [tx({ amount: 800000 }), tx({ date: "2026-12-06", amount: 1200000 })];
+  const t = targetStatus(txs, "black", "2026-12-07", 1000000);
+  assert.equal(t.rate, 80); assert.equal(t.monthActual, 2000000); assert.equal(t.monthTarget, 31000000);
+  const hist = [7, 14, 21].map((n) => tx({ date: `2026-11-${30 - n + 7 > 30 ? "30" : String(30 - n + 7).padStart(2, "0")}`, amount: 1000000 }));
+  const st = defaultSettings("black");
+  const a = detectAlerts([...hist, tx({ date: "2026-11-30", amount: 1000000 }), tx({ date: "2026-11-23", amount: 1000000 }), tx({ amount: 500000 })], [st], "2026-12-07", { black: "더블랙" });
+  assert.ok(a.some((x) => x.text.includes("낮음")));
+  const none = detectAlerts([tx({ date: "2026-12-01", amount: 1 })], [st], "2026-12-07", { black: "더블랙" });
+  assert.ok(none.some((x) => x.text.includes("입력되지 않았습니다")));
+});
+
+const ing = (p: Partial<Ingredient>): Ingredient => ({ id: "i1", kind: "ingredient", storeId: "black", name: "한우 채끝", category: "육류", unit: "kg", stock: 5, safety: 5, unitPrice: 80000, ...p });
+const rec: Recipe = { id: "r1", kind: "recipe", storeId: "black", menu: "한우 채끝", price: 64000, lines: [{ ingredientId: "i1", qty: 0.2 }] };
+
+test("원가: 메뉴 원가율·이론 사용량·입고·단가 인상·발주 제안", () => {
+  assert.deepEqual(menuCost(rec, [ing({})]), { menu: "한우 채끝", price: 64000, cost: 16000, rate: 25, missing: 0 });
+  const use = theoreticalUsage([{ id: "m", kind: "menusale", storeId: "black", date: "2026-12-07", menu: "한우 채끝", qty: 10, amount: 640000 }], [rec]);
+  assert.equal(use.get("i1"), 2);
+  const { next, changes } = applyPurchase([ing({})], { storeId: "black", vendor: "○○축산", items: [{ name: "한우채끝", qty: 3, unitPrice: 92000, amount: 276000 }] });
+  assert.equal(next[0].stock, 8); assert.equal(next[0].unitPrice, 92000); assert.equal(changes[0].pct, 15);
+  assert.equal(menuCost(rec, next).rate, 28.8);
+  const sug = orderSuggestions([ing({ stock: 3, vendor: "○○축산" })], new Map([["i1", 14]]));
+  assert.equal(sug["○○축산"][0].suggest, 11); // max(10, 14) − 3
+  assert.equal(lossRate({ theoretical: 10, counted: 9 }), 10);
+});
+
+const staff: Staff = { id: "s1", kind: "staff", storeId: "black", name: "김직원", role: "홀", wageType: "시급", wage: 11000, active: true };
+const att = (date: string, inH: number, outH: number): Attendance => ({ id: date, kind: "attendance", storeId: "black", staffId: "s1", staffName: "김직원", date, inAt: new Date(`${date}T${String(inH).padStart(2, "0")}:00:00+09:00`).toISOString(), outAt: new Date(`${date}T${String(outH).padStart(2, "0")}:00:00+09:00`).toISOString(), verify: "검증됨" });
+
+test("급여 참고 계산: 휴게 차감·주휴수당·최저임금 경고", () => {
+  assert.equal(workedHours(att("2026-12-07", 10, 19)), 8);
+  const recs = ["2026-12-07", "2026-12-08", "2026-12-09"].map((d) => att(d, 10, 16)); // 5.5h × 3 = 16.5h
+  const p = calcPay(staff, recs, "2026-12", { minWage: 10320, fivePlus: false });
+  assert.equal(p.hours, 16.5); assert.equal(p.base, 181500);
+  assert.equal(p.weeklyHoliday, Math.round((16.5 / 40) * 8 * 11000));
+  assert.equal(p.overtime, 0); assert.equal(p.belowMinWage, false);
+  assert.equal(calcPay({ ...staff, wage: 9000 }, recs, "2026-12", { minWage: 10320, fivePlus: false }).belowMinWage, true);
+  assert.equal(calcPay(staff, [att("2026-12-07", 10, 14)], "2026-12", { minWage: 10320, fivePlus: false }).weeklyHoliday, 0);
+  assert.equal(shiftHours({ start: "18:00", end: "02:00" }), 8);
+  const sh = { id: "x", kind: "shift" as const, storeId: "black" as const, staffId: "s1", date: "2026-12-07", start: "09:00", end: "19:00" };
+  assert.equal(judge(sh, att("2026-12-07", 10, 19), true), "지각");
+  assert.equal(judge(sh, undefined, true), "결근");
+  assert.equal(docAlerts([{ ...staff, healthCertExpiry: "2026-12-20" }], "2026-12-08")[0].daysLeft, 12);
+});
+
+test("출근 QR: 30초 창·다른 매장·만료 거부", () => {
+  const now = 1_800_000_000_000;
+  const t = makeQrToken("secret", "black", now);
+  assert.equal(verifyQrToken("secret", "black", t, now + 20_000), true);
+  assert.equal(verifyQrToken("secret", "black", t, now + 61_000), false);
+  assert.equal(verifyQrToken("secret", "matignon", t, now), false);
+  assert.equal(verifyQrToken("other", "black", t, now), false);
+  assert.equal(verifyQrToken("secret", "black", "black.1.zz", now), false);
+  const d = distanceM(37.5665, 126.978, 37.5675, 126.978);
+  assert.ok(d > 100 && d < 120);
+});
+
+test("붙여넣기: 예약 알림 3건·카드 승인 문자", () => {
+  const txt = `[캐치테이블] 예약 확정\n예약자: 김민수\n연락처: 010-1234-5678\n예약일시: 2026-12-10 18:30\n인원: 4명\n요청사항: 창가 자리\n\n[네이버 예약]\n예약자명 이영희님\n방문일시 2026년 12월 11일 오후 7시\n인원 2명\n\n[캐치테이블] 예약 확정\n예약자: 박준\n예약일시: 12월 12일 12:00\n인원: 6명`;
+  const r = parseReservationText(txt, 2026);
+  assert.equal(r.length, 3);
+  assert.deepEqual([r[0].name, r[0].phone, r[0].date, r[0].time, r[0].party, r[0].channel, r[0].request], ["김민수", "01012345678", "2026-12-10", "18:30", 4, "캐치테이블", "창가 자리"]);
+  assert.deepEqual([r[1].name, r[1].date, r[1].time, r[1].channel], ["이영희", "2026-12-11", "19:00", "네이버"]);
+  assert.deepEqual([r[2].date, r[2].time, r[2].party], ["2026-12-12", "12:00", 6]);
+  const t = parseTxText("[Web발신] 신한카드 승인 홍*동 15,000원 일시불 12/08 12:31 농협하나로마트", 2026);
+  assert.deepEqual([t[0].amount, t[0].date, t[0].time, t[0].type, t[0].vendor], [15000, "2026-12-08", "12:31", "지출", "농협하나로마트"]);
+  assert.equal(maskPhone("01012345678"), "010-****-5678");
+});
+
+test("리뷰·노쇼·고객 이력·체크리스트", () => {
+  const rv = parseReviewText("★★★★★\n고기가 맛있고 직원분이 친절해요\n\n별점 2\n음식이 늦게 나오고 식었어요");
+  assert.deepEqual(rv.map((x) => x.rating), [5, 2]);
+  const stats = reviewStats(rv.map((x, i) => ({ id: String(i), kind: "review" as const, storeId: "black" as const, date: "2026-12-07", channel: "네이버", ...x })));
+  assert.equal(stats.avg, 3.5); assert.equal(stats.low.length, 1); assert.ok(stats.neg.some(([w]) => w === "식었"));
+  const rs = (status: Reservation["status"], phone = "01011112222"): Reservation => ({ id: Math.random().toString(36), kind: "reservation", storeId: "black", date: "2026-12-01", time: "18:00", name: "김", phone, party: 2, channel: "캐치테이블", status });
+  const list = [rs("방문 완료"), rs("노쇼"), rs("방문 완료", "01099998888"), rs("확정")];
+  assert.equal(noShowStats(list).rate, 33.3);
+  assert.equal(customerHistory(list).get("01011112222")!.noshows, 1);
+  const tpl = { id: "t1", kind: "checkTemplate" as const, storeId: "black" as const, title: "냉장고 온도 기록", days: [1], photoRequired: true, priority: true, phase: "오픈" as const };
+  const gen = itemsToGenerate([tpl], [], "2026-12-07"); // 월요일
+  assert.equal(gen.length, 1);
+  assert.equal(itemsToGenerate([tpl], gen, "2026-12-07").length, 0);
+  assert.equal(itemsToGenerate([tpl], [], "2026-12-08").length, 0);
+  assert.equal(canComplete(gen[0]), false); assert.equal(canComplete({ ...gen[0], photo: "x.jpg" }), true);
+});

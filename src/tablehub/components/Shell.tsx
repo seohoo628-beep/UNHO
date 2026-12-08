@@ -1,0 +1,62 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { NAV } from "../lib/nav";
+import { STORES } from "../lib/stores";
+import { useTh } from "../lib/store";
+import type { CheckItem } from "../lib/types";
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const th = useTh();
+  const on = (href: string) => (href === "/tablehub" ? path === href : path.startsWith(href));
+  const todo = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today && !c.done).length;
+  const groups = [...new Set(NAV.map((n) => n.group))];
+  return (
+    <div className="th-shell">
+      <aside className="th-side">
+        <div className="th-brand"><b>TABLEHUB</b><span>F&amp;B OPERATIONS</span></div>
+        <nav className="th-nav">
+          {groups.map((g) => (
+            <div key={g}>
+              <div className="th-navgroup">{g}</div>
+              {NAV.filter((n) => n.group === g).map((n) => (
+                <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>
+                  {n.label}
+                  {n.href === "/tablehub/checklist" && todo > 0 && <span className="cnt">{todo}</span>}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+      <div className="th-main">
+        <header className="th-top">
+          <div className="th-seg" role="tablist" aria-label="매장 선택">
+            <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>전체 매장</button>
+            {STORES.map((s) => <button key={s.id} className={th.scope === s.id ? "on" : ""} onClick={() => th.setScope(s.id)}>{s.name}</button>)}
+          </div>
+          <div className="who">
+            <span>{th.today.replace(/-/g, ".")}</span>
+            {th.ready && (th.mode === "live"
+              ? <span className="th-tag dark">{th.role === "master" ? "마스터" : "직원"} · {th.userName}</span>
+              : <a className="th-btn sm pri" href="/login?next=/tablehub">로그인</a>)}
+          </div>
+        </header>
+        <main className="th-content">
+          {th.ready && th.mode === "demo" && (
+            <div className="th-banner"><b>체험 모드</b> 예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. 로그인하면 실제 데이터로 저장됩니다.</div>
+          )}
+          {th.ready && th.mode === "live" && !th.dbReady && (
+            <div className="th-banner bad"><b>저장소 준비 필요</b> 데이터베이스에 테이블허브 테이블이 아직 없습니다. 운영 플랫폼 설정의 DB 설정에서 0113 마이그레이션을 실행해 주세요. 그 전에는 저장되지 않습니다.</div>
+          )}
+          {th.ready ? children : <div className="th-empty">불러오는 중입니다…</div>}
+        </main>
+      </div>
+      <nav className="th-mnav" aria-label="메뉴">
+        {NAV.map((n) => <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>{n.short ?? n.label}</Link>)}
+      </nav>
+    </div>
+  );
+}

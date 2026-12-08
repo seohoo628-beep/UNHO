@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useTh } from "@th/lib/store";
+import { Kpi, PageHead, Seg } from "@th/components/ui";
+import { STORES, storeName } from "@th/lib/stores";
+import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, periodRange, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
+import { estimateLabor } from "@th/lib/payroll";
+import { expiringSoon } from "@th/lib/inventory";
+import { completion } from "@th/lib/checklist";
+import type { Attendance, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
+
+const PERIODS: Period[] = ["일", "주", "월", "년"];
+
+export default function Dashboard() {
+  const th = useTh();
+  const [period, setPeriod] = useState<Period>("일");
+  const txs = th.all<Tx>("tx");
+  const { from, to } = periodRange(period, th.today);
+  const names = useMemo(() => Object.fromEntries(STORES.map((s) => [s.id, s.name])), []);
+
+  const laborOf = (ids: StoreId[], f: string, t: string) => Object.fromEntries(ids.map((s) => [s, estimateLabor(th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), f, t, daysInMonth)]));
+  const sum = summarize({ txs, fixed: th.all<FixedCost>("fixed"), from, to, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, from, to) });
+  const span = rangeDays(from, to);
+  const prev = summarize({ txs, fixed: [], from: addDays(from, -span), to: addDays(from, -1), storeIds: th.storeIds });
+  const diff = prev.sales > 0 ? Math.round(((sum.sales - prev.sales) / prev.sales) * 1000) / 10 : null;
+
+  const yesterday = addDays(th.today, -1);
+  const alerts = [...detectAlerts(txs, th.storeIds.map(th.settings), yesterday, names),
+    ...detectAlerts(txs, th.storeIds.map(th.settings), th.today, names).filter((a) => a.text.includes("낮음"))];
+  const expiring = expiringSoon(th.of<Ingredient>("ingredient"), th.today);
+  const low = th.of<Ingredient>("ingredient").filter((i) => i.stock < i.safety);
+
+  const chart = dailySales(txs, th.storeIds, addDays(th.today, -6), th.today);
+  const peak = Math.max(1, ...chart.map((c) => Math.max(c.sales, c.expense)));
+  const resv = th.of<Reservation>("reservation").filter((r) => r.date === th.today && r.status === "확정").sort((a, b) => a.time.localeCompare(b.time));
+  const checks = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today);
+  const comp = completion(checks);
+  const mix = channelMix(sum.byChannel);
+
+  return (
+    <>
+      <PageHead eyebrow="YOUR DAILY OPERATIONS" title="매장의 오늘을 한눈에" lead={`${from === to ? from : `${from} — ${to}`} · ${th.scope === "all" ? "전체 매장" : storeName(th.scope)}`}>
+        <Seg value={period} options={PERIODS} onChange={setPeriod} />
+        <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
+      </PageHead>
+
+      {(alerts.length > 0 || expiring.length > 0 || low.length > 0) && (
+        <div className="th-card" style={{ marginBottom: 16 }}>
+          <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-tag warn">{alerts.length + (expiring.length ? 1 : 0) + (low.length ? 1 : 0)}건</span></div>
+          <div className="th-alerts">
+            {alerts.map((a, i) => <div key={i} className="th-alert">{a.text}</div>)}
+            {low.length > 0 && <div className="th-alert">안전재고 미만 {low.length}개 품목: {low.slice(0, 4).map((i) => i.name).join(", ")} <Link href="/tablehub/inventory" className="th-strong">발주 제안 보기</Link></div>}
+            {expiring.length > 0 && <div className="th-alert">소비기한 3일 이내 {expiring.length}개 품목: {expiring.slice(0, 4).map((i) => i.name).join(", ")}</div>}
+          </div>
+        </div>
+      )}
+
+      <div className="th-grid c4">
+        <Kpi label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={diff == null ? "직전 기간 자료 없음" : <span className={diff >= 0 ? "th-pos" : "th-neg"}>직전 기간 대비 {diff >= 0 ? "+" : ""}{diff}%</span>} />
+        <Kpi label="식자재 원가율" value={sum.costRate.toFixed(1)} unit="%" sub={`매입 ${man(sum.food)}원`} />
+        <Kpi label="배달 수수료" value={sum.fee.toLocaleString("ko-KR")} unit="원" sub={`배달 매출의 ${sum.feeRate}%${sum.feeEstimated ? " · 일부 추정" : ""}`} />
+        <Kpi label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={`이익률 ${sum.profitRate}% · 세금 미반영`} />
+      </div>
+
+      <div className="th-grid c2">
+        <div className="th-card">
+          <div className="th-cardhead"><h2>매출 흐름</h2><span className="th-muted th-small">최근 7일 · 검정 매출, 베이지 매입·지출</span></div>
+          <div className="th-chart">
+            {chart.map((c) => (
+              <div className="col" key={c.date} title={`${c.date} 매출 ${c.sales.toLocaleString()}원 / 지출 ${c.expense.toLocaleString()}원`}>
+                <div className="bars"><div className="b" style={{ height: `${(c.sales / peak) * 100}%` }} /><div className="b e" style={{ height: `${(c.expense / peak) * 100}%` }} /></div>
+                <div className="x">{c.date.slice(5).replace("-", ".")}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="th-card">
+          <div className="th-cardhead"><h2>채널별 매출</h2><span className="th-muted th-small">기간 합계</span></div>
+          {mix.length === 0 ? <div className="th-empty">기간 내 매출이 없습니다</div> : mix.map((m) => (
+            <div key={m.channel} style={{ marginBottom: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>{m.channel}</span><span className="th-muted">{m.amount.toLocaleString("ko-KR")}원 · {m.share}%</span></div>
+              <div className="th-bar"><i style={{ width: `${m.share}%` }} /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="th-card">
+        <div className="th-cardhead"><h2>매장별 목표 달성</h2><Link className="th-btn sm" href="/tablehub/settings">목표 설정</Link></div>
+        <div className="th-grid c4">
+          {STORES.filter((s) => th.storeIds.includes(s.id)).map((s) => {
+            const st = th.settings(s.id);
+            const t = targetStatus(txs, s.id, th.today, st.dailyTarget);
+            const ps = summarize({ txs, fixed: [], from, to, storeIds: [s.id] });
+            return (
+              <div key={s.id}>
+                <div className="th-row" style={{ borderBottom: 0, paddingBottom: 6 }}>
+                  <div className="th-mark">{s.mark}</div>
+                  <div className="grow"><div className="th-strong">{s.name}</div><div className="th-muted th-small">기간 매출 {man(ps.sales)}원</div></div>
+                </div>
+                {st.dailyTarget > 0 ? (
+                  <>
+                    <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between" }}><span>오늘 {t.rate}%</span><span>월 누적 {t.monthRate}%</span></div>
+                    <div className={`th-bar${t.rate >= 100 ? " good" : ""}`}><i style={{ width: `${Math.min(100, t.rate)}%` }} /></div>
+                    <div className="th-small th-muted" style={{ marginTop: 4 }}>월말 예상 {man(t.forecast)}원 / 목표 {man(t.monthTarget)}원</div>
+                  </>
+                ) : <div className="th-small th-muted">일 매출 목표가 설정되지 않았습니다</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="th-grid c2">
+        <div className="th-card">
+          <div className="th-cardhead"><h2>오늘의 할 일</h2><span className="th-muted th-small">{comp.done} / {comp.total} 완료</span></div>
+          {checks.length === 0 ? <div className="th-empty">오늘 등록된 업무가 없습니다</div> : (
+            <div className="th-list">
+              {checks.slice(0, 6).map((c) => (
+                <div className="th-row" key={c.id}>
+                  <div className="grow" style={{ textDecoration: c.done ? "line-through" : "none", color: c.done ? "var(--sub)" : undefined }}>{c.title}<div className="th-muted th-small">{storeName(c.storeId)}</div></div>
+                  {c.priority && !c.done && <span className="th-tag warn">우선</span>}
+                  {c.done && <span className="th-tag good">완료</span>}
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ marginTop: 10 }}><Link className="th-btn sm" href="/tablehub/checklist">전체 체크리스트</Link></div>
+        </div>
+        <div className="th-card">
+          <div className="th-cardhead"><h2>오늘 예약</h2><span className="th-muted th-small">{resv.length}건 · {resv.reduce((a, r) => a + r.party, 0)}명</span></div>
+          {resv.length === 0 ? <div className="th-empty">오늘 확정된 예약이 없습니다</div> : (
+            <div className="th-list">
+              {resv.slice(0, 6).map((r) => (
+                <div className="th-row" key={r.id}>
+                  <b style={{ width: 48 }}>{r.time}</b>
+                  <div className="grow">{r.name[0]}○○ {r.party}명<div className="th-muted th-small">{storeName(r.storeId)}</div></div>
+                  <span className="th-tag">{r.channel}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ marginTop: 10 }}><Link className="th-btn sm" href="/tablehub/reservations">예약 전체 보기</Link></div>
+        </div>
+      </div>
+    </>
+  );
+}

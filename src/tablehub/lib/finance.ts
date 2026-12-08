@@ -1,0 +1,153 @@
+// 손익·지표 계산(순수 함수).
+import type { Channel, FixedCost, StoreId, StoreSettings, Tx } from "./types";
+import { DELIVERY_CHANNELS } from "./types";
+
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const addDays = (date: string, n: number) => { const d = new Date(date + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); };
+export const daysInMonth = (month: string) => { const [y, m] = month.split("-").map(Number); return new Date(y, m, 0).getDate(); };
+
+/** 한국 시간 기준 오늘(YYYY-MM-DD). */
+export function todayKst(now = new Date()): string {
+  return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export type Period = "일" | "주" | "월" | "년";
+export function periodRange(period: Period, base: string): { from: string; to: string } {
+  const d = new Date(base + "T00:00:00");
+  if (period === "일") return { from: base, to: base };
+  if (period === "주") { const dow = (d.getDay() + 6) % 7; const from = addDays(base, -dow); return { from, to: addDays(from, 6) }; }
+  if (period === "월") { const m = base.slice(0, 7); return { from: `${m}-01`, to: `${m}-${String(daysInMonth(m)).padStart(2, "0")}` }; }
+  return { from: `${base.slice(0, 4)}-01-01`, to: `${base.slice(0, 4)}-12-31` };
+}
+export const rangeDays = (from: string, to: string) => Math.round((new Date(to + "T00:00:00").getTime() - new Date(from + "T00:00:00").getTime()) / 86400000) + 1;
+
+export interface Summary {
+  sales: number; salesCount: number;
+  fee: number; feeEstimated: boolean;
+  food: number; // 식자재·주류 매입
+  labor: number; laborEstimated: boolean;
+  fixed: number;
+  otherExpense: number;
+  profit: number;
+  byChannel: Record<string, number>;
+  deliverySales: number;
+  costRate: number; laborRate: number; feeRate: number; fixedRate: number; profitRate: number;
+}
+
+const FOOD_CATS = ["식자재", "주류", "음료", "원재료"];
+export const isFood = (t: Tx) => t.type === "매입" || FOOD_CATS.some((c) => (t.category || "").includes(c));
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+
+export interface SummaryInput {
+  txs: Tx[];
+  fixed: FixedCost[];
+  from: string; to: string;
+  storeIds: StoreId[];
+  laborByStore?: Partial<Record<StoreId, { amount: number; estimated: boolean }>>; // 기간 인건비
+}
+
+export function summarize(i: SummaryInput): Summary {
+  const inRange = i.txs.filter((t) => i.storeIds.includes(t.storeId) && t.date >= i.from && t.date <= i.to);
+  const sales = inRange.filter((t) => t.type === "매출");
+  const exp = inRange.filter((t) => t.type !== "매출");
+  const byChannel: Record<string, number> = {};
+  let fee = 0, feeEstimated = false;
+  for (const t of sales) {
+    const ch = t.channel ?? "홀";
+    byChannel[ch] = (byChannel[ch] ?? 0) + t.amount;
+    fee += t.fee ?? 0;
+    if (t.feeEstimated) feeEstimated = true;
+  }
+  const salesSum = sales.reduce((a, t) => a + t.amount, 0);
+  const food = exp.filter(isFood).reduce((a, t) => a + t.amount, 0);
+  const laborTx = exp.filter((t) => !isFood(t) && (t.category || "").includes("인건비")).reduce((a, t) => a + t.amount, 0);
+  const otherExpense = exp.filter((t) => !isFood(t) && !(t.category || "").includes("인건비")).reduce((a, t) => a + t.amount, 0);
+  // 고정비는 월액을 일할 계산한다.
+  let fixed = 0;
+  for (const f of i.fixed.filter((f) => i.storeIds.includes(f.storeId))) {
+    for (let d = i.from; d <= i.to; d = addDays(d, 1)) fixed += f.monthly / daysInMonth(d.slice(0, 7));
+  }
+  fixed = Math.round(fixed);
+  let labor = laborTx, laborEstimated = false;
+  for (const s of i.storeIds) { const l = i.laborByStore?.[s]; if (l) { labor += l.amount; if (l.estimated) laborEstimated = true; } }
+  const profit = salesSum - fee - food - labor - fixed - otherExpense;
+  const deliverySales = DELIVERY_CHANNELS.reduce((a, c) => a + (byChannel[c] ?? 0), 0);
+  return {
+    sales: salesSum, salesCount: sales.length, fee, feeEstimated, food, labor, laborEstimated, fixed, otherExpense, profit, byChannel, deliverySales,
+    costRate: pct(food, salesSum), laborRate: pct(labor, salesSum), feeRate: pct(fee, deliverySales || salesSum), fixedRate: pct(fixed, salesSum), profitRate: pct(profit, salesSum),
+  };
+}
+
+export function dailySales(txs: Tx[], storeIds: StoreId[], from: string, to: string): { date: string; sales: number; expense: number }[] {
+  const out: { date: string; sales: number; expense: number }[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push({ date: d, sales: 0, expense: 0 });
+  const at = new Map(out.map((o) => [o.date, o]));
+  for (const t of txs) {
+    if (!storeIds.includes(t.storeId)) continue;
+    const o = at.get(t.date);
+    if (!o) continue;
+    if (t.type === "매출") o.sales += t.amount; else o.expense += t.amount;
+  }
+  return out;
+}
+
+export interface TargetStatus { target: number; actual: number; rate: number; monthTarget: number; monthActual: number; monthRate: number; forecast: number }
+/** 일 목표 달성률과 월 누적·월말 예상치. */
+export function targetStatus(txs: Tx[], storeId: StoreId, date: string, dailyTarget: number): TargetStatus {
+  const month = date.slice(0, 7);
+  const dim = daysInMonth(month);
+  const day = Number(date.slice(8, 10));
+  const sales = txs.filter((t) => t.storeId === storeId && t.type === "매출");
+  const actual = sales.filter((t) => t.date === date).reduce((a, t) => a + t.amount, 0);
+  const monthActual = sales.filter((t) => t.date.startsWith(month) && t.date <= date).reduce((a, t) => a + t.amount, 0);
+  const monthTarget = dailyTarget * dim;
+  return { target: dailyTarget, actual, rate: pct(actual, dailyTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast: Math.round((monthActual / day) * dim) };
+}
+
+export interface Alert { storeId: StoreId; level: "warn" | "info"; text: string }
+/** 이상 징후: 미입력 매장, 같은 요일 평균 대비 하락, 원가율 상한 초과. date는 점검 기준일(보통 어제). */
+export function detectAlerts(txs: Tx[], settings: StoreSettings[], date: string, names: Record<string, string>): Alert[] {
+  const out: Alert[] = [];
+  for (const st of settings) {
+    const s = st.storeId;
+    const sales = txs.filter((t) => t.storeId === s && t.type === "매출");
+    const dayOf = (d: string) => sales.filter((t) => t.date === d).reduce((a, t) => a + t.amount, 0);
+    const today = dayOf(date);
+    const prev = [7, 14, 21, 28].map((n) => dayOf(addDays(date, -n))).filter((v) => v > 0);
+    if (today === 0) {
+      if (sales.length) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: ${date.slice(5)} 매출이 입력되지 않았습니다` });
+      continue;
+    }
+    if (prev.length >= 2) {
+      const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
+      const drop = Math.round((1 - today / avg) * 100);
+      if (drop >= (st.dropAlert || 20)) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: 같은 요일 평균보다 매출 ${drop}% 낮음` });
+    }
+    const from = addDays(date, -6);
+    const wk = summarize({ txs, fixed: [], from, to: date, storeIds: [s] });
+    if (wk.sales > 0 && wk.food > 0 && wk.costRate > (st.costCap || 38)) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: 최근 7일 원가율 ${wk.costRate}% (상한 ${st.costCap || 38}%)` });
+  }
+  return out;
+}
+
+export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+export const man = (n: number) => (Math.abs(n) >= 10000 ? `${Math.round(n / 10000).toLocaleString("ko-KR")}만` : `${Math.round(n).toLocaleString("ko-KR")}`);
+
+export interface PnlRow { label: string; amount: number; rate: number; note?: string; strong?: boolean }
+export function pnlRows(s: Summary): PnlRow[] {
+  const r = (a: number) => (s.sales > 0 ? Math.round((a / s.sales) * 1000) / 10 : 0);
+  return [
+    { label: "매출", amount: s.sales, rate: 100, strong: true },
+    { label: "배달 수수료", amount: -s.fee, rate: r(s.fee), note: s.feeEstimated ? "일부 추정" : undefined },
+    { label: "식자재 원가", amount: -s.food, rate: r(s.food) },
+    { label: "인건비", amount: -s.labor, rate: r(s.labor), note: s.laborEstimated ? "추정" : undefined },
+    { label: "고정비", amount: -s.fixed, rate: r(s.fixed), note: "월액 일할" },
+    { label: "기타 지출", amount: -s.otherExpense, rate: r(s.otherExpense) },
+    { label: "영업이익(추정)", amount: s.profit, rate: r(s.profit), strong: true, note: "세금 미반영" },
+  ];
+}
+
+export function channelMix(byChannel: Record<string, number>): { channel: Channel | string; amount: number; share: number }[] {
+  const total = Object.values(byChannel).reduce((a, b) => a + b, 0);
+  return Object.entries(byChannel).sort((a, b) => b[1] - a[1]).map(([channel, amount]) => ({ channel, amount, share: pct(amount, total) }));
+}
