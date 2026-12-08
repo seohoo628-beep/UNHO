@@ -12,6 +12,7 @@ import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
 import { CHANNELS, DELIVERY_CHANNELS, type Batch, type Channel, type Ingredient, type StoreId, type Tx, type TxItem } from "@th/lib/types";
 import { thAiText, thReadReceipt, thSavePhoto } from "@th/server/actions";
+import { CLOSE_HALL, buildCloseTxs, closeAmountsOf, closeKey, closeTotals, isCloseTx, type CloseAmounts } from "@th/lib/close";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
@@ -22,7 +23,7 @@ function Ledger() {
   const qs = useSearchParams();
   const [period, setPeriod] = useState<Period>("월");
   const [filter, setFilter] = useState<Filter>("전체");
-  const [modal, setModal] = useState<null | "import" | "add" | "receipt" | "paste" | "batches">(null);
+  const [modal, setModal] = useState<null | "import" | "add" | "receipt" | "paste" | "batches" | "close">(null);
   useEffect(() => { if (qs.get("import")) setModal("import"); }, [qs]);
   const { from, to } = periodRange(period, th.today);
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
@@ -43,8 +44,10 @@ function Ledger() {
         <button className="th-btn" onClick={() => setModal("paste")}>문자 붙여넣기</button>
         <button className="th-btn" onClick={() => setModal("receipt")}>영수증 사진</button>
         <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
+        <button className="th-btn" onClick={() => setModal("close")}>일 매출 마감</button>
         <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
       </PageHead>
+      <button className="th-fab two" onClick={() => setModal("close")} aria-label="일 매출 마감 입력">일 마감</button>
       <button className="th-fab" onClick={() => setModal("add")} aria-label="거래 직접 등록">+ 등록</button>
 
       <div className="th-grid c4">
@@ -98,6 +101,7 @@ function Ledger() {
       </div>
 
       {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "menusale"]} />}
+      {modal === "close" && <DailyClose onClose={() => setModal(null)} />}
       {modal === "add" && <AddTx onClose={() => setModal(null)} />}
       {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
       {modal === "paste" && <PasteTx onClose={() => setModal(null)} />}
@@ -136,6 +140,69 @@ function AddTx({ onClose }: { onClose: () => void }) {
         <Field label="메모" wide><input className="th-input" value={f.memo} onChange={(e) => set({ memo: e.target.value })} /></Field>
       </div>
       <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}><button className="th-btn pri" onClick={submit}>등록</button></div>
+    </Modal>
+  );
+}
+
+/** 일 매출 마감: 홀·포장은 카드·현금·기타로, 배달은 앱별로 적으면 합계가 자동으로 계산되고 장부에 채널·결제수단별 매출로 들어간다. */
+function DailyClose({ onClose }: { onClose: () => void }) {
+  const th = useTh();
+  const [storeId, setStoreId] = useState(useDefaultStore());
+  const [date, setDate] = useState(th.today);
+  const all = th.all<Tx>("tx");
+  const [v, setV] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  // 매장·날짜를 바꾸면 이미 저장된 마감 값을 불러온다.
+  useEffect(() => {
+    const saved = closeAmountsOf(all, storeId, date);
+    setV(Object.fromEntries(Object.entries(saved).map(([k, n]) => [k, n.toLocaleString("ko-KR")])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeId, date]);
+  const num = (s: string | undefined) => Number((s ?? "").replace(/[^\d]/g, "")) || 0;
+  const amounts: CloseAmounts = Object.fromEntries(Object.entries(v).map(([k, s]) => [k, num(s)]));
+  const t = closeTotals(amounts);
+  const existing = Object.keys(closeAmountsOf(all, storeId, date)).length > 0;
+  const others = all.filter((x) => x.storeId === storeId && x.date === date && x.type === "매출" && !isCloseTx(x));
+  const othersSum = others.reduce((a, x) => a + x.amount, 0);
+  const won = (n: number) => n.toLocaleString("ko-KR");
+  const cell = (channel: Channel, pay: string, label: string) => {
+    const k = closeKey(channel, pay);
+    return <input className="th-input" inputMode="numeric" aria-label={`${channel} ${label}`} placeholder="0" value={v[k] ?? ""} onChange={(e) => { const n = num(e.target.value); setV({ ...v, [k]: n ? n.toLocaleString("ko-KR") : "" }); }} />;
+  };
+  async function submit() {
+    if (!t.total && !existing) return th.toast("금액을 입력해 주세요.", true);
+    setBusy(true);
+    const { save, removeIds } = buildCloseTxs(storeId, date, amounts, th.settings(storeId).feeRates);
+    const gone = removeIds.filter((id) => all.some((x) => x.id === id));
+    const ok = (save.length ? await th.save(save) : true) && (gone.length ? await th.remove(gone) : true);
+    setBusy(false);
+    if (ok) { th.toast(`${storeName(storeId)} ${date.slice(5)} 매출 ${won(t.total)}원을 저장했습니다.`); onClose(); }
+  }
+  return (
+    <Modal title="일 매출 마감 입력" onClose={onClose}>
+      <div className="th-form">
+        <Field label="매장"><StoreSelect value={storeId} onChange={setStoreId} /></Field>
+        <Field label="영업일"><input className="th-input" type="date" value={date} max={th.today} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+      </div>
+      {existing && <p className="th-small th-muted" style={{ margin: "8px 0 0" }}>이 날짜에 저장된 마감 값을 불러왔습니다. 고쳐서 저장하면 덮어씁니다.</p>}
+      {others.length > 0 && <div className="th-banner" style={{ marginTop: 10 }}>이 날짜에 파일·직접 등록으로 들어온 매출 {others.length}건({won(othersSum)}원)이 이미 있습니다. 같은 매출을 여기에 또 적으면 두 번 잡힙니다.</div>}
+
+      <div className="th-close">
+        <div className="hd"><span>매장</span><span>카드</span><span>현금</span><span>기타</span></div>
+        {CLOSE_HALL.map((ch) => <div className="rw" key={ch}><b>{ch}</b>{cell(ch, "카드", "카드")}{cell(ch, "현금", "현금")}{cell(ch, "기타", "기타")}</div>)}
+        <div className="hd two"><span>배달</span><span>주문 금액</span></div>
+        {DELIVERY_CHANNELS.map((ch) => <div className="rw two" key={ch}><b>{ch}</b>{cell(ch, "배달앱정산", "주문 금액")}</div>)}
+      </div>
+      <p className="th-small th-muted" style={{ margin: "6px 0 0" }}>기타는 계좌이체·간편결제 등입니다. 배달 수수료는 설정의 수수료율로 추정해 함께 기록합니다.</p>
+
+      <div className="th-closesum">
+        <div><span>홀·포장</span><b>{won(t.hall)}</b></div>
+        <div><span>배달</span><b>{won(t.delivery)}</b></div>
+        <div><span>카드</span><b>{won(t.card)}</b></div>
+        <div><span>현금</span><b>{won(t.cash)}</b></div>
+        <div className="tot"><span>전체 매출</span><b>{won(t.total)}<small> 원</small></b></div>
+      </div>
+      <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}><button className="th-btn pri" disabled={busy} onClick={submit}>{existing ? "마감 수정 저장" : "마감 저장"}</button></div>
     </Modal>
   );
 }
