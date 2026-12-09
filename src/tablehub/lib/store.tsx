@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { canOf, type AnyRecord, type Can, type Kind, type Mode, type Role, type StoreId, type StoreSettings } from "./types";
-import { STORE_IDS, defaultSettings } from "./stores";
+import { STORE_IDS, mergeSettings } from "./stores";
 import { buildSeed } from "./seed";
 import { todayKst } from "./finance";
 import { thBootstrap, thImport, thRemove, thSave, thUndoBatch } from "../server/actions";
@@ -99,7 +99,7 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
   const byKind = useMemo(() => { const m = new Map<Kind, AnyRecord[]>(); for (const r of records) { const a = m.get(r.kind); if (a) a.push(r); else m.set(r.kind, [r]); } return m; }, [records]);
   const all = useCallback(<T extends AnyRecord>(kind: T["kind"]) => (byKind.get(kind) ?? []) as T[], [byKind]);
   const of = useCallback(<T extends AnyRecord>(kind: T["kind"]) => ((byKind.get(kind) ?? []) as T[]).filter((r) => storeIds.includes(r.storeId)), [byKind, storeIds]);
-  const settings = useCallback((s: StoreId) => ({ ...defaultSettings(s), ...((byKind.get("settings") ?? []).find((r) => r.storeId === s) as StoreSettings | undefined) }), [byKind]);
+  const settings = useCallback((s: StoreId) => mergeSettings(s, (byKind.get("settings") ?? []).find((r) => r.storeId === s) as StoreSettings | undefined), [byKind]);
 
   const value: Ctx = { ...meta, can, records, of, all, scope, setScope, storeIds, today, settings, save, remove, importRows, undoBatch, merge, toast };
   return (

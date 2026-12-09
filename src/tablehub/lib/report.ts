@@ -1,7 +1,7 @@
 // 아침 리포트 문구(순수 함수).
 import type { Reservation, StoreSettings, Tx } from "./types";
 import { detectAlerts, man, summarize, targetStatus } from "./finance";
-import { STORES } from "./stores";
+import { STORES, mergeSettings } from "./stores";
 import { missingCloses } from "./close";
 
 export function morningReport(i: { txs: Tx[]; settings: StoreSettings[]; reservations: Reservation[]; yesterday: string; today: string }): string {
@@ -11,7 +11,7 @@ export function morningReport(i: { txs: Tx[]; settings: StoreSettings[]; reserva
   for (const s of STORES) {
     const sum = summarize({ txs: i.txs, fixed: [], from: i.yesterday, to: i.yesterday, storeIds: [s.id] });
     total += sum.sales;
-    const st = i.settings.find((x) => x.storeId === s.id);
+    const st = mergeSettings(s.id, i.settings.find((x) => x.storeId === s.id));
     const tg = st?.dailyTarget ? targetStatus(i.txs, s.id, i.yesterday, st.dailyTarget) : null;
     lines.push(`${s.name} ${man(sum.sales)}원${tg ? ` (목표 ${tg.rate}%)` : ""}`);
   }

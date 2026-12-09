@@ -154,7 +154,9 @@ export interface Review extends Base { kind: "review"; date: string; channel: st
 
 export interface StoreSettings extends Base {
   kind: "settings";
-  dailyTarget: number;
+  dailyTarget: number; // 홀·배달 목표를 나눠 적으면 그 합
+  targetHall?: number; // 일 목표 — 홀·포장
+  targetDelivery?: number; // 일 목표 — 배달
   feeRates: Partial<Record<Channel, number>>; // %
   lat?: number;
   lng?: number;

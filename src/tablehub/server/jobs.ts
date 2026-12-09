@@ -1,11 +1,11 @@
 // 정기 작업(cron 전용). 서버 액션이 아니므로 브라우저에서 직접 부를 수 없다.
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { sendSmsCore } from "@/lib/sms";
-import type { Reservation, StoreSettings, Tx } from "../lib/types";
+import type { CashCount, Reservation, StoreSettings, Tx } from "../lib/types";
 import { storeName } from "../lib/stores";
 import { todayKst, addDays } from "../lib/finance";
 import { morningReport } from "../lib/report";
-import { monthlyReportText } from "../lib/insight";
+import { monthlyReportText, weeklyReportText } from "../lib/insight";
 import { loadKinds, toRow } from "./db";
 
 export async function buildMorningReport(): Promise<{ text: string; phones: string[] }> {
@@ -30,6 +30,15 @@ export async function buildMonthlyReport(today = todayKst()): Promise<{ text: st
   const txs = (recs.filter((r) => r.kind === "tx") as Tx[]);
   if (!txs.some((t) => t.type === "매출" && t.date.startsWith(month))) return null;
   return { text: monthlyReportText({ txs, month, link: `https://unho.vercel.app/tablehub/report?month=${month}` }), phones: phonesOf(recs.filter((r) => r.kind === "settings") as StoreSettings[]), month };
+}
+
+/** 월요일: 지난주 요약(슬랙용). 월요일이 아니면 null. */
+export async function buildWeeklyReport(today = todayKst()): Promise<string | null> {
+  if (new Date(today + "T00:00:00Z").getUTCDay() !== 1) return null;
+  const recs = await loadKinds(["tx", "cashcount"], addDays(today, -45));
+  const txs = recs.filter((r) => r.kind === "tx") as Tx[];
+  if (!txs.some((t) => t.type === "매출" && t.date >= addDays(today, -7))) return null;
+  return weeklyReportText({ txs, counts: recs.filter((r) => r.kind === "cashcount") as CashCount[], today });
 }
 
 /** 예약 전날 확인 문자(해당 매장이 켠 경우, 연락처가 있는 확정 예약만). */
