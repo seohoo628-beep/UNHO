@@ -345,3 +345,48 @@ test("현금 시재 집계와 월 마감 문자", () => {
   assert.match(text, /더블랙 120만원 · 원가율 30%/);
   assert.match(text, /보고서 https:\/\/x\/report/);
 });
+
+import { copyWeek, dayStats, monthGrid, staffingSuggestion } from "../src/tablehub/lib/schedule";
+import { daySplit, weeklyReportText } from "../src/tablehub/lib/insight";
+import { mergeSettings } from "../src/tablehub/lib/stores";
+import type { Shift } from "../src/tablehub/lib/types";
+test("근무 스케줄: 월 달력, 하루 집계, 권장 인원, 지난주 복사", () => {
+  const g = monthGrid("2026-12"); // 12/1 화요일
+  assert.equal(g.length, 5);
+  assert.deepEqual([g[0][0], g[0][1], g[4][6]], ["2026-11-30", "2026-12-01", "2027-01-03"]);
+  const sh = (id: string, staffId: string, date: string, start = "10:00", end = "18:00"): Shift => ({ id, kind: "shift", storeId: "black", staffId, date, start, end });
+  const shifts = [sh("a", "s1", "2026-11-30"), sh("b", "s2", "2026-11-30", "17:00", "23:00"), sh("c", "s1", "2026-12-01"), sh("d", "s1", "2026-12-07", "09:00", "15:00")];
+  assert.deepEqual(dayStats(shifts, "2026-11-30"), { count: 2, hours: 14 });
+  // 총 14명을 매출 비중대로: 일요일은 매출 0 → 0명, 나머지는 최소 1명.
+  const sg = staffingSuggestion([100, 100, 100, 100, 200, 300, 0], [2, 2, 2, 2, 2, 2, 2])!;
+  assert.equal(sg.reduce((a, b) => a + b, 0), 14);
+  assert.equal(sg[6], 0);
+  assert.deepEqual(sg, [2, 2, 2, 2, 3, 3, 0]);
+  assert.equal(staffingSuggestion([0, 0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1, 1]), null);
+  assert.equal(staffingSuggestion([1, 1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0]), null);
+  let n = 0;
+  const cp = copyWeek(shifts, "2026-11-30", "2026-12-07", () => `n${++n}`);
+  assert.deepEqual(cp.map((x) => [x.staffId, x.date]), [["s2", "2026-12-07"], ["s1", "2026-12-08"]]); // s1 의 12/7 은 이미 있어 건너뜀
+});
+
+test("홀·배달 목표: 대운목장 기본 목표, 저장한 값이 있으면 그 값이 우선", () => {
+  const d = mergeSettings("daewoon");
+  assert.deepEqual([d.targetHall, d.targetDelivery, d.dailyTarget], [2500000, 2500000, 5000000]);
+  assert.equal(mergeSettings("daewoon", { ...d, dailyTarget: 0, targetHall: undefined, targetDelivery: undefined, costCap: 40 }).dailyTarget, 5000000); // 목표를 적은 적 없는 저장본
+  assert.equal(mergeSettings("daewoon", { ...d, targetHall: 3000000, targetDelivery: 1000000, dailyTarget: 4000000 }).dailyTarget, 4000000);
+  assert.equal(mergeSettings("black").dailyTarget, 0);
+  const txs: Tx[] = [
+    { id: "h", kind: "tx", storeId: "daewoon", date: "2026-12-08", type: "매출", channel: "홀", category: "홀", amount: 1000000 },
+    { id: "b", kind: "tx", storeId: "daewoon", date: "2026-12-08", type: "매출", channel: "배민", category: "배달", amount: 700000 },
+  ];
+  assert.deepEqual(daySplit(txs, "daewoon", "2026-12-08"), { hall: 1000000, delivery: 700000 });
+});
+
+test("주간 요약: 직전 월~일 매출과 전주 대비, 미입력일", () => {
+  const s = (date: string, amount: number): Tx => ({ id: date, kind: "tx", storeId: "black", date, type: "매출", category: "홀", amount });
+  const txs = [s("2026-11-24", 1000000), s("2026-11-30", 600000), s("2026-12-01", 600000), s("2026-12-03", 300000)];
+  const text = weeklyReportText({ txs, counts: [], today: "2026-12-07" });
+  assert.match(text, /주간 요약 11\/30~12\/6/);
+  assert.match(text, /총매출 150만원 \(전주 대비 \+50%\)/);
+  assert.match(text, /더블랙: 12\/2, 12\/4, 12\/5, 12\/6/);
+});

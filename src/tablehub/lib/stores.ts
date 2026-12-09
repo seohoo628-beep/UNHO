@@ -12,10 +12,23 @@ export const storeName = (id: string) => STORES.find((s) => s.id === id)?.name ?
 // 최저임금 기본값은 2026년 고시 시급. 연도가 바뀌면 설정에서 고친다.
 export const DEFAULT_MIN_WAGE = 10320;
 
+// 대표가 정한 매장별 일 매출 목표(설정 화면에서 바꾸면 그 값이 우선).
+const DEFAULT_TARGETS: Partial<Record<StoreId, { hall: number; delivery: number }>> = { daewoon: { hall: 2500000, delivery: 2500000 } };
+
+/** 저장된 설정을 기본값 위에 얹는다. 목표를 한 번도 적지 않은 매장만 기본 목표를 쓴다. */
+export function mergeSettings(storeId: StoreId, rec?: StoreSettings | null): StoreSettings {
+  const def = defaultSettings(storeId);
+  if (!rec) return def;
+  const untouched = !rec.dailyTarget && rec.targetHall == null && rec.targetDelivery == null;
+  return { ...def, ...rec, ...(untouched ? { dailyTarget: def.dailyTarget, targetHall: def.targetHall, targetDelivery: def.targetDelivery } : {}) };
+}
+
 export function defaultSettings(storeId: StoreId): StoreSettings {
+  const t = DEFAULT_TARGETS[storeId];
   return {
     id: `settings-${storeId}`, kind: "settings", storeId,
-    dailyTarget: 0, feeRates: {}, radiusM: 100, qrRequired: false,
+    ...(t ? { targetHall: t.hall, targetDelivery: t.delivery } : {}),
+    dailyTarget: t ? t.hall + t.delivery : 0, feeRates: {}, radiusM: 100, qrRequired: false,
     minWage: DEFAULT_MIN_WAGE, fivePlus: false, costCap: 38, dropAlert: 20,
   };
 }

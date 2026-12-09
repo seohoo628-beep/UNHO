@@ -11,7 +11,7 @@ import { estimateLabor } from "@th/lib/payroll";
 import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
 import { cashOff, missingCloses } from "@th/lib/close";
-import { targetPace } from "@th/lib/insight";
+import { daySplit, targetPace } from "@th/lib/insight";
 import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
@@ -173,6 +173,7 @@ export default function Dashboard() {
                   <>
                     <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between" }}><span>오늘 {t.rate}%</span><span>월 누적 {t.monthRate}%</span></div>
                     <div className={`th-bar${t.rate >= 100 ? " good" : ""}`}><i style={{ width: `${Math.min(100, t.rate)}%` }} /></div>
+                    {(st.targetHall || st.targetDelivery) ? (() => { const d = daySplit(txs, s.id, th.today); const r = (v: number, tg?: number) => (tg ? `${Math.round((v / tg) * 100)}%` : "—"); return <div className="th-small th-muted" style={{ marginTop: 4 }}>오늘 홀 {man(d.hall)}/{man(st.targetHall ?? 0)} ({r(d.hall, st.targetHall)}) · 배달 {man(d.delivery)}/{man(st.targetDelivery ?? 0)} ({r(d.delivery, st.targetDelivery)})</div>; })() : null}
                     <div className="th-small th-muted" style={{ marginTop: 4 }}>월말 예상 {pace.forecast == null ? "—" : `${man(pace.forecast)}원`} / 목표 {man(pace.monthTarget)}원</div>
                     {pace.behind && <div className="th-pace">이 속도면 목표에 {man(pace.monthTarget - (pace.forecast ?? 0))}원 모자랍니다 · 남은 {pace.left}일 하루 {man(pace.needPerDay)}원 필요</div>}
                     {!pace.behind && pace.forecast != null && pace.gap === 0 && <div className="th-pace good">이번 달 목표 달성</div>}

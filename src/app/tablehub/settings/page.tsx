@@ -45,6 +45,13 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
   const th = useTh();
   const [f, setF] = useState<StoreSettings>(init);
   const num = (k: keyof StoreSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? undefined : Number(e.target.value) } as StoreSettings);
+  const split = f.targetHall != null || f.targetDelivery != null;
+  // 홀·배달 목표를 적으면 합계를 일 매출 목표로 쓴다.
+  const setTarget = (k: "targetHall" | "targetDelivery", v: string) => {
+    const n = Number(v.replace(/[^\d]/g, "")) || 0;
+    const next = { ...f, targetHall: split ? f.targetHall ?? 0 : f.dailyTarget || 0, targetDelivery: f.targetDelivery ?? 0, [k]: n };
+    setF({ ...next, dailyTarget: (next.targetHall ?? 0) + (next.targetDelivery ?? 0) });
+  };
   async function save() {
     // 위치·반경은 「매장 위치」 탭이 관리하므로 저장된 값을 그대로 둔다.
     const cur = th.settings(f.storeId);
@@ -55,7 +62,9 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
       <div className="th-cardhead"><div className="th-row" style={{ border: 0, padding: 0 }}><div className="th-mark">{mark}</div><h2>{name}</h2></div><span className={`th-tag ${init.lat != null ? "good" : "warn"}`}>{init.lat != null ? "위치 등록됨" : "위치 미등록"}</span></div>
       <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="th-form">
-          <Field label="일 매출 목표(원)"><input className="th-input" inputMode="numeric" value={f.dailyTarget || ""} onChange={num("dailyTarget")} /></Field>
+          <Field label="일 매출 목표 — 홀·포장(원)"><input className="th-input" inputMode="numeric" value={split ? f.targetHall || "" : f.dailyTarget || ""} onChange={(e) => setTarget("targetHall", e.target.value)} /></Field>
+          <Field label="일 매출 목표 — 배달(원)"><input className="th-input" inputMode="numeric" value={f.targetDelivery || ""} onChange={(e) => setTarget("targetDelivery", e.target.value)} /></Field>
+          <Field label="일 매출 목표 합계"><input className="th-input" readOnly tabIndex={-1} value={(f.dailyTarget || 0).toLocaleString("ko-KR")} /></Field>
           <Field label="원가율 상한(%)"><input className="th-input" inputMode="decimal" value={f.costCap ?? ""} onChange={num("costCap")} /></Field>
           <Field label="매출 하락 경고 기준(%)"><input className="th-input" inputMode="numeric" value={f.dropAlert ?? ""} onChange={num("dropAlert")} /></Field>
           {DELIVERY_CHANNELS.map((c) => <Field key={c} label={`${c} 수수료율(%)`}><input className="th-input" inputMode="decimal" value={f.feeRates[c] ?? ""} onChange={(e) => setF({ ...f, feeRates: { ...f.feeRates, [c]: e.target.value === "" ? undefined : Number(e.target.value) } })} /></Field>)}

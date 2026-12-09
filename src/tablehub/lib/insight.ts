@@ -2,6 +2,7 @@
 import type { CashCount, StoreId, Tx } from "./types";
 import { daysInMonth, man, summarize } from "./finance";
 import { CASH_ALERT, missingCloses } from "./close";
+import { DELIVERY_CHANNELS } from "./types";
 import { STORES } from "./stores";
 
 const DOW = ["월", "화", "수", "목", "금", "토", "일"] as const;
@@ -85,5 +86,34 @@ export function monthlyReportText(i: { txs: Tx[]; month: string; link: string })
   const miss = missingCloses(i.txs, ids, next.toISOString().slice(0, 10), 31).reduce((a, x) => a + x.dates.filter((d) => d.startsWith(i.month)).length, 0);
   if (miss) lines.push(`매출 미입력 ${miss}일`);
   lines.push(`보고서 ${i.link}`);
+  return lines.join("\n");
+}
+
+const DELIVERY = new Set<string>(DELIVERY_CHANNELS);
+/** 하루 매출을 홀(홀·포장·기타)과 배달로 나눈다. */
+export function daySplit(txs: Tx[], storeId: StoreId, date: string): { hall: number; delivery: number } {
+  const out = { hall: 0, delivery: 0 };
+  for (const t of sales(txs, [storeId], date, date)) { if (DELIVERY.has(t.channel ?? "")) out.delivery += t.amount; else out.hall += t.amount; }
+  return out;
+}
+
+/** 월요일 아침 슬랙용 지난주(월~일) 요약. today 는 월요일이 아니어도 직전 완료 주를 쓴다. */
+export function weeklyReportText(i: { txs: Tx[]; counts: CashCount[]; today: string }): string {
+  const d = new Date(i.today + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7);
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  const from = iso(d); const e = new Date(d); e.setUTCDate(e.getUTCDate() + 6); const to = iso(e);
+  const p = new Date(d); p.setUTCDate(p.getUTCDate() - 7); const pf = iso(p); const pe = new Date(d); pe.setUTCDate(pe.getUTCDate() - 1); const pt = iso(pe);
+  const sum = (ids: StoreId[], f: string, t: string) => sales(i.txs, ids, f, t).reduce((a, x) => a + x.amount, 0);
+  const vs = (cur: number, prev: number) => (prev > 0 ? ` (전주 대비 ${cur >= prev ? "+" : ""}${Math.round(((cur - prev) / prev) * 1000) / 10}%)` : "");
+  const md = (x: string) => `${Number(x.slice(5, 7))}/${Number(x.slice(8, 10))}`;
+  const ids = STORES.map((s) => s.id);
+  const lines = [`[테이블허브] 주간 요약 ${md(from)}~${md(to)}`, `총매출 ${man(sum(ids, from, to))}원${vs(sum(ids, from, to), sum(ids, pf, pt))}`];
+  for (const s of STORES) { const c = sum([s.id], from, to), pv = sum([s.id], pf, pt); if (c || pv) lines.push(`${s.name} ${man(c)}원${vs(c, pv)}`); }
+  const after = new Date(e); after.setUTCDate(after.getUTCDate() + 1);
+  const miss = missingCloses(i.txs, ids, iso(after), 7);
+  if (miss.length) lines.push("", "매출 미입력", ...miss.map((m) => `- ${STORES.find((s) => s.id === m.storeId)?.name}: ${m.dates.map(md).join(", ")}`));
+  const cash = i.counts.filter((c) => c.date >= from && c.date <= to);
+  if (cash.length) { const off = cash.filter((c) => Math.abs(c.diff) >= CASH_ALERT); const net = cash.reduce((a, c) => a + c.diff, 0); lines.push("", `현금 시재 ${cash.length}회 · 1만원 이상 차액 ${off.length}회 · 합계 ${net > 0 ? "+" : ""}${net.toLocaleString("ko-KR")}원`); }
   return lines.join("\n");
 }

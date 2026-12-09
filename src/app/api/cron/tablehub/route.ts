@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { buildMonthlyReport, buildMorningReport, sendReservationReminders } from "@/tablehub/server/jobs";
+import { buildMonthlyReport, buildMorningReport, buildWeeklyReport, sendReservationReminders } from "@/tablehub/server/jobs";
 import { sendSmsCore } from "@/lib/sms";
 
 export const runtime = "nodejs";
@@ -32,6 +32,12 @@ export async function GET(req: Request) {
       if (hook) await fetch(`https://${hook.split("https://").pop()}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: m.text }) });
     }
   } catch (e) { out.monthlyError = (e as Error).message; }
+  // 월요일: 지난주 요약을 슬랙으로(문자 비용 없음).
+  try {
+    const w = await buildWeeklyReport();
+    const hook = process.env.SLACK_WEBHOOK_TABLEHUB || process.env.SLACK_WEBHOOK_URL;
+    if (w) out.weekly = hook ? (await fetch(`https://${hook.split("https://").pop()}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: w }) })).status : { skipped: "슬랙 웹후크 없음" };
+  } catch (e) { out.weeklyError = (e as Error).message; }
   try { out.reminders = await sendReservationReminders(); } catch (e) { out.remindError = (e as Error).message; }
   return NextResponse.json(out);
 }

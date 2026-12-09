@@ -392,3 +392,44 @@
 .th-dowtable td, .th-dowtable th { white-space:nowrap; }
 .th-pace { margin-top:6px; padding:6px 9px; border-radius:8px; background:var(--warn-bg); color:var(--warn-ink); font-size:12px; line-height:1.45; }
 .th-pace.good { background:var(--good-bg); color:var(--good); }
+
+/* 근무 스케줄 달력 */
+.th-week { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:8px; }
+.th-wday { display:flex; flex-direction:column; gap:6px; align-items:stretch; text-align:left; min-height:190px; padding:10px; border:1px solid var(--line); border-radius:12px; background:transparent; cursor:pointer; }
+.th-wday:hover, .th-month .cell:hover { border-color:var(--hover); }
+.th-wday.today, .th-month .cell.today { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.th-wday .hd { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+.th-wday .hd b { font-size:13px; } .th-wday .hd i { font-style:normal; font-size:18px; font-weight:700; letter-spacing:-0.02em; } .th-wday .hd em { font-style:normal; font-size:11.5px; color:var(--sub); margin-left:auto; }
+.th-wday.we .hd b, .th-month .cell.we .n { color:var(--bad); }
+.th-wday .sg { font-size:11px; padding:2px 7px; border-radius:99px; align-self:flex-start; background:var(--warn-bg); color:var(--warn-ink); }
+.th-wday .sg.down { background:var(--soft); color:var(--sub); }
+.th-wday .list, .th-month .list { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.th-schip { display:flex; flex-direction:column; padding:4px 7px; border-radius:7px; background:var(--soft); border-left:3px solid var(--accent); font-size:12px; line-height:1.3; min-width:0; }
+.th-schip b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .th-schip em { font-style:normal; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.th-schip.t1 { border-left-color:#b8754e; } .th-schip.t2 { border-left-color:#6f8f73; } .th-schip.t3 { border-left-color:#9d8bb0; } .th-schip.t4 { border-left-color:#5b89a6; } .th-schip.t5 { border-left-color:#c2a23c; }
+.th-month .dow, .th-month .row { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; }
+.th-month .dow { font-size:11.5px; color:var(--sub); padding:0 4px 6px; } .th-month .row { margin-bottom:6px; }
+.th-month .cell { display:flex; flex-direction:column; gap:4px; text-align:left; min-height:104px; padding:7px; border:1px solid var(--line); border-radius:10px; background:transparent; cursor:pointer; min-width:0; }
+.th-month .cell.out { opacity:.4; }
+.th-month .n { display:flex; justify-content:space-between; align-items:baseline; font-weight:650; font-size:13px; } .th-month .n em { font-style:normal; font-weight:400; font-size:11px; color:var(--sub); }
+.th-month .th-schip { padding:2px 6px; font-size:11.5px; } .th-month .more { font-size:11px; color:var(--sub); padding-left:4px; }
+.th-dayedit .row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:8px 0; border-bottom:1px solid var(--hair); }
+.th-dayedit label { display:flex; align-items:center; gap:8px; cursor:pointer; } .th-dayedit input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); }
+.th-dayedit .t { display:flex; align-items:center; gap:6px; } .th-dayedit .t .th-input { width:112px; padding:6px 8px; } .th-dayedit .t em { font-style:normal; font-size:12px; color:var(--sub); min-width:34px; text-align:right; }
+@media (max-width:640px) {
+  .th-week { grid-template-columns:1fr; gap:6px; } .th-wday { min-height:0; } .th-wday .list { flex-direction:row; flex-wrap:wrap; } .th-wday .th-schip { flex:0 1 auto; }
+  .th-month .dow, .th-month .row { gap:3px; } .th-month .cell { min-height:62px; padding:4px 3px; border-radius:7px; } .th-month .n { font-size:12px; flex-direction:column; gap:0; } .th-month .n em { font-size:10px; }
+  .th-month .list { display:none; }
+  .th-month .cell:has(.th-schip) { background:var(--soft); }
+}
+@media print { .th-noprint { display:none !important; } .th-sched { border:0; padding:0; } .th-wday, .th-month .cell { break-inside:avoid; } .th-schip { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+
+/* 오늘 마감 */
+.th-closehead { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:12px; }
+.th-closehead.done { border-color:var(--good); } .th-closehead.done h2 { color:var(--good); } .th-closehead.done .th-bar > i { background:var(--good); }
+.th-csteps { display:flex; flex-direction:column; gap:8px; }
+.th-step { display:flex; align-items:center; gap:14px; margin:0; }
+.th-step .no { flex:none; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-weight:700; background:var(--soft); color:var(--sub); }
+.th-step.done .no { background:var(--good-bg); color:var(--good); } .th-step.warn .no { background:var(--bad-bg); color:var(--bad); }
+.th-step .body { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; } .th-step .body span { color:var(--sub); overflow-wrap:anywhere; }
+.th-step.warn .body span { color:var(--bad); } .th-step.skip { opacity:.6; }
