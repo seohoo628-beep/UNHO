@@ -21,7 +21,7 @@ export type Kind =
   | "reservation" | "table"
   | "staff" | "shift" | "attendance"
   | "checkTemplate" | "checkItem"
-  | "content" | "review" | "settings";
+  | "content" | "review" | "settings" | "cashcount";
 
 export interface Base {
   id: string;
@@ -175,9 +175,12 @@ export interface StoreSettings extends Base {
   ownerPhones?: string; // 예약 접수 알림을 받을 대표 번호(쉼표)
 }
 
+/** 일 마감 때 센 금고 현금. expected = 준비금 + 그날 현금 매출, diff = counted − expected. */
+export interface CashCount extends Base { kind: "cashcount"; date: string; float: number; cashSales: number; counted: number; expected: number; diff: number; memo?: string }
+
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
-  | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
+  | CashCount | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
 
 export type Mode = "demo" | "live";
 // master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.

@@ -10,7 +10,8 @@ import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthl
 import { estimateLabor } from "@th/lib/payroll";
 import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
-import type { Attendance, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
+import { cashOff, missingCloses } from "@th/lib/close";
+import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const svg = (d: React.ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -40,6 +41,11 @@ export default function Dashboard() {
     ...detectAlerts(txs, th.storeIds.map(th.settings), th.today, names).filter((a) => a.text.includes("낮음"))];
   const expiring = expiringSoon(th.of<Ingredient>("ingredient"), th.today);
   const low = th.of<Ingredient>("ingredient").filter((i) => i.stock < i.safety);
+
+  const missing = missingCloses(txs, th.storeIds, th.today, 7);
+  const cashBad = th.of<CashCount>("cashcount").filter((c) => c.date >= addDays(th.today, -7) && cashOff(c)).sort((a, b) => b.date.localeCompare(a.date));
+  const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+  const extra = missing.length + cashBad.length;
 
   const chart = dailySales(txs, th.storeIds, addDays(th.today, -6), th.today);
   const peak = Math.max(1, ...chart.map((c) => Math.max(c.sales, c.expense)));
@@ -74,10 +80,16 @@ export default function Dashboard() {
         <div className="th-heroline"><b>{th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
       </div>
 
-      {(alerts.length > 0 || expiring.length > 0 || low.length > 0) && (
+      {(alerts.length > 0 || expiring.length > 0 || low.length > 0 || extra > 0) && (
         <div className="th-card" style={{ marginBottom: 16 }}>
-          <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-tag warn">{alerts.length + (expiring.length ? 1 : 0) + (low.length ? 1 : 0)}건</span></div>
+          <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-tag warn">{alerts.length + extra + (expiring.length ? 1 : 0) + (low.length ? 1 : 0)}건</span></div>
           <div className="th-alerts">
+            {missing.map((m) => (
+              <div key={`miss-${m.storeId}`} className="th-alert"><span>{names[m.storeId]} 매출 미입력 {m.dates.length}일: {m.dates.map(md).join(", ")}</span> <Link href={`/tablehub/ledger?close=${m.dates[m.dates.length - 1]}&store=${m.storeId}`} className="th-strong">마감 입력</Link></div>
+            ))}
+            {cashBad.map((c) => (
+              <div key={c.id} className="th-alert"><span>{names[c.storeId]} {md(c.date)} 현금 {c.diff > 0 ? "남음" : "부족"} {Math.abs(c.diff).toLocaleString("ko-KR")}원{c.memo ? ` · ${c.memo}` : " · 사유 없음"}</span> <Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} className="th-strong">확인</Link></div>
+            ))}
             {alerts.map((a, i) => <div key={i} className="th-alert">{a.text}</div>)}
             {low.length > 0 && <div className="th-alert">안전재고 미만 {low.length}개 품목: {low.slice(0, 4).map((i) => i.name).join(", ")} <Link href="/tablehub/inventory" className="th-strong">발주 제안 보기</Link></div>}
             {expiring.length > 0 && <div className="th-alert">소비기한 3일 이내 {expiring.length}개 품목: {expiring.slice(0, 4).map((i) => i.name).join(", ")}</div>}

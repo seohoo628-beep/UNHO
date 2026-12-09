@@ -2,6 +2,7 @@
 import type { Reservation, StoreSettings, Tx } from "./types";
 import { detectAlerts, man, summarize, targetStatus } from "./finance";
 import { STORES } from "./stores";
+import { missingCloses } from "./close";
 
 export function morningReport(i: { txs: Tx[]; settings: StoreSettings[]; reservations: Reservation[]; yesterday: string; today: string }): string {
   const names = Object.fromEntries(STORES.map((s) => [s.id, s.name]));
@@ -17,6 +18,8 @@ export function morningReport(i: { txs: Tx[]; settings: StoreSettings[]; reserva
   lines.push(`합계 ${man(total)}원`);
   const alerts = detectAlerts(i.txs, i.settings, i.yesterday, names);
   if (alerts.length) lines.push("", "확인 필요", ...alerts.slice(0, 5).map((a) => `- ${a.text}`));
+  const miss = missingCloses(i.txs, STORES.map((s) => s.id), i.today, 3);
+  if (miss.length) lines.push("", "매출 미입력", ...miss.map((m) => `- ${names[m.storeId]}: ${m.dates.map((d) => d.slice(5).replace("-", "/")).join(", ")}`));
   const resv = i.reservations.filter((r) => r.date === i.today && r.status === "확정");
   lines.push("", `오늘 예약 ${resv.length}건 · ${resv.reduce((a, r) => a + (r.party || 0), 0)}명`);
   return lines.join("\n");
