@@ -5,6 +5,7 @@ export const NAV: NavItem[] = [
   { href: "/tablehub", label: "통합 대시보드", short: "대시보드", group: "WORKSPACE" },
   { href: "/tablehub/ledger", label: "매입·매출", group: "WORKSPACE" },
   { href: "/tablehub/pnl", label: "손익·고정비", short: "손익", group: "WORKSPACE" },
+  { href: "/tablehub/analysis", label: "매출 분석", short: "분석", group: "WORKSPACE" },
   { href: "/tablehub/reservations", label: "예약·고객", short: "예약", group: "WORKSPACE" },
   { href: "/tablehub/inventory", label: "식자재·원가", short: "식자재", group: "WORKSPACE" },
   { href: "/tablehub/attendance", label: "현장 근태", short: "근태", group: "TEAM & OPERATIONS" },

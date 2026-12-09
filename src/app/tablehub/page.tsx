@@ -11,6 +11,7 @@ import { estimateLabor } from "@th/lib/payroll";
 import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
 import { cashOff, missingCloses } from "@th/lib/close";
+import { targetPace } from "@th/lib/insight";
 import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
@@ -45,7 +46,8 @@ export default function Dashboard() {
   const missing = missingCloses(txs, th.storeIds, th.today, 7);
   const cashBad = th.of<CashCount>("cashcount").filter((c) => c.date >= addDays(th.today, -7) && cashOff(c)).sort((a, b) => b.date.localeCompare(a.date));
   const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-  const extra = missing.length + cashBad.length;
+  const paceBad = Number(th.today.slice(8, 10)) >= 8 ? th.storeIds.map((s) => ({ s, p: targetPace(txs, s, th.today, th.settings(s).dailyTarget) })).filter((x) => x.p.behind && (x.p.forecast ?? 0) < x.p.monthTarget * 0.9) : [];
+  const extra = missing.length + cashBad.length + paceBad.length;
 
   const chart = dailySales(txs, th.storeIds, addDays(th.today, -6), th.today);
   const peak = Math.max(1, ...chart.map((c) => Math.max(c.sales, c.expense)));
@@ -90,6 +92,7 @@ export default function Dashboard() {
             {cashBad.map((c) => (
               <div key={c.id} className="th-alert"><span>{names[c.storeId]} {md(c.date)} 현금 {c.diff > 0 ? "남음" : "부족"} {Math.abs(c.diff).toLocaleString("ko-KR")}원{c.memo ? ` · ${c.memo}` : " · 사유 없음"}</span> <Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} className="th-strong">확인</Link></div>
             ))}
+            {paceBad.map(({ s, p }) => <div key={`pace-${s}`} className="th-alert"><span>{names[s]} 월 목표 미달 예상: 월말 {man(p.forecast ?? 0)}원 / 목표 {man(p.monthTarget)}원 · 남은 {p.left}일 하루 {man(p.needPerDay)}원 필요</span> <Link href="/tablehub/analysis" className="th-strong">분석</Link></div>)}
             {alerts.map((a, i) => <div key={i} className="th-alert">{a.text}</div>)}
             {low.length > 0 && <div className="th-alert">안전재고 미만 {low.length}개 품목: {low.slice(0, 4).map((i) => i.name).join(", ")} <Link href="/tablehub/inventory" className="th-strong">발주 제안 보기</Link></div>}
             {expiring.length > 0 && <div className="th-alert">소비기한 3일 이내 {expiring.length}개 품목: {expiring.slice(0, 4).map((i) => i.name).join(", ")}</div>}
@@ -157,6 +160,7 @@ export default function Dashboard() {
           {STORES.filter((s) => th.storeIds.includes(s.id)).map((s) => {
             const st = th.settings(s.id);
             const t = targetStatus(txs, s.id, th.today, st.dailyTarget);
+            const pace = targetPace(txs, s.id, th.today, st.dailyTarget);
             const ps = summarize({ txs, fixed: [], from, to, storeIds: [s.id] });
             return (
               <div key={s.id} className="th-card th-store">
@@ -169,7 +173,9 @@ export default function Dashboard() {
                   <>
                     <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between" }}><span>오늘 {t.rate}%</span><span>월 누적 {t.monthRate}%</span></div>
                     <div className={`th-bar${t.rate >= 100 ? " good" : ""}`}><i style={{ width: `${Math.min(100, t.rate)}%` }} /></div>
-                    <div className="th-small th-muted" style={{ marginTop: 4 }}>월말 예상 {man(t.forecast)}원 / 목표 {man(t.monthTarget)}원</div>
+                    <div className="th-small th-muted" style={{ marginTop: 4 }}>월말 예상 {pace.forecast == null ? "—" : `${man(pace.forecast)}원`} / 목표 {man(pace.monthTarget)}원</div>
+                    {pace.behind && <div className="th-pace">이 속도면 목표에 {man(pace.monthTarget - (pace.forecast ?? 0))}원 모자랍니다 · 남은 {pace.left}일 하루 {man(pace.needPerDay)}원 필요</div>}
+                    {!pace.behind && pace.forecast != null && pace.gap === 0 && <div className="th-pace good">이번 달 목표 달성</div>}
                   </>
                 ) : <div className="th-small th-muted" style={{ marginTop: 6 }}>일 매출 목표 미설정</div>}
               </div>

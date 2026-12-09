@@ -5,6 +5,7 @@ import type { Reservation, StoreSettings, Tx } from "../lib/types";
 import { storeName } from "../lib/stores";
 import { todayKst, addDays } from "../lib/finance";
 import { morningReport } from "../lib/report";
+import { monthlyReportText } from "../lib/insight";
 import { loadKinds, toRow } from "./db";
 
 export async function buildMorningReport(): Promise<{ text: string; phones: string[] }> {
@@ -14,6 +15,21 @@ export async function buildMorningReport(): Promise<{ text: string; phones: stri
   const text = morningReport({ txs: recs.filter((r) => r.kind === "tx") as Tx[], settings, reservations: recs.filter((r) => r.kind === "reservation") as Reservation[], yesterday: addDays(today, -1), today });
   const phones = [...new Set(settings.flatMap((s) => (s.reportPhones ?? "").split(/[,\s]+/)).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 9))];
   return { text, phones };
+}
+
+const phonesOf = (settings: StoreSettings[]) => [...new Set(settings.flatMap((s) => (s.reportPhones ?? "").split(/[,\s]+/)).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 9))];
+
+/** 매월 1일: 지난달 마감 요약. 1일이 아니면 null. 수신 번호는 아침 리포트와 같다. */
+export async function buildMonthlyReport(today = todayKst()): Promise<{ text: string; phones: string[]; month: string } | null> {
+  if (today.slice(8, 10) !== "01") return null;
+  const [y, m] = today.split("-").map(Number);
+  const month = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  const [py, pm] = month.split("-").map(Number);
+  const since = pm === 1 ? `${py - 1}-11-01` : pm === 2 ? `${py - 1}-12-01` : `${py}-${String(pm - 2).padStart(2, "0")}-01`; // 전월 비교와 휴무 요일 판단용으로 두 달 더
+  const recs = await loadKinds(["tx", "settings"], since);
+  const txs = (recs.filter((r) => r.kind === "tx") as Tx[]);
+  if (!txs.some((t) => t.type === "매출" && t.date.startsWith(month))) return null;
+  return { text: monthlyReportText({ txs, month, link: `https://unho.vercel.app/tablehub/report?month=${month}` }), phones: phonesOf(recs.filter((r) => r.kind === "settings") as StoreSettings[]), month };
 }
 
 /** 예약 전날 확인 문자(해당 매장이 켠 경우, 연락처가 있는 확정 예약만). */
