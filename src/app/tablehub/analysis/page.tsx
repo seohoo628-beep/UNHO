@@ -1,0 +1,154 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useTh } from "@th/lib/store";
+import { Empty, PageHead, Seg } from "@th/components/ui";
+import { STORES, storeName } from "@th/lib/stores";
+import { addDays, man } from "@th/lib/finance";
+import { cashOff } from "@th/lib/close";
+import { cashSummary, hourlySales, weekdaySales } from "@th/lib/insight";
+import type { CashCount, Tx } from "@th/lib/types";
+
+const won = (n: number) => n.toLocaleString("ko-KR");
+const RANGES = [{ v: "28", l: "최근 4주" }, { v: "56", l: "최근 8주" }, { v: "84", l: "최근 12주" }] as const;
+type Tab = "요일·시간대" | "현금 시재";
+
+export default function Analysis() {
+  const th = useTh();
+  const [tab, setTab] = useState<Tab>("요일·시간대");
+  const [range, setRange] = useState<(typeof RANGES)[number]["v"]>("56");
+  const to = addDays(th.today, -1), from = addDays(th.today, -Number(range));
+  const txs = th.all<Tx>("tx");
+  const stores = STORES.filter((s) => th.storeIds.includes(s.id));
+  const ids = stores.map((s) => s.id);
+
+  const dows = weekdaySales(txs, ids, from, to);
+  const dowPeak = Math.max(1, ...dows.map((d) => d.avg));
+  const open = dows.filter((d) => d.days > 0);
+  const best = open.length ? open.reduce((a, b) => (b.avg > a.avg ? b : a)) : null;
+  const worst = open.length > 1 ? open.reduce((a, b) => (b.avg < a.avg ? b : a)) : null;
+  const hs = hourlySales(txs, ids, from, to);
+  const hourPeak = Math.max(1, ...hs.hours.map((h) => h.total));
+  const top3 = [...hs.hours].sort((a, b) => b.total - a.total).slice(0, 3).filter((h) => h.total > 0);
+  const perStore = stores.map((s) => ({ s, d: weekdaySales(txs, [s.id], from, to) }));
+
+  const counts = th.all<CashCount>("cashcount").filter((c) => ids.includes(c.storeId) && c.date >= from && c.date <= th.today).sort((a, b) => b.date.localeCompare(a.date));
+  const byStore = cashSummary(counts, (c) => c.storeId);
+  const byWho = cashSummary(counts, (c) => c.createdBy || "기록자 미상");
+
+  return (
+    <>
+      <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 현금이 어디서 어긋나는지 봅니다.`}>
+        <Seg value={range} options={RANGES as unknown as { v: typeof range; l: string }[]} onChange={setRange} />
+      </PageHead>
+      <div style={{ marginBottom: 14 }}><Seg value={tab} options={["요일·시간대", "현금 시재"] as const} onChange={setTab} /></div>
+
+      {tab === "요일·시간대" && (
+        <>
+          <div className="th-grid c2">
+            <div className="th-card">
+              <div className="th-cardhead"><div><h2>요일별 평균 매출</h2><div className="th-muted th-small">매출 기록이 있는 날만 평균에 넣습니다</div></div></div>
+              {!open.length ? <div className="th-empty">기간 내 매출이 없습니다</div> : (
+                <>
+                  <div className="th-hbars">
+                    {dows.map((d) => (
+                      <div key={d.dow} className={d === best ? "best" : d === worst ? "worst" : ""}>
+                        <span className="k">{d.dow}</span>
+                        <span className="track"><i style={{ width: `${(d.avg / dowPeak) * 100}%` }} /></span>
+                        <b>{d.days ? `${man(d.avg)}원` : "기록 없음"}</b>
+                        <em>{d.days ? `${d.days}일` : ""}</em>
+                      </div>
+                    ))}
+                  </div>
+                  {best && worst && best !== worst && <p className="th-small th-muted" style={{ marginTop: 10 }}>가장 높은 {best.dow}요일은 가장 낮은 {worst.dow}요일의 {(Math.round((best.avg / Math.max(1, worst.avg)) * 10) / 10).toFixed(1)}배입니다. 근무표 인원을 이 차이에 맞춰 보세요.</p>}
+                </>
+              )}
+            </div>
+            <div className="th-card">
+              <div className="th-cardhead"><div><h2>시간대별 매출</h2><div className="th-muted th-small">시각이 적힌 매출만 집계 · 전체 매출의 {hs.coverage}%</div></div></div>
+              {!hs.hours.length ? (
+                <div className="th-empty">시각이 적힌 매출이 없습니다.<br />포스 연동이나 파일 가져오기로 들어온 매출에는 시각이 붙습니다. <Link href="/tablehub/settings?tab=pos" className="th-strong">포스 연동</Link></div>
+              ) : (
+                <>
+                  <div className="th-hbars hours">
+                    {hs.hours.map((h) => (
+                      <div key={h.hour} className={top3.includes(h) ? "best" : ""}>
+                        <span className="k">{h.hour}시</span>
+                        <span className="track"><i style={{ width: `${(h.total / hourPeak) * 100}%` }} /></span>
+                        <b>{man(h.total)}원</b>
+                        <em>{h.count}건</em>
+                      </div>
+                    ))}
+                  </div>
+                  {hs.coverage < 50 && <p className="th-small th-muted" style={{ marginTop: 10 }}>시각이 있는 매출이 절반에 못 미쳐 참고용입니다. 일 마감으로 적은 매출에는 시각이 없습니다.</p>}
+                </>
+              )}
+            </div>
+          </div>
+
+          {stores.length > 1 && (
+            <div className="th-card">
+              <div className="th-cardhead"><h2>매장 × 요일 평균 매출</h2><span className="th-muted th-small">매장마다 가장 높은 요일을 진하게, 가장 낮은 요일을 붉게 표시</span></div>
+              <div className="th-tablewrap">
+                <table className="th-dowtable">
+                  <thead><tr><th>매장</th>{dows.map((d) => <th key={d.dow} className="num">{d.dow}</th>)}</tr></thead>
+                  <tbody>
+                    {perStore.map(({ s, d }) => {
+                      const on = d.filter((x) => x.days > 0);
+                      const hi = on.length ? Math.max(...on.map((x) => x.avg)) : -1, lo = on.length > 1 ? Math.min(...on.map((x) => x.avg)) : -1;
+                      return <tr key={s.id}><td className="th-strong">{s.name}</td>{d.map((x) => <td key={x.dow} className={`num ${x.days && x.avg === hi ? "th-strong" : ""} ${x.days && x.avg === lo && lo !== hi ? "th-neg" : ""}`}>{x.days ? man(x.avg) : <span className="th-muted">—</span>}</td>)}</tr>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "현금 시재" && (
+        counts.length === 0 ? (
+          <div className="th-card"><Empty>현금 시재 기록이 없습니다.<br />매입·매출의 「일 매출 마감」에서 준비금과 센 금액을 적으면 여기에 쌓입니다.</Empty><div style={{ textAlign: "center", marginTop: 12 }}><Link className="th-btn pri" href={`/tablehub/ledger?close=${th.today}`}>오늘 마감 입력</Link></div></div>
+        ) : (
+          <>
+            <div className="th-grid c2">
+              {[{ title: "매장별", rows: byStore, name: (k: string) => storeName(k as never) }, { title: "기록자별", rows: byWho, name: (k: string) => k }].map((g) => (
+                <div className="th-card" key={g.title}>
+                  <div className="th-cardhead"><h2>{g.title}</h2><span className="th-muted th-small">1만원 이상 차액이 많은 순</span></div>
+                  <div className="th-tablewrap">
+                    <table>
+                      <thead><tr><th>{g.title.replace("별", "")}</th><th className="num">기록</th><th className="num">1만원↑</th><th className="num">부족</th><th className="num">남음</th><th className="num">합계</th></tr></thead>
+                      <tbody>
+                        {g.rows.map((r) => <tr key={r.key}><td className="th-strong">{g.name(r.key)}</td><td className="num">{r.count}</td><td className={`num ${r.off ? "th-neg th-strong" : ""}`}>{r.off}</td><td className="num">{r.short ? `-${won(r.short)}` : "0"}</td><td className="num">{r.over ? `+${won(r.over)}` : "0"}</td><td className={`num ${r.net < 0 ? "th-neg" : ""}`}>{r.net > 0 ? "+" : ""}{won(r.net)}</td></tr>)}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="th-card">
+              <div className="th-cardhead"><h2>기록 내역</h2><span className="th-muted th-small">{counts.length}건</span></div>
+              <div className="th-mcards">
+                {counts.map((c) => (
+                  <Link className="th-mcard th-cmpcard" key={c.id} href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="th-strong">{c.date.slice(5).replace("-", "/")} · {storeName(c.storeId)}</span><b className={cashOff(c) ? "th-neg" : ""}>{c.diff === 0 ? "차액 없음" : `${c.diff > 0 ? "+" : ""}${won(c.diff)}`}</b></div>
+                    <div className="th-muted th-small">센 금액 {won(c.counted)} · 있어야 할 금액 {won(c.expected)}{c.createdBy ? ` · ${c.createdBy}` : ""}{c.memo ? ` · ${c.memo}` : ""}</div>
+                  </Link>
+                ))}
+              </div>
+              <div className="th-tablewrap th-desk">
+                <table>
+                  <thead><tr><th>날짜</th><th>매장</th><th className="num">준비금</th><th className="num">현금 매출</th><th className="num">센 금액</th><th className="num">차액</th><th>기록자</th><th>사유</th></tr></thead>
+                  <tbody>
+                    {counts.map((c) => <tr key={c.id}><td><Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} style={{ textDecoration: "underline" }}>{c.date}</Link></td><td>{storeName(c.storeId)}</td><td className="num">{won(c.float)}</td><td className="num">{won(c.cashSales)}</td><td className="num">{won(c.counted)}</td><td className={`num ${cashOff(c) ? "th-neg th-strong" : ""}`}>{c.diff > 0 ? "+" : ""}{won(c.diff)}</td><td className="th-muted">{c.createdBy ?? ""}</td><td className="th-muted">{c.memo ?? ""}</td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )
+      )}
+    </>
+  );
+}

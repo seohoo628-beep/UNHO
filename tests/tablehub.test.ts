@@ -301,3 +301,47 @@ test("매장 비교: 인건비 기록이 없는(0%) 매장과는 인건비율을
   const r = storeCompare([{ storeId: "black", sum: S(5000, 4.3) }, { storeId: "daewoon", sum: S(3000, 0) }]);
   assert.equal(r[0].worst.includes("laborRate"), false);
 });
+
+import { cashSummary, hourlySales, monthlyReportText, targetPace, weekdaySales } from "../src/tablehub/lib/insight";
+test("매출 분석: 요일 평균은 기록 있는 날만, 시간대는 시각이 있는 매출만", () => {
+  const s = (date: string, amount: number, time?: string): Tx => ({ id: `${date}-${time ?? "x"}-${amount}`, kind: "tx", storeId: "black", date, time, type: "매출", category: "홀", amount });
+  const txs = [s("2026-11-30", 100, "12:10"), s("2026-11-30", 300, "19:40"), s("2026-12-07", 200), s("2026-12-05", 900, "19:05")]; // 11/30·12/7 월, 12/5 토
+  const d = weekdaySales(txs, ["black"], "2026-11-01", "2026-12-08");
+  assert.deepEqual([d[0].dow, d[0].days, d[0].avg], ["월", 2, 300]);
+  assert.deepEqual([d[5].dow, d[5].avg, d[6].days], ["토", 900, 0]);
+  const h = hourlySales(txs, ["black"], "2026-11-01", "2026-12-08");
+  assert.deepEqual(h.hours.map((x) => x.hour), [12, 13, 14, 15, 16, 17, 18, 19]);
+  assert.equal(h.hours[7].total, 1200);
+  assert.equal(h.coverage, 86.7); // 1300 / 1500
+  assert.deepEqual(hourlySales([s("2026-12-07", 200)], ["black"], "2026-12-01", "2026-12-08").hours, []);
+});
+
+test("목표 진행: 어제까지 일평균으로 월말을 예상하고, 남은 날 하루 필요 매출을 낸다", () => {
+  const txs: Tx[] = [];
+  for (let d = 1; d <= 9; d++) txs.push({ id: `p${d}`, kind: "tx", storeId: "black", date: `2026-12-0${d}`, type: "매출", category: "홀", amount: 800000 });
+  const p = targetPace(txs, "black", "2026-12-10", 1000000); // 12월 31일, 9일간 720만
+  assert.equal(p.monthTarget, 31000000);
+  assert.equal(p.forecast, 24800000);
+  assert.equal(p.behind, true);
+  assert.equal(p.left, 22);
+  assert.equal(p.needPerDay, Math.ceil((31000000 - 7200000) / 22));
+  assert.equal(targetPace(txs, "black", "2026-12-01", 1000000).forecast, null); // 1일에는 예상하지 않는다
+  assert.equal(targetPace(txs, "black", "2026-12-10", 800000).behind, false);
+});
+
+test("현금 시재 집계와 월 마감 문자", () => {
+  const a = { [closeKey("홀", "현금")]: 100000 };
+  const cs = [buildCashCount("black", "2026-12-01", a, 0, 85000), buildCashCount("black", "2026-12-02", a, 0, 103000), buildCashCount("daewoon", "2026-12-01", a, 0, 100000)];
+  const r = cashSummary(cs, (c) => c.storeId);
+  assert.deepEqual(r[0], { key: "black", count: 2, off: 1, short: 15000, over: 3000, net: -12000 });
+  const txs: Tx[] = [
+    { id: "a", kind: "tx", storeId: "black", date: "2026-10-10", type: "매출", category: "홀", amount: 1000000 },
+    { id: "b", kind: "tx", storeId: "black", date: "2026-11-10", type: "매출", category: "홀", amount: 1200000 },
+    { id: "c", kind: "tx", storeId: "black", date: "2026-11-11", type: "매입", category: "식자재", amount: 360000 },
+  ];
+  const text = monthlyReportText({ txs, month: "2026-11", link: "https://x/report" });
+  assert.match(text, /11월 마감/);
+  assert.match(text, /총매출 120만원 \(전월 대비 \+20%\)/);
+  assert.match(text, /더블랙 120만원 · 원가율 30%/);
+  assert.match(text, /보고서 https:\/\/x\/report/);
+});
