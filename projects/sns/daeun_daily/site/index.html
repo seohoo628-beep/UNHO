@@ -1,0 +1,200 @@
+<title>대운목장 구도로통닭</title>
+<meta name="claude:search" content="대운목장과 구도로통닭 콜라보 매장의 홈페이지 시안입니다. 1차는 고기, 2차는 밀가루와 튀김 없이 구운 통닭을 한 매장에서 즐기는 구성을 소개합니다. 짙은 와인색 바탕에 매장 고기와 통닭 사진, 노란 포인트로 꾸민 음식점 랜딩 페이지입니다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800;900&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--red:#6b1318;--red2:#4a0c10;--yel:#f6c437;
+--bg:light-dark(#ffffff,#140a0b);--ink:light-dark(#1b1112,#f4ece9);--soft:light-dark(#6b5a5b,#c7b5b2);--line:light-dark(#eadedd,#3a2224);--card:light-dark(#f7f1f0,#21110f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gothic A1","Noto Sans KR",sans-serif;font-weight:900;line-height:1.08;margin:0;letter-spacing:-.02em;word-break:keep-all}
+p{word-break:keep-all}
+img{display:block;width:100%;height:100%;object-fit:cover}
+a{color:inherit}
+.in{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(48px,7vw,104px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--red2);color:#fff;padding-block:14px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--red2);z-index:10}
+header .in{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.logo{font-family:"Gothic A1";font-weight:900;font-size:19px;text-decoration:none;white-space:nowrap}
+.logo span{color:var(--yel)}
+nav{display:flex;gap:22px;font-size:15px;font-weight:500}
+nav a{text-decoration:none;opacity:.85;padding-block:10px}nav a:hover{opacity:1}
+@media(max-width:560px){nav{gap:14px;font-size:14px}}
+
+.hero{background:var(--red);color:#fff;padding-block:0}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero .txt{padding-block:clamp(48px,7vw,96px)}
+.tag{display:inline-block;background:var(--yel);color:#2a0b0d;font-weight:700;font-size:14px;padding:6px 12px;border-radius:999px;margin-bottom:22px}
+.hero h1{font-size:clamp(36px,4.8vw,58px)}
+.hero h1 em{font-style:normal;color:var(--yel)}
+.hero p{font-size:clamp(16px,1.5vw,19px);opacity:.9;max-width:30em;margin:22px 0 32px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;font-weight:700;text-decoration:none;border:2px solid #fff}
+.btn.y{background:var(--yel);border-color:var(--yel);color:#2a0b0d}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:12px;height:clamp(420px,46vw,620px);align-self:stretch;padding-block:28px}
+.pics figure{margin:0;border-radius:18px;overflow:hidden}
+.pics figure:first-child{grid-row:span 2}
+@media(max-width:820px){.hero .in{grid-template-columns:1fr}.hero .txt{padding-bottom:8px}.pics{height:440px;padding-top:0}}
+
+.strip{background:var(--yel);color:#2a0b0d;font-family:"Gothic A1";font-weight:800;font-size:clamp(17px,2vw,22px);padding-block:18px;text-align:center;padding-inline:16px}
+
+.sec-h{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:36px}
+.sec-h h2{font-size:clamp(32px,4.2vw,50px)}
+.sec-h p{color:var(--soft);max-width:34em;margin:0}
+.lbl{font-weight:700;color:var(--red);font-size:15px;margin-bottom:12px;display:block}
+:root[data-theme=dark] .lbl{color:var(--yel)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lbl{color:var(--yel)}}
+
+.meats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.meat{background:var(--card);border-radius:20px;overflow:hidden}
+.meat .ph{aspect-ratio:4/5}
+.meat div.t{padding:20px 22px 24px}
+.meat h3{font-size:24px;margin-bottom:8px}
+.meat p{margin:0;color:var(--soft);font-size:15px}
+@media(max-width:760px){.meats{grid-template-columns:1fr 1fr}.meat:last-child{grid-column:span 2}.meat:last-child .ph{aspect-ratio:16/9}}
+@media(max-width:480px){.meats{grid-template-columns:1fr}.meat:last-child{grid-column:auto}.meat .ph,.meat:last-child .ph{aspect-ratio:4/3}}
+
+.chick{background:var(--red2);color:#fff}
+.chick .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:center}
+.chick .ph{border-radius:22px;overflow:hidden;aspect-ratio:4/5}
+.no{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px}
+.no b{font-family:"Gothic A1";font-weight:900;font-size:clamp(22px,2.6vw,30px);border:3px solid var(--yel);color:var(--yel);padding:8px 18px;border-radius:14px}
+.chick h2{font-size:clamp(34px,4.6vw,56px)}
+.chick h2 em{font-style:normal;color:var(--yel)}
+.chick p{opacity:.88;font-size:17px;max-width:30em}
+.pts{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
+.pts li{display:flex;gap:14px;align-items:baseline;font-size:17px}
+.pts li::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--yel);transform:translateY(-2px)}
+@media(max-width:820px){.chick .in{grid-template-columns:1fr}.chick .ph{aspect-ratio:4/3;order:2}}
+
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:s}
+.step{border-top:4px solid var(--red);padding-top:22px}
+:root[data-theme=dark] .step{border-color:var(--yel)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .step{border-color:var(--yel)}}
+.step small{font-weight:700;color:var(--soft);font-size:14px}
+.step h3{font-size:clamp(24px,2.6vw,30px);margin:6px 0 10px}
+.step p{margin:0;color:var(--soft)}
+@media(max-width:700px){.steps{grid-template-columns:1fr}}
+
+.gal-w{position:relative}
+.gal{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.gal figure{flex:none;width:clamp(220px,26vw,300px);aspect-ratio:9/14;margin:0;border-radius:18px;overflow:hidden;scroll-snap-align:start}
+.arw{display:flex;gap:10px}
+.arw button{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;cursor:pointer}
+.arw button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+
+.info{background:var(--card)}
+.info .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
+.info h2{font-size:clamp(32px,4.2vw,50px);margin-bottom:18px}
+.rows{display:grid;border-top:1px solid var(--line)}
+.rows div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:14px;padding:18px 0;border-bottom:1px solid var(--line);font-size:17px}
+.rows dt{font-weight:700;margin:0}.rows dd{margin:0}
+.tbd{color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.night{border-radius:22px;overflow:hidden;aspect-ratio:4/3}
+@media(max-width:820px){.info .in{grid-template-columns:1fr}}
+
+footer{background:var(--red2);color:#fff;font-size:14px}
+footer .in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;opacity:.85}
+footer.band{padding-block:32px}
+</style>
+
+<header><div class="in">
+<a class="logo" href="#top">대운목장 <span>×</span> 구도로통닭</a>
+<nav><a href="#meat">고기</a><a href="#chicken">통닭</a><a href="#course">즐기는 법</a><a href="#visit">매장 안내</a></nav>
+</div></header>
+
+<section class="band hero" id="top"><div class="in">
+<div class="txt">
+<span class="tag">콜라보 매장 오픈</span>
+<h1>1차는 고기,<br>2차는 <em>안 튀긴 통닭.</em><br>자리 옮길 필요 없이.</h1>
+<p>대운목장의 생고기와 차돌, 구도로통닭의 밀가루·튀김 없는 통닭을 한 테이블에서. 고기로 시작해서 통닭과 맥주로 마무리하는 저녁.</p>
+<div class="btns"><a class="btn y" href="#visit">매장 위치 보기</a><a class="btn" href="#chicken">통닭이 다른 이유</a></div>
+</div>
+<div class="pics">
+<figure><img src="img/p5.jpg" alt="불판 위에 펼친 마블링 좋은 생고기 한 판"></figure>
+<figure><img src="img/p2.jpg" alt="치즈를 올린 구도로통닭 철판 통닭"></figure>
+<figure><img src="img/p1.jpg" alt="구도로통닭 로고가 새겨진 생맥주 잔 두 개"></figure>
+</div>
+</div></section>
+
+<div class="strip">굽는 건 대운목장, 마무리는 구도로통닭</div>
+
+<section class="band" id="meat"><div class="in">
+<div class="sec-h"><div><span class="lbl">1차 · 대운목장</span><h2>불판 위에서 시작합니다</h2></div>
+<p>두툼하게 썬 생고기, 얇게 말아 낸 차돌, 노릇하게 굽는 삼겹. 김치와 함께 불판에서 바로 구워 드립니다.</p></div>
+<div class="meats">
+<article class="meat"><div class="ph"><img src="img/e22.jpg" alt="불판 위 생고기 한 접시"></div><div class="t"><h3>생고기</h3><p>마블링이 고르게 퍼진 생고기를 두툼하게. 겉은 바싹, 속은 촉촉하게 구워 냅니다.</p></div></article>
+<article class="meat"><div class="ph"><img src="img/e11.jpg" alt="동그랗게 말아 담은 차돌"></div><div class="t"><h3>차돌</h3><p>얇게 말아 낸 차돌. 불판에 올리자마자 익어 첫 잔과 가장 잘 맞습니다.</p></div></article>
+<article class="meat"><div class="ph"><img src="img/p6.jpg" alt="둥글게 담은 삼겹살 한 판"></div><div class="t"><h3>삼겹</h3><p>한 판 가득 올린 삼겹을 김치와 함께. 기름에 구운 김치까지 남김없이.</p></div></article>
+</div>
+</div></section>
+
+<section class="band chick" id="chicken"><div class="in">
+<div class="ph"><img src="img/p2.jpg" alt="소스와 치즈를 올린 안 튀긴 통닭"></div>
+<div>
+<div class="no"><b>밀가루 NO</b><b>튀김 NO</b></div>
+<span class="lbl" style="color:var(--yel)">2차 · 구도로통닭</span>
+<h2>건강한데,<br><em>부드럽고 맛있다.</em></h2>
+<p>튀김옷을 입히지 않고, 기름에 튀기지 않았습니다. 그래서 겉은 고소하고 속살은 결대로 부드럽게 찢어집니다. 고기 먹고 난 뒤에도 부담 없이 들어가는 통닭.</p>
+<ul class="pts">
+<li>튀김옷 없이 속살까지 부드럽게</li>
+<li>기름 대신 육즙으로 촉촉하게</li>
+<li>치즈, 양념 소스를 올린 철판 통닭</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="course"><div class="in">
+<div class="sec-h"><div><span class="lbl">즐기는 법</span><h2>한 자리에서 끝나는 저녁</h2></div></div>
+<div class="steps">
+<div class="step"><small>1차</small><h3>고기로 시작</h3><p>생고기, 차돌, 삼겹 중 골라 불판에서 굽습니다.</p></div>
+<div class="step"><small>2차</small><h3>안 튀긴 통닭</h3><p>자리 옮기지 않고 구도로통닭을 주문합니다.</p></div>
+<div class="step"><small>마무리</small><h3>시원한 생맥주</h3><p>구도로통닭 전용 잔에 따른 생맥주로 마무리합니다.</p></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<div class="sec-h"><div><span class="lbl">매장 사진</span><h2>오늘 테이블 위</h2></div>
+<div class="arw"><button id="prev" aria-label="이전 사진">‹</button><button id="next" aria-label="다음 사진">›</button></div></div>
+<div class="gal-w"><div class="gal" id="gal" tabindex="0" aria-label="매장 사진 모음"></div></div>
+</div></section>
+
+<section class="band info" id="visit"><div class="in">
+<div>
+<span class="lbl">매장 안내</span>
+<h2>연중무휴로<br>문을 엽니다</h2>
+<dl class="rows">
+<div><dt>주소</dt><dd>서울 강남구 논현로152길 7<br><span class="tbd">신사 구도로통닭 &amp; 대운목장</span></dd></div>
+<div><dt>영업시간</dt><dd class="tbd">영업시간 입력 예정</dd></div>
+<div><dt>휴무</dt><dd>연중무휴</dd></div>
+<div><dt>예약·문의</dt><dd class="tbd">전화번호 입력 예정</dd></div>
+<div><dt>단체석</dt><dd class="tbd">좌석 수 입력 예정</dd></div>
+</dl>
+<p class="note">회색 항목은 매장 정보를 받는 대로 채웁니다.</p>
+</div>
+<div class="night"><img src="img/e13.jpg" alt="생맥주 잔을 부딪치는 손님들"></div>
+</div></section>
+
+<footer class="band"><div class="in"><span>대운목장 × 구도로통닭</span><span>굽는 건 대운목장, 마무리는 구도로통닭</span></div></footer>
+
+<script>
+{
+const pics=[["p5","생고기 한 판"],["e21","불판 위 삼겹과 김치"],["p2","치즈 통닭"],["e12","생고기와 구운 김치"],["p4","생고기"],["e23","잘 구운 생고기"],["p3","김치와 함께 굽는 삼겹"],["p1","구도로통닭 생맥주"]];
+const g=document.getElementById('gal');
+g.innerHTML=pics.map(([f,a])=>`<figure><img src="img/${f}.jpg" alt="${a}" loading="lazy"></figure>`).join('');
+const go=d=>{const w=g.querySelector('figure').offsetWidth+14;g.scrollBy({left:d*w,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+document.getElementById('prev').onclick=()=>go(-1);
+document.getElementById('next').onclick=()=>go(1);
+g.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}if(e.key==='ArrowRight'){e.preventDefault();go(1)}});
+}
+</script>

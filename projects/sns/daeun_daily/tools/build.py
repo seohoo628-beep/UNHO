@@ -1,0 +1,87 @@
+"""대운목장 매일 릴스 조립기.
+
+사용: python3 -I tools/build.py <epNN 폴더>
+epNN/ep.json 예:
+{
+  "clips": ["c1.mp4", "c2.mp4", "c3.mp4"],          # 5초 클립 3개(480p 그대로)
+  "captions": ["불판 위에 줄 세우고", "겉은 바싹", "속은 촉촉"],
+  "end": ["굽는 건 대운목장", "마무리는 구도로통닭", "밀가루 NO 튀김 NO"],
+  "music": "music.mp3",
+  "out": "대운목장_EP03_통닭_15초.mp4"
+}
+결과: 1080x1920 30fps, 자막(컷마다 한 줄), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
+"""
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+FONT_DIR = os.path.abspath(os.path.join(ROOT, "../../../../.claude/skills/ppt-master/assets/fonts/Pretendard"))
+
+
+def ass_time(t):
+    h, r = divmod(t, 3600)
+    m, s = divmod(r, 60)
+    return f"{int(h)}:{int(m):02d}:{s:05.2f}"
+
+
+def write_ass(path, caps, end, total):
+    head = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,Pretendard ExtraBold,78,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,5,2,2,60,60,560,1
+Style: End,Pretendard ExtraBold,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,0,0,0,0,100,100,0,0,3,18,0,5,60,60,0,1
+Style: Key,Pretendard ExtraBold,70,&H0037C4F6,&H0037C4F6,&H00000000,&HA0000000,0,0,0,0,100,100,0,0,3,14,0,2,60,60,520,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    lines = []
+    seg = 5.0
+    for i, c in enumerate(caps):
+        st, en = i * seg + 0.2, min((i + 1) * seg - 0.1, total - 1.5)
+        if en > st:
+            lines.append(f"Dialogue: 0,{ass_time(st)},{ass_time(en)},Cap,,0,0,0,,{{\\fad(150,150)}}{c}")
+    st = total - 1.5
+    main = "\\N".join(end[:2])
+    lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{{\\fad(200,0)}}{main}")
+    if len(end) > 2:
+        lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},Key,,0,0,0,,{{\\fad(200,0)}}{end[2]}")
+    open(path, "w", encoding="utf-8").write(head + "\n".join(lines) + "\n")
+
+
+def main():
+    ep = os.path.abspath(sys.argv[1])
+    cfg = json.load(open(os.path.join(ep, "ep.json"), encoding="utf-8"))
+    clips = [os.path.join(ep, c) for c in cfg["clips"]]
+    total = 5.0 * len(clips)
+    ass = os.path.join(ep, "subs.ass")
+    write_ass(ass, cfg["captions"], cfg["end"], total)
+    inputs = sum([["-i", c] for c in clips], [])
+    vf = []
+    for i in range(len(clips)):
+        vf.append(f"[{i}:v]trim=0:5,setpts=PTS-STARTPTS,fps=30,scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,"
+                  f"crop=1080:1920,unsharp=5:5:0.5,setsar=1[v{i}]")
+    cat = "".join(f"[v{i}]" for i in range(len(clips)))
+    vf.append(f"{cat}concat=n={len(clips)}:v=1:a=0[vc]")
+    vf.append(f"[vc]ass={ass}:fontsdir={FONT_DIR}[vout]")
+    n = len(clips)
+    music = os.path.join(ep, cfg["music"])
+    af = (f"[{n}:a]atrim=0:{total},asetpts=PTS-STARTPTS,afade=t=out:st={total - 1.2}:d=1.2,"
+          f"loudnorm=I=-15:TP=-2:LRA=11,alimiter=limit=0.8[aout]")
+    out = os.path.join(ep, cfg["out"])
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", music,
+           "-filter_complex", ";".join(vf + [af]), "-map", "[vout]", "-map", "[aout]",
+           "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", str(total), "-movflags", "+faststart", out]
+    subprocess.run(cmd, check=True)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()
