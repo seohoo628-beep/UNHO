@@ -1,7 +1,7 @@
-# 대운목장 & 구도로통닭 신사본점 홈페이지
-# 같은 호스트에 사내 운영 앱이 함께 있으므로, 검색 로봇에는 매장 홈페이지만 열어 둔다.
+# 대운목장 & 구도로통닭 신사본점 홈페이지 (https://daeunmokjang.vercel.app/)
+# 검색 로봇에는 매장 홈페이지만 열어 두고, 사내 운영 앱 경로는 차단한다.
 User-agent: *
-Allow: /daeun-home
+Allow: /
 Disallow: /api/
 Disallow: /auth
 Disallow: /login
@@ -13,4 +13,4 @@ Disallow: /daeun/
 Disallow: /store-manifest/
 Disallow: /icons/
 
-Sitemap: https://unho.vercel.app/sitemap.xml
+Sitemap: https://daeunmokjang.vercel.app/sitemap.xml
