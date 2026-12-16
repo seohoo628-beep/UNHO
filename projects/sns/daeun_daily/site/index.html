@@ -1,4 +1,5 @@
-<title>대운목장 구도로통닭</title>
+<title>대운목장 &amp; 구도로통닭</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:search" content="대운목장과 구도로통닭 콜라보 매장의 홈페이지 시안입니다. 1차는 고기, 2차는 밀가루와 튀김 없이 250도 오븐에서 두 번 구운 통닭을 한 매장에서 즐기는 구성을 소개합니다. 짙은 와인색 바탕에 매장 고기와 통닭 사진, 노란 포인트로 꾸민 음식점 랜딩 페이지입니다.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -116,11 +117,38 @@ nav a{text-decoration:none;opacity:.85;padding-block:10px}nav a:hover{opacity:1}
 footer{background:var(--red2);color:#fff;font-size:14px}
 footer .in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;opacity:.85}
 footer.band{padding-block:32px}
+
+/* mobile */
+.callbar{display:none}
+@media(max-width:760px){
+header{padding-block:10px}
+header .in{gap:6px 16px}
+.logo{font-size:18px}
+nav{width:100%;gap:4px;overflow-x:auto;scrollbar-width:none;margin-inline:-6px;-webkit-overflow-scrolling:touch}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;padding:8px 10px;font-size:14px;border-radius:999px;background:rgba(255,255,255,.08)}
+html{scroll-padding-top:104px}
+.btns .btn{flex:1 1 100%;justify-content:center}
+.btns .btn:nth-child(3){display:none}
+.pics{height:auto;grid-template-columns:1fr 1fr;grid-template-rows:200px 140px;padding-bottom:20px}
+.pics figure:first-child{grid-row:auto;grid-column:span 2}
+.sec-h{margin-bottom:24px}
+.mi{padding:14px 0}
+.rows div{grid-template-columns:5.5em minmax(0,1fr);font-size:16px}
+.rows a{display:inline-block;padding-block:6px}
+.gal figure{width:68vw}
+.arw{display:none}
+.callbar{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--red2);padding:10px max(12px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-right,0px));box-shadow:0 -6px 20px rgba(0,0,0,.25)}
+.cb{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;border:1.5px solid rgba(255,255,255,.6);color:#fff;font-weight:700;font-size:15px;text-decoration:none}
+.cb.y{background:var(--yel);border-color:var(--yel);color:#2a0b0d}
+footer.band{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:380px){.no b{font-size:20px;padding:6px 12px}.hero h1{font-size:32px}}
 </style>
 
 <header><div class="in">
-<a class="logo" href="#top">대운목장 <span>×</span> 구도로통닭</a>
-<nav><a href="#meat">고기</a><a href="#chicken">통닭</a><a href="#course">즐기는 법</a><a href="#visit">매장 안내</a></nav>
+<a class="logo" href="#top">대운목장 <span>&amp;</span> 구도로통닭</a>
+<nav aria-label="주요 메뉴"><a href="#meat">고기</a><a href="#chicken">통닭</a><a href="#gmenu">통닭 메뉴</a><a href="#course">즐기는 법</a><a href="#visit">매장 안내</a></nav>
 </div></header>
 
 <section class="band hero" id="top"><div class="in">
@@ -165,7 +193,7 @@ footer.band{padding-block:32px}
 <div class="mi"><span>새우막장비빔밥</span><span>6,000원</span></div>
 <div class="mi"><span>해장군만두</span><span>8,000원</span></div>
 </div>
-<p class="note">대운목장 메뉴·가격은 네이버 플레이스 기준이며 매장 사정에 따라 바뀔 수 있습니다. 구도로통닭 메뉴는 매장에서 확인해 주세요.</p>
+<p class="note">대운목장 메뉴·가격은 네이버 플레이스 기준이며 매장 사정에 따라 바뀔 수 있습니다. 구도로통닭 메뉴는 아래 통닭 메뉴에서 볼 수 있습니다.</p>
 </div></section>
 
 <section class="band chick" id="chicken"><div class="in">
@@ -182,6 +210,13 @@ footer.band{padding-block:32px}
 <li>치즈, 양념 소스를 올린 철판 통닭</li>
 </ul>
 </div>
+</div></section>
+
+<section class="band" id="gmenu"><div class="in">
+<div class="sec-h"><div><span class="lbl">2차 · 구도로통닭 메뉴</span><h2>통닭은 골라 드세요</h2></div>
+<p>모든 통닭은 밀가루 없이, 튀기지 않고 250도 오븐에서 두 번 굽습니다. 고기 드신 자리에서 그대로 주문하시면 됩니다.</p></div>
+<div class="menu" aria-label="구도로통닭 메뉴"><h3>통닭</h3><div class="mi"><span>오리지널통닭<small>촉촉한 가슴살, 찹쌀 품은 닭과 철판 누룽지, 마늘쫑</small></span><span>22,900원</span></div><div class="mi"><span>양념통닭</span><span>24,900원</span></div><div class="mi"><span>왕갈비통닭</span><span>24,900원</span></div><div class="mi"><span>매콤양념통닭</span><span>24,900원</span></div><div class="mi"><span>통마늘후추통닭</span><span>24,900원</span></div><div class="mi"><span>고추불닭</span><span>24,900원</span></div><div class="mi"><span>달콤마늘통닭</span><span>24,900원</span></div><div class="mi"><span>콘크런치통닭</span><span>25,900원</span></div><div class="mi"><span>매콤바질통닭</span><span>25,900원</span></div><div class="mi"><span>머쉬룸크림통닭</span><span>25,900원</span></div><div class="mi"><span>로제크림통닭</span><span>25,900원</span></div><div class="mi"><span>치즈폭탄통닭<small>100% 자연산 치즈</small></span><span>26,900원</span></div><div class="mi"><span>양념반치즈닭</span><span>26,900원</span></div><div class="mi"><span>매콤반치즈닭</span><span>26,900원</span></div><h3>닭다리순살 구이</h3><div class="mi"><span>닭다리순살 소금구이</span><span>20,900원</span></div><div class="mi"><span>닭다리순살 왕갈비구이</span><span>21,900원</span></div><div class="mi"><span>닭다리순살 고추불닭구이</span><span>22,900원</span></div><h3>안주·피자</h3><div class="mi"><span>골뱅이 듬뿍 쫄면</span><span>25,900원</span></div><div class="mi"><span>辛무뼈닭발 &amp; 주먹밥</span><span>20,900원</span></div><div class="mi"><span>왕새우떡강정 양념 中 (12마리)</span><span>20,900원</span></div><div class="mi"><span>왕새우떡강정 후라이드 中 (12마리)</span><span>20,900원</span></div><div class="mi"><span>고르곤졸라 페스츄리 피자</span><span>17,500원</span></div><div class="mi"><span>불고기 페스츄리 피자</span><span>17,500원</span></div><div class="mi"><span>추억의떡볶이</span><span>7,500원</span></div><div class="mi"><span>부산국제시장떡볶이<small>통가래떡, 꾸덕한 소스</small></span><span>7,500원</span></div><h3>탕</h3><div class="mi"><span>해물짬뽕탕</span><span>18,900원</span></div><div class="mi"><span>해물누룽지탕</span><span>19,900원</span></div><div class="mi"><span>모듬 어묵탕</span><span>17,900원</span></div><div class="mi"><span>빨간 어묵탕</span><span>17,900원</span></div></div>
+<p class="note">구도로통닭 메뉴·가격은 네이버 플레이스(구도로통닭 마포도화점) 기준이며 매장 사정에 따라 다를 수 있습니다.</p>
 </div></section>
 
 <section class="band" id="course"><div class="in">
@@ -215,7 +250,9 @@ footer.band{padding-block:32px}
 <div class="night"><img src="img/e13.jpg" alt="생맥주 잔을 부딪치는 손님들"></div>
 </div></section>
 
-<footer class="band"><div class="in"><span>대운목장 × 구도로통닭</span><span>굽는 건 대운목장, 마무리는 구도로통닭</span></div></footer>
+<footer class="band"><div class="in"><span>대운목장 &amp; 구도로통닭 · 서울 강남구 논현로152길 7 · 02-6052-5424</span><span>굽는 건 대운목장, 마무리는 구도로통닭</span></div></footer>
+
+<div class="callbar" role="navigation" aria-label="빠른 연결"><a class="cb y" href="tel:02-6052-5424">전화 예약</a><a class="cb" href="https://m.place.naver.com/place/1059786655/home" target="_blank" rel="noopener">네이버 예약</a><a class="cb" href="#gmenu">메뉴</a></div>
 
 <script>
 {
