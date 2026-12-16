@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>원해 30초 소개</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+  @font-face { font-family: 'P'; src: url('assets/Pretendard-ExtraBold.otf'); font-weight: 800; }
+  @font-face { font-family: 'P'; src: url('assets/Pretendard-Bold.otf'); font-weight: 700; }
+  @font-face { font-family: 'P'; src: url('assets/Pretendard-SemiBold.otf'); font-weight: 600; }
+  @font-face { font-family: 'P'; src: url('assets/Pretendard-Medium.otf'); font-weight: 500; }
+  :root { --coral:#ff5a4e; --red:#c2281e; --maroon:#3a0d14; --wine:#5a1520; --pink:#fff1ee; --blush:#ffd9d2; --green:#1f9d6b; --ink:#1d1012; --kakao:#FEE500; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #000; }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: 'P', sans-serif; color: var(--ink); letter-spacing: -0.03em; }
+  .scene { position: absolute; inset: 0; visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .c { text-align: center; }
+  .h1 { font-weight: 800; font-size: 112px; line-height: 1.12; }
+  .h2 { font-weight: 800; font-size: 84px; line-height: 1.18; }
+  .sub { font-weight: 600; font-size: 46px; line-height: 1.4; }
+  .em { color: var(--coral); }
+  /* S1 */
+  #s1 { background: var(--maroon); color: #fff; }
+  #s1 .top { position: absolute; top: 230px; width: 100%; }
+  .profile { position: absolute; top: 720px; left: 50%; margin-left: -330px; width: 660px; height: 820px; background: #fff; border-radius: 44px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  .profile .ph { overflow: hidden; height: 560px; background: linear-gradient(160deg,#d9c8c4,#b9a5a1); position: relative; }
+  .profile .ph .head { position: absolute; left: 50%; top: 120px; width: 190px; height: 190px; margin-left: -95px; border-radius: 50%; background: #efe5e2; }
+  .profile .ph .body { position: absolute; left: 50%; top: 330px; width: 380px; height: 300px; margin-left: -190px; border-radius: 190px 190px 0 0; background: #efe5e2; }
+  .profile .info { padding: 36px 44px; color: var(--ink); }
+  .profile .nm { font-weight: 800; font-size: 54px; }
+  .profile .tg { font-weight: 600; font-size: 36px; color: #8a7b78; margin-top: 12px; }
+  .stamp { position: absolute; padding: 14px 34px; border: 8px solid var(--coral); color: var(--coral); background: rgba(58,13,20,.88); border-radius: 18px; font-weight: 800; font-size: 72px; white-space: nowrap; }
+  /* S2 */
+  #s2 { background: #fff; }
+  .strike { position: relative; display: inline-block; }
+  .strike i { position: absolute; left: -12px; right: -12px; top: 52%; height: 16px; background: var(--red); transform-origin: left center; border-radius: 8px; }
+  #s2 .low { margin-top: 90px; color: #8a7b78; }
+  #s2 .h2 { font-size: 108px; }
+  /* S3 */
+  #s3 { background: var(--coral); color: #fff; }
+  #s3 .logo { font-weight: 800; font-size: 300px; line-height: 1; letter-spacing: -0.06em; }
+  #s3 .pre { font-weight: 700; font-size: 60px; margin-bottom: 30px; opacity: .9; }
+  #s3 .tag { margin-top: 70px; font-weight: 800; font-size: 74px; line-height: 1.25; }
+  /* S4 */
+  #s4 { background: var(--pink); justify-content: flex-start; padding-top: 260px; }
+  .rows { margin-top: 110px; display: flex; flex-direction: column; gap: 46px; width: 880px; }
+  .row { display: flex; align-items: center; gap: 40px; background: #fff; border-radius: 36px; padding: 44px 48px; box-shadow: 0 14px 40px rgba(194,40,30,.10); }
+  .chk { flex: none; width: 112px; height: 112px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; }
+  .chk svg { width: 64px; height: 64px; }
+  .row .t { font-weight: 800; font-size: 62px; }
+  .row .d { font-weight: 600; font-size: 38px; color: #8a7b78; margin-top: 8px; }
+  #s4 .done { position: absolute; bottom: 230px; left: 50%; margin-left: -230px; width: 460px; text-align: center; padding: 18px 0; border: 8px solid var(--green); color: var(--green); border-radius: 22px; font-weight: 800; font-size: 76px; background: rgba(255,255,255,.9); }
+  /* S5 */
+  #s5 { background: var(--maroon); color: #fff; }
+  #s5 .num { font-weight: 800; font-size: 330px; line-height: 1; color: var(--coral); letter-spacing: -0.05em; }
+  #s5 .num small { font-size: 140px; color: #fff; margin-left: 10px; }
+  .chips { margin-top: 70px; display: flex; flex-wrap: nowrap; justify-content: center; gap: 16px; width: 1040px; }
+  .chip { padding: 18px 28px; border-radius: 999px; border: 4px solid var(--coral); color: #fff; font-weight: 800; font-size: 44px; white-space: nowrap; background: rgba(255,90,78,.14); }
+  .guar { margin-top: 70px; font-weight: 800; font-size: 72px; color: #fff; }
+  /* S6 */
+  #s6 { background: var(--coral); color: #fff; justify-content: flex-start; padding-top: 170px; }
+  .phone { position: absolute; top: 470px; left: 50%; margin-left: -300px; width: 600px; height: 1160px; border-radius: 76px; background: #1d1012; padding: 22px; box-shadow: 0 40px 90px rgba(58,13,20,.45); }
+  .screen { width: 100%; height: 100%; border-radius: 56px; overflow: hidden; position: relative; background: #fff; }
+  .screen img { position: absolute; left: 0; top: 0; width: 556px; }
+  #s6 .bottom { position: absolute; bottom: 120px; width: 100%; }
+  /* S7 */
+  #s7 { background: #fff; }
+  #s7 .price { margin-top: 70px; font-weight: 800; font-size: 150px; color: var(--coral); letter-spacing: -0.05em; }
+  .pill { display: inline-block; margin-top: 70px; padding: 22px 46px; border-radius: 999px; background: var(--maroon); color: #fff; font-weight: 700; font-size: 44px; }
+  /* S8 */
+  #s8 { background: var(--maroon); color: #fff; }
+  #s8 .logo { font-weight: 800; font-size: 230px; color: var(--coral); letter-spacing: -0.06em; line-height: 1; }
+  .kakao { margin-top: 90px; display: flex; align-items: center; gap: 28px; background: var(--kakao); color: #191919; border-radius: 40px; padding: 36px 56px; }
+  .kakao .b { width: 92px; height: 92px; border-radius: 50%; background: #191919; color: var(--kakao); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 34px; letter-spacing: 0; }
+  .kakao .l { font-weight: 700; font-size: 36px; opacity: .75; }
+  .kakao .id { font-weight: 800; font-size: 70px; letter-spacing: -0.02em; }
+  #s8 .co { margin-top: 60px; font-weight: 700; font-size: 44px; color: var(--blush); }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="root">
+
+  <section class="scene" id="s1">
+    <div class="top c"><div class="h1 a1">소개팅 앱 프로필,</div><div class="h1 a1"><span class="em">믿으세요?</span></div></div>
+    <div class="profile a1p"><div class="ph"><div class="body"></div><div class="head"></div></div>
+      <div class="info"><div class="nm">지민, 31</div><div class="tg">대기업 · 미혼 · 강남</div></div></div>
+    <div class="stamp st" style="top:880px; left:150px;">사진이 다름</div>
+    <div class="stamp st" style="top:1130px; left:420px;">알고 보니 기혼</div>
+    <div class="stamp st" style="top:1380px; left:200px;">직업은 거짓</div>
+  </section>
+
+  <section class="scene" id="s2">
+    <div class="c"><div class="h2 a2">결혼정보회사는</div><div class="h2 a2">가입비만 <span class="strike">수백만 원<i></i></span></div>
+    <div class="sub low">앱은 불안하고, 결정사는 부담되고</div></div>
+  </section>
+
+  <section class="scene" id="s3">
+    <div class="c"><div class="pre a3">그 사이를 채운 소개팅</div><div class="logo a3l">원해</div>
+    <div class="tag a3">확인된 사람만,<br>한 번에 한 명.</div></div>
+  </section>
+
+  <section class="scene" id="s4">
+    <div class="c h2 a4">소개 전에<br><span class="em">서류로 3번</span> 확인</div>
+    <div class="rows">
+      <div class="row r"><div class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="t">본인 확인</div><div class="d">휴대폰 인증 + 영상 인터뷰</div></div></div>
+      <div class="row r"><div class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="t">미혼 확인</div><div class="d">혼인관계증명서</div></div></div>
+      <div class="row r"><div class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="t">재직 확인</div><div class="d">재직증명서 · 건강보험 자격</div></div></div>
+    </div>
+    <div class="done">검증 완료</div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="c"><div class="sub a5" style="color:#fff;font-size:58px;font-weight:800;">이미 검증된 남녀 회원</div>
+    <div class="num a5n"><span id="cnt">0</span><small>명</small></div>
+    <div class="chips"><span class="chip">승무원</span><span class="chip">미스코리아</span><span class="chip">전문직</span><span class="chip">사업가</span></div>
+    <div class="guar a5g">엄선된 퀄리티 매칭 <span class="em">보장</span></div></div>
+  </section>
+
+  <section class="scene" id="s6">
+    <div class="c h2 a6">매니저가 직접 고른<br>단 한 사람</div>
+    <div class="phone a6p"><div class="screen"><img id="site" src="assets/site_full.jpg"></div></div>
+    <div class="bottom c sub a6" style="font-weight:800;">양쪽 모두 수락해야 성사</div>
+  </section>
+
+  <section class="scene" id="s7">
+    <div class="c"><div class="h1 a7">가입비 없이</div>
+    <div class="price a7">만남 1회 25만원~</div>
+    <div class="pill a7">만날 때만 결제 · 상대가 거절하면 차감 없음</div></div>
+  </section>
+
+  <section class="scene" id="s8">
+    <div class="c"><div class="sub a8" style="font-weight:800;font-size:60px;">진지한 연애는</div><div class="logo a8l">원해</div>
+    <div class="kakao a8k"><div class="b">TALK</div><div style="text-align:left"><div class="l">카카오톡 문의</div><div class="id">stylechoi628</div></div></div>
+    <div class="co a8">운호컴퍼니 · 최운호</div></div>
+  </section>
+
+  <div class="flash" id="flash"></div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+const S = [['#s1',0,3.2],['#s2',3.2,6.0],['#s3',6.0,9.0],['#s4',9.0,15.0],['#s5',15.0,19.0],['#s6',19.0,23.5],['#s7',23.5,26.5],['#s8',26.5,30.0]];
+S.forEach(([id,a,b]) => { tl.set(id,{visibility:'visible'},a); if (b<30) tl.set(id,{visibility:'hidden'},b); });
+// 컷마다 짧은 플래시
+S.slice(1).forEach(([,a]) => tl.fromTo('#flash',{opacity:.55},{opacity:0,duration:.18,ease:'power2.out',immediateRender:false},a));
+const pop = (sel,at,st=.12) => tl.from(sel,{y:60,opacity:0,scale:.92,duration:.38,ease:'back.out(2.2)',stagger:st},at);
+// S1
+pop('#s1 .a1',.1,.22);
+tl.from('#s1 .a1p',{y:200,opacity:0,duration:.45,ease:'power3.out'},.35);
+tl.from('#s1 .st',{scale:2.6,opacity:0,rotation:-14,duration:.22,ease:'power4.in',stagger:.42},1.0);
+tl.to('#s1 .profile',{x:-14,duration:.05,yoyo:true,repeat:5,ease:'none'},1.22);
+tl.to('#s1 .profile',{x:14,duration:.05,yoyo:true,repeat:5,ease:'none'},1.64);
+tl.set('#s1 .st',{rotation:(i)=>[-8,6,-5][i]},1.0+.22*1);
+// S2
+pop('#s2 .a2',3.3,.25);
+tl.from('#s2 .strike i',{scaleX:0,duration:.3,ease:'power3.out'},4.55);
+tl.from('#s2 .low',{opacity:0,y:30,duration:.35},4.9);
+// S3
+tl.from('#s3 .pre',{opacity:0,y:30,duration:.3},6.05);
+tl.from('#s3 .a3l',{scale:1.8,opacity:0,duration:.42,ease:'power4.out'},6.35);
+tl.from('#s3 .tag',{opacity:0,y:50,duration:.4,ease:'power3.out'},7.0);
+tl.to('#s3 .a3l',{scale:1.04,duration:2.0,ease:'none'},6.8);
+// S4
+pop('#s4 .a4',9.1);
+tl.from('#s4 .r',{x:-120,opacity:0,duration:.4,ease:'power3.out',stagger:1.25},9.7);
+tl.from('#s4 .chk',{scale:0,duration:.35,ease:'back.out(3)',stagger:1.25},9.95);
+tl.from('#s4 .done',{scale:2.4,opacity:0,rotation:-10,duration:.24,ease:'power4.in'},13.4);
+tl.set('#s4 .done',{rotation:-6},13.64);
+// S5
+pop('#s5 .a5',15.1);
+tl.from('#s5 .chip',{scale:0,opacity:0,duration:.28,ease:'back.out(2.6)',stagger:.22},16.9);
+tl.from('#s5 .a5g',{opacity:0,y:40,duration:.35,ease:'power3.out'},17.95);
+tl.from('#s5 .a5n',{scale:.6,opacity:0,duration:.4,ease:'back.out(2)'},15.3);
+const c={v:0}; tl.to(c,{v:3000,duration:1.7,ease:'power3.out',onUpdate:()=>{document.getElementById('cnt').textContent=Math.round(c.v).toLocaleString('en-US');}},15.4);
+tl.fromTo('#s5 .a5n',{scale:1},{immediateRender:false,scale:1.08,duration:.12,yoyo:true,repeat:1,ease:'power2.out'},17.1);
+// S6
+pop('#s6 .a6',19.1);
+tl.from('#s6 .a6p',{y:500,duration:.55,ease:'power3.out'},19.25);
+tl.to('#site',{y:-2600,duration:3.6,ease:'power1.inOut'},19.8);
+tl.from('#s6 .bottom',{opacity:0,y:40,duration:.35},21.0);
+// S7
+pop('#s7 .a7',23.6,.45);
+// S8
+pop('#s8 .a8',26.6,.9);
+tl.from('#s8 .a8l',{scale:1.7,opacity:0,duration:.4,ease:'power4.out'},26.85);
+tl.from('#s8 .a8k',{y:120,opacity:0,duration:.45,ease:'back.out(1.8)'},27.4);
+tl.fromTo('#s8 .a8k',{scale:1},{immediateRender:false,scale:1.05,duration:.35,yoyo:true,repeat:3,ease:'sine.inOut'},28.2);
+tl.set({}, {}, 30);
+window.tl = tl;
+</script>
+</body>
+</html>
