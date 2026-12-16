@@ -46,7 +46,11 @@ export async function middleware(request: NextRequest) {
       url.pathname = "/daeun-home/index.html";
       return NextResponse.rewrite(url);
     }
-    if (p.startsWith("/daeun-home")) return NextResponse.next();
+    // 매장 홈페이지 자체 경로와 검색 로봇용 파일(robots.txt·sitemap.xml)은 그대로 내보낸다.
+    // (검색엔진이 robots.txt·sitemap.xml을 못 받으면 색인·수집 요청이 막힌다.)
+    if (p.startsWith("/daeun-home") || p === "/robots.txt" || p === "/sitemap.xml" || p === "/favicon.ico") {
+      return NextResponse.next();
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
