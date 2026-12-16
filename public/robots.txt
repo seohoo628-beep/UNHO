@@ -1,0 +1,16 @@
+# 대운목장 & 구도로통닭 신사본점 홈페이지
+# 같은 호스트에 사내 운영 앱이 함께 있으므로, 검색 로봇에는 매장 홈페이지만 열어 둔다.
+User-agent: *
+Allow: /daeun-home
+Disallow: /api/
+Disallow: /auth
+Disallow: /login
+Disallow: /logout
+Disallow: /portal
+Disallow: /partner
+Disallow: /print
+Disallow: /daeun/
+Disallow: /store-manifest/
+Disallow: /icons/
+
+Sitemap: https://unho.vercel.app/sitemap.xml
