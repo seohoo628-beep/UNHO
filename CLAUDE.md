@@ -22,6 +22,8 @@ for the main SVG family and the shared SVG steps that explicitly invoke it.
 
 > **영상(릴스) 제작 요청**: 별도 지시가 없으면 [`projects/sns/릴스_제작_가이드.md`](projects/sns/릴스_제작_가이드.md)의 감성·소재·자막·음악 기준을 기본값으로 따른다(대표 지시 2026-11-26).
 
+> **영상 스타일 따라 하기**: "이 영상 스타일 따라 해줘"류 요청은 `.claude/skills/copy-video-style`(claude-copy-style, MIT)을 쓴다. 화면 글자는 한국어로, 한글 폰트는 Google Fonts의 Noto Sans KR을 받아 쓰고, 스타일 카드도 한국어로 쓴다. 예시 영상 주제는 대표 브랜드(대운목장·구도로통닭·주당의비결 등)로 잡는다. 결과물은 `projects/sns/copy-style/<이름>/`에 둔다(대표 지시 2026-12-16).
+
 > **릴스 분석·기획 요청**: 레퍼런스 릴스 분석이나 릴스 대본 작성은 [`projects/sns/릴스_분석_기획_가이드.md`](projects/sns/릴스_분석_기획_가이드.md)를 따른다(대표 지시 2026-11-29). 영상은 ffmpeg로 컷 검출·컨택트시트·자막 크롭·30fps 분해를 해서 읽고, 대본 → 연출 → 반응 → 생산 순으로 진행하며, 산출물은 풀 리포트 → 대본 → 캡션 → 비주얼 지시 → DM 자료 메모 순이다. 원본의 과장·숫자는 복사하지 않는다. 대표 문체 규칙 파일(`projects/sns/my_voice.md`)은 대표 대본 3~5개를 받으면 만든다.
 
 > **@choiunho_ 릴스 자동화**: 매일 릴스 제작·전달은 [`projects/sns/fnb_reels/릴스_자동화_운영.md`](projects/sns/fnb_reels/릴스_자동화_운영.md)를 따른다(대표 지시 2026-11-30). 주 1회 대표 녹음 → 편별 자동 분할·말하는 영상·자막 조립 → 슬랙 #릴스-업로드(C0CMR73V7PX)에 영상·캡션 업로드 → 매일 08:37 오늘 편 푸시, 게시는 대표가 직접. 댓글·DM 자동 응답은 매니챗([`매니챗_자동응답_설정.md`](projects/sns/fnb_reels/매니챗_자동응답_설정.md)). 대표 얼굴 영상에는 대표 실제 녹음만 쓰고, 인스타에는 로그인·게시·응답하지 않는다.
