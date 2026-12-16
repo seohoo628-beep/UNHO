@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- 대운목장 & 구도로통닭 예시: 신사 고깃집 방문 숏폼 스타일. 규칙: 시간 요소는 .clip, 움직이는 건 .in 자식, 랜덤·타이머 금지. -->
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>example</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+  @font-face { font-family: 'NotoKR'; src: url('assets/fonts/NotoSansKR-Black.ttf') format('truetype'); font-weight: 900; }
+  :root {
+    --bg: #1E1316; --ink: #FFFFFF; --stroke: #000000; --accent: #FFE11A; --warm: #AF7948;
+    --head: 'NotoKR', sans-serif;
+    --u: calc(1920px / 1080);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); font-family: var(--head); color: var(--ink); }
+  .fill { position: absolute; inset: 0; }
+  .shot .in { position: absolute; inset: 0; }
+  .shot .label { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font: 900 calc(18 * var(--u)) var(--head); letter-spacing: 0.18em; color: rgba(255,255,255,0.35); }
+  .t { font-weight: 900; -webkit-text-stroke: calc(4 * var(--u)) var(--stroke); paint-order: stroke fill; letter-spacing: -0.01em; text-shadow: 0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,0.45); }
+  .cap { display: flex; justify-content: center; align-items: flex-start; padding-top: calc(500 * var(--u)); }
+  .cap .in { font: 900 calc(36 * var(--u)) var(--head); -webkit-text-stroke: calc(4.5 * var(--u)) var(--stroke); paint-order: stroke fill; text-shadow: 0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,0.45); white-space: nowrap; }
+  #price { display: flex; justify-content: center; align-items: flex-start; padding-top: calc(345 * var(--u)); }
+  #price .in { text-align: center; font: 900 calc(30 * var(--u)) var(--head); line-height: 1.25; -webkit-text-stroke: calc(4 * var(--u)) var(--stroke); paint-order: stroke fill; }
+  .react { display: flex; justify-content: flex-end; align-items: flex-start; padding: calc(205 * var(--u)) calc(40 * var(--u)) 0 0; }
+  .react .in { font: 900 calc(48 * var(--u)) var(--head); color: var(--accent); -webkit-text-stroke: calc(5 * var(--u)) var(--stroke); paint-order: stroke fill; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="example" data-width="1080" data-height="1920" data-fps="30" data-rate="30" data-start="0" data-duration="15.000" data-shape="vertical">
+  <div class="clip fill shot" data-start="0" data-duration="2.50" data-track-index="0" style="z-index:0">
+    <div class="in" style="background: radial-gradient(circle at 50% 38%, #d9a25a55 0, #d9a25a00 calc(420 * var(--u))), linear-gradient(180deg, #3a2a22 0%, #1a1210 100%);"><div class="label">매장 영상 자리 · 간판</div></div>
+  </div>
+  <div class="clip fill shot" data-start="2.5" data-duration="1.60" data-track-index="0" style="z-index:0">
+    <div class="in" style="background: radial-gradient(circle at 50% 38%, #c86f4a55 0, #c86f4a00 calc(420 * var(--u))), linear-gradient(180deg, #5a3a2c 0%, #2a1a16 100%);"><div class="label">매장 영상 자리 · 실내 90석</div></div>
+  </div>
+  <div class="clip fill shot" data-start="4.1" data-duration="2.40" data-track-index="0" style="z-index:0">
+    <div class="in" style="background: radial-gradient(circle at 50% 38%, #b8743c55 0, #b8743c00 calc(420 * var(--u))), linear-gradient(180deg, #4a3226 0%, #20140f 100%);"><div class="label">매장 영상 자리 · 좌석·불판</div></div>
+  </div>
+  <div class="clip fill shot" data-start="6.5" data-duration="3.20" data-track-index="0" style="z-index:0">
+    <div class="in" style="background: radial-gradient(circle at 50% 38%, #e07a6a55 0, #e07a6a00 calc(420 * var(--u))), linear-gradient(180deg, #7a3b34 0%, #2c1412 100%);"><div class="label">매장 영상 자리 · 고기 한 판</div></div>
+  </div>
+  <div class="clip fill shot" data-start="9.7" data-duration="3.20" data-track-index="0" style="z-index:0">
+    <div class="in" style="background: radial-gradient(circle at 50% 38%, #e0a84a55 0, #e0a84a00 calc(420 * var(--u))), linear-gradient(180deg, #6a4a24 0%, #2a1c0e 100%);"><div class="label">매장 영상 자리 · 통닭</div></div>
+  </div>
+  <div class="clip fill shot" data-start="12.9" data-duration="2.10" data-track-index="0" style="z-index:0">
+    <div class="in" style="background: radial-gradient(circle at 50% 38%, #d8c06a55 0, #d8c06a00 calc(420 * var(--u))), linear-gradient(180deg, #3e3a2a 0%, #1a1812 100%);"><div class="label">매장 영상 자리 · 건배</div></div>
+  </div>
+
+  <div id="price" class="clip fill" data-start="7.3" data-duration="2.40" data-track-index="1" style="z-index:5"><div class="in">대운한판 4~5인<br>179,000원</div></div>
+  <div id="r1" class="clip fill react" data-start="4.1" data-duration="1.60" data-track-index="3" style="z-index:7"><div class="in">자리 넉넉!</div></div>
+  <div id="r2" class="clip fill react" data-start="11.3" data-duration="1.60" data-track-index="3" style="z-index:7"><div class="in">이게 통닭이라고?</div></div>
+  <div class="clip fill cap" data-start="0.0" data-duration="0.90" data-track-index="2" style="z-index:6"><div class="in">신사동 골목에</div></div>
+  <div class="clip fill cap" data-start="0.9" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">고기 먹고</div></div>
+  <div class="clip fill cap" data-start="1.7" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">통닭까지 되는 집</div></div>
+  <div class="clip fill cap" data-start="2.5" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">대운목장</div></div>
+  <div class="clip fill cap" data-start="3.3" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">다녀왔는데요</div></div>
+  <div class="clip fill cap" data-start="4.1" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">90석이라</div></div>
+  <div class="clip fill cap" data-start="4.9" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">회식 자리로</div></div>
+  <div class="clip fill cap" data-start="5.7" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">딱이고요</div></div>
+  <div class="clip fill cap" data-start="6.5" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">고기는</div></div>
+  <div class="clip fill cap" data-start="7.3" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">한 판으로 나오는데</div></div>
+  <div class="clip fill cap" data-start="8.1" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">네 가지 부위가</div></div>
+  <div class="clip fill cap" data-start="8.9" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">1kg 넘게</div></div>
+  <div class="clip fill cap" data-start="9.7" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">2차는</div></div>
+  <div class="clip fill cap" data-start="10.5" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">같은 자리에서</div></div>
+  <div class="clip fill cap" data-start="11.3" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">안 튀긴 통닭</div></div>
+  <div class="clip fill cap" data-start="12.1" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">밀가루도 튀김도 없이</div></div>
+  <div class="clip fill cap" data-start="12.9" data-duration="0.80" data-track-index="2" style="z-index:6"><div class="in">오븐에 두 번</div></div>
+  <div class="clip fill cap" data-start="13.7" data-duration="1.30" data-track-index="2" style="z-index:6"><div class="in">연말 회식 추천드립니다</div></div>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  // 자막·가격·리액션은 모두 하드컷(움직임 없음). 화면만 아주 느리게 손떨림처럼 밀린다.
+  document.querySelectorAll('.shot .in').forEach((el, i) => {
+    const clip = el.parentElement, a = parseFloat(clip.dataset.start), d = parseFloat(clip.dataset.duration);
+    tl.fromTo(el, { scale: 1.0, x: 0 }, { scale: 1.04, x: (i % 2 ? -14 : 14), duration: d, ease: 'none' }, a);
+  });
+  window.__timelines = window.__timelines || {};
+  window.__timelines['example'] = tl;
+</script>
+</body>
+</html>
