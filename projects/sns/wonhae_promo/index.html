@@ -63,7 +63,12 @@
   .phone { position: absolute; top: 470px; left: 50%; margin-left: -300px; width: 600px; height: 1160px; border-radius: 76px; background: #1d1012; padding: 22px; box-shadow: 0 40px 90px rgba(58,13,20,.45); }
   .screen { width: 100%; height: 100%; border-radius: 56px; overflow: hidden; position: relative; background: #fff; }
   .screen img { position: absolute; left: 0; top: 0; width: 556px; }
-  #s6 .bottom { position: absolute; bottom: 120px; width: 100%; }
+  .live { position: absolute; inset: 0; width: 1080px; height: 1920px; object-fit: cover; }
+  #s6a { color: #fff; }
+  .shade-top { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(29,16,18,.72) 0%, rgba(29,16,18,.2) 34%, rgba(29,16,18,0) 55%); }
+  .shade-all { position: absolute; inset: 0; background: rgba(42,9,14,.66); }
+  #s6a .h2 { text-shadow: 0 4px 24px rgba(0,0,0,.35); }
+  #s6a .em { color: #ffb3a8; }
   /* S7 */
   #s7 { background: #fff; }
   #s7 .price { margin-top: 70px; font-weight: 800; font-size: 150px; color: var(--coral); letter-spacing: -0.05em; }
@@ -118,10 +123,15 @@
     <div class="guar a5g">엄선된 퀄리티 매칭 <span class="em">보장</span></div></div>
   </section>
 
+  <section class="scene" id="s6a">
+    <img class="live" id="liveA" src="live/a/0001.jpg">
+    <div class="shade-top"></div>
+    <div class="c h2 a6a" style="position:absolute;top:200px;width:100%;">매니저가 직접 고른<br><span class="em">단 한 사람</span></div>
+  </section>
+
   <section class="scene" id="s6">
-    <div class="c h2 a6">매니저가 직접 고른<br>단 한 사람</div>
+    <div class="c h2 a6">양쪽 모두 수락해야<br>만남이 성사돼요</div>
     <div class="phone a6p"><div class="screen"><img id="site" src="assets/site_full.jpg"></div></div>
-    <div class="bottom c sub a6" style="font-weight:800;">양쪽 모두 수락해야 성사</div>
   </section>
 
   <section class="scene" id="s7">
@@ -131,7 +141,8 @@
   </section>
 
   <section class="scene" id="s8">
-    <div class="c"><div class="sub a8" style="font-weight:800;font-size:60px;">진지한 연애는</div><div class="logo a8l">원해</div>
+    <img class="live" id="liveB" src="live/b/0001.jpg"><div class="shade-all"></div>
+    <div class="c" style="position:relative;"><div class="sub a8" style="font-weight:800;font-size:60px;">진지한 연애는</div><div class="logo a8l">원해</div>
     <div class="kakao a8k"><div class="b">TALK</div><div style="text-align:left"><div class="l">카카오톡 문의</div><div class="id">stylechoi628</div></div></div>
     <div class="co a8">운호컴퍼니 · 최운호</div></div>
   </section>
@@ -140,7 +151,7 @@
 </div>
 <script>
 const tl = gsap.timeline({ paused: true });
-const S = [['#s1',0,3.2],['#s2',3.2,6.0],['#s3',6.0,9.0],['#s4',9.0,15.0],['#s5',15.0,19.0],['#s6',19.0,23.5],['#s7',23.5,26.5],['#s8',26.5,30.0]];
+const S = [['#s1',0,3.2],['#s2',3.2,6.0],['#s3',6.0,9.0],['#s4',9.0,15.0],['#s5',15.0,19.0],['#s6a',19.0,21.6],['#s6',21.6,23.5],['#s7',23.5,26.5],['#s8',26.5,30.0]];
 S.forEach(([id,a,b]) => { tl.set(id,{visibility:'visible'},a); if (b<30) tl.set(id,{visibility:'hidden'},b); });
 // 컷마다 짧은 플래시
 S.slice(1).forEach(([,a]) => tl.fromTo('#flash',{opacity:.55},{opacity:0,duration:.18,ease:'power2.out',immediateRender:false},a));
@@ -175,10 +186,10 @@ tl.from('#s5 .a5n',{scale:.6,opacity:0,duration:.4,ease:'back.out(2)'},15.3);
 const c={v:0}; tl.to(c,{v:3000,duration:1.7,ease:'power3.out',onUpdate:()=>{document.getElementById('cnt').textContent=Math.round(c.v).toLocaleString('en-US');}},15.4);
 tl.fromTo('#s5 .a5n',{scale:1},{immediateRender:false,scale:1.08,duration:.12,yoyo:true,repeat:1,ease:'power2.out'},17.1);
 // S6
-pop('#s6 .a6',19.1);
-tl.from('#s6 .a6p',{y:500,duration:.55,ease:'power3.out'},19.25);
-tl.to('#site',{y:-2600,duration:3.6,ease:'power1.inOut'},19.8);
-tl.from('#s6 .bottom',{opacity:0,y:40,duration:.35},21.0);
+pop('#s6a .a6a',19.15);
+pop('#s6 .a6',21.65);
+tl.from('#s6 .a6p',{y:500,duration:.45,ease:'power3.out'},21.7);
+tl.to('#site',{y:-1900,duration:1.7,ease:'power1.inOut'},21.85);
 // S7
 pop('#s7 .a7',23.6,.45);
 // S8
@@ -188,6 +199,11 @@ tl.from('#s8 .a8k',{y:120,opacity:0,duration:.45,ease:'back.out(1.8)'},27.4);
 tl.fromTo('#s8 .a8k',{scale:1},{immediateRender:false,scale:1.05,duration:.35,yoyo:true,repeat:3,ease:'sine.inOut'},28.2);
 tl.set({}, {}, 30);
 window.tl = tl;
+// 실사 컷: 시간에 맞는 프레임 이미지로 교체 (A 19.0~21.6s, B 26.5~30s)
+const LIVE=[['liveA',19.0,21.6,0.6,'live/a/'],['liveB',26.5,30.0,0.5,'live/b/']];
+window.syncLive = t => Promise.all(LIVE.map(([id,a,b,off,dir])=>{ if(t<a||t>=b) return 1; const el=document.getElementById(id);
+  const n=Math.min(Math.floor((t-a+off)*30)+1, 150); const src=dir+String(n).padStart(4,'0')+'.jpg';
+  if(!el.src.endsWith(src)){ el.src=src; return el.decode().catch(()=>1);} return 1; }));
 </script>
 </body>
 </html>
