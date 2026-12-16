@@ -36,7 +36,22 @@ export async function middleware(request: NextRequest) {
   // host 의 첫 라벨(서브도메인)에 fnb / dining 이 포함되면 해당 매장 전용 origin 으로 본다.
   // 사용자가 어떤 이름(fnb.*, unho-fnb.*, dining-unho.* 등)을 붙였든 폭넓게 매칭한다.
   // 메인 도메인 라벨("unho")·프리뷰 호스트에는 fnb/dining 이 없으므로 안전하다.
-  const hostLabel = (request.headers.get("host") || "").toLowerCase().split(":")[0].split(".")[0];
+  const hostName = (request.headers.get("host") || "").toLowerCase().split(":")[0];
+  // 대운목장 & 구도로통닭 매장 홈페이지 전용 도메인(daeunmokjang.*): 루트를 정적 홈페이지로 보여 준다.
+  // "daeun" 라벨 판정(매장 운영 플랫폼)보다 먼저 확인해야 한다.
+  if (hostName.includes("daeunmokjang")) {
+    const p = request.nextUrl.pathname;
+    if (p === "/" || p === "/index.html") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/daeun-home/index.html";
+      return NextResponse.rewrite(url);
+    }
+    if (p.startsWith("/daeun-home")) return NextResponse.next();
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    return NextResponse.redirect(url);
+  }
+  const hostLabel = hostName.split(".")[0];
   const subPrefix =
     hostLabel.includes("fnb") ? "/fnb" :
     // 신미집·대운목장은 각각 전용 경로(/sinmi·/daeun)로 분리되어 있다.
