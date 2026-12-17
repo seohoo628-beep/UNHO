@@ -46,9 +46,26 @@ export async function middleware(request: NextRequest) {
       url.pathname = "/daeun-home/index.html";
       return NextResponse.rewrite(url);
     }
-    // 매장 홈페이지 자체 경로와 검색 로봇용 파일(robots.txt·sitemap.xml)은 그대로 내보낸다.
+    // 구도로통닭 신사본점 전용 랜딩(정적, public/gudoro). /gudoro/index.html 직접 접근은 /gudoro 로 301 정리.
+    if (p === "/gudoro") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/gudoro/index.html";
+      return NextResponse.rewrite(url);
+    }
+    if (p === "/gudoro/index.html") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/gudoro";
+      return NextResponse.redirect(url, 301);
+    }
+    // 중복 URL 정리: /daeun-home, /daeun-home/index.html → / 로 301 (이미지 등 /daeun-home/ 하위 자산은 통과).
+    if (p === "/daeun-home" || p === "/daeun-home/" || p === "/daeun-home/index.html") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      return NextResponse.redirect(url, 301);
+    }
+    // 매장 홈페이지 자체 경로와 검색 로봇용 파일(robots.txt·sitemap.xml), 구도로통닭 랜딩은 그대로 내보낸다.
     // (검색엔진이 robots.txt·sitemap.xml을 못 받으면 색인·수집 요청이 막힌다.)
-    if (p.startsWith("/daeun-home") || p === "/robots.txt" || p === "/sitemap.xml" || p === "/favicon.ico") {
+    if (p.startsWith("/daeun-home/") || p.startsWith("/gudoro/") || p === "/robots.txt" || p === "/sitemap.xml" || p === "/favicon.ico") {
       return NextResponse.next();
     }
     const url = request.nextUrl.clone();
@@ -124,6 +141,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/dining") || // 다이닝(신미집·대운목장) 통합 플랫폼: 로그인 없이 공개 접근
     path.startsWith("/sinmi") || // 신미집 전용 플랫폼: 로그인 없이 공개 접근
     path.startsWith("/daeun") || // 대운목장 전용 플랫폼: 로그인 없이 공개 접근
+    path.startsWith("/gudoro") || // 구도로통닭 신사본점 전용 랜딩(정적): 로그인 없이 공개 접근
     path.startsWith("/commerce-interview") || // 커머스 마케팅 플랜(정적 계산기): 로그인 없이 공개 접근
     // 플랜 저장소는 라우트 핸들러가 직접 세션·역할을 확인하고 JSON 401 을 돌려준다.
     // 미들웨어가 /login 으로 307 시키면 화면이 응답을 JSON 으로 못 읽어 오류로 보인다.

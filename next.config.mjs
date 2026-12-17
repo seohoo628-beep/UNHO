@@ -11,6 +11,8 @@ const nextConfig = {
       { source: "/commerce-interview", destination: "/commerce-interview/index.html" },
       // 대운목장 & 구도로통닭 매장 홈페이지(정적, public/daeun-home). /daeun 은 매장 운영 플랫폼이라 경로를 분리.
       { source: "/daeun-home", destination: "/daeun-home/index.html" },
+      // 구도로통닭 신사본점 전용 랜딩(정적, public/gudoro).
+      { source: "/gudoro", destination: "/gudoro/index.html" },
     ];
   },
   // 명함 OCR은 축소한 이미지를 base64로 서버액션에 전달 → 기본 1MB 한도 상향.
