@@ -17,6 +17,21 @@ const nextConfig = {
       { source: "/card", destination: "/card/index.html" },
     ];
   },
+  // 디지털 명함의 '연락처 바로 저장' 파일은 내려받을 때 '최운호_연락처.vcf' 이름으로 저장되게 한다.
+  async headers() {
+    return [
+      {
+        source: "/card/unho-contact.vcf",
+        headers: [
+          {
+            key: "Content-Disposition",
+            value:
+              "attachment; filename=\"unho-contact.vcf\"; filename*=UTF-8''%EC%B5%9C%EC%9A%B4%ED%98%B8_%EC%97%B0%EB%9D%BD%EC%B2%98.vcf",
+          },
+        ],
+      },
+    ];
+  },
   // 명함 OCR은 축소한 이미지를 base64로 서버액션에 전달 → 기본 1MB 한도 상향.
   experimental: {
     serverActions: { bodySizeLimit: "8mb" },
