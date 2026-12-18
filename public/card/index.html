@@ -144,6 +144,27 @@ button,input,textarea{font:inherit;color:inherit}
 .btn.vcf-cta:hover{background:linear-gradient(180deg,#1B2634 0%,#0E151E 100%);border-color:var(--gold-soft)}
 .btn.vcf-cta svg{width:19px;height:19px;stroke:var(--gold-soft);stroke-width:1.9}
 .btn.vcf-cta .vcf-ext{color:var(--gold-soft)}
+.btn.kakao-cta{
+  min-height:60px;padding:11px 12px;gap:11px;
+  font-size:16.5px;font-weight:700;letter-spacing:-.01em;line-height:1.3;
+  background:linear-gradient(180deg,#18212C 0%,#0B1118 100%);
+  border:1.5px solid var(--gold);color:var(--ivory);
+  box-shadow:0 14px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.btn.kakao-cta:hover{background:linear-gradient(180deg,#202B38 0%,#0E151E 100%);border-color:var(--gold-soft)}
+.btn.kakao-cta .kakao-ico{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:rgba(200,168,108,.14);border:1px solid rgba(200,168,108,.5);
+}
+.btn.kakao-cta .kakao-ico svg{width:19px;height:19px;fill:var(--gold-soft);stroke:none}
+.btn.kakao-cta .kakao-id{color:var(--gold-soft)}
+.btn.kakao-cta > span:last-child{text-wrap:balance}
+.kakao-note{
+  margin:10px 0 0;padding:10px 12px;
+  border:1px solid rgba(200,168,108,.26);border-radius:var(--r);
+  background:rgba(200,168,108,.06);
+  font-size:12px;line-height:1.6;color:var(--ivory-soft);text-align:center;
+}
 .onetime .tip{margin:11px 0 0;font-size:11px;line-height:1.55;color:var(--muted);text-align:center}
 
 /* optional contact form (collapsible) */
@@ -264,6 +285,9 @@ form{display:grid;gap:12px}
 
 @media (max-width:430px){
   .btn.primary.sms-cta{font-size:16px;gap:8px;padding:10px 8px}
+  .btn.kakao-cta{font-size:15.5px;gap:9px;padding:11px 8px}
+  .btn.kakao-cta .kakao-ico{width:32px;height:32px}
+  .btn.kakao-cta .kakao-ico svg{width:18px;height:18px}
   .btn.vcf-cta{font-size:14.5px;gap:8px;padding:10px 8px}
 }
 @media (max-width:360px){
@@ -273,6 +297,7 @@ form{display:grid;gap:12px}
   .onetime{padding:18px 14px 16px}
   .btn.hero{font-size:14.5px}
   .btn.primary.sms-cta{font-size:15.5px;gap:8px;padding:10px 10px}
+  .btn.kakao-cta{font-size:15px;gap:8px;padding:10px 10px}
   .btn.vcf-cta{font-size:14.5px;gap:8px;padding:10px 10px}
   .connect-toggle{padding:14px 13px}
   .connect-panel{padding:2px 13px 16px}
@@ -321,6 +346,10 @@ form{display:grid;gap:12px}
       <span class="label">INSTAGRAM</span>
       <span class="value"><a href="https://www.instagram.com/unho628/" target="_blank" rel="noopener" data-ig-link>@unho628</a><span class="dot">·</span><span class="sub">instagram.com/unho628</span></span>
     </div>
+    <div class="row">
+      <span class="label">KAKAO</span>
+      <span class="value">stylechoi628</span>
+    </div>
   </section>
 
   <section class="ig-cta" id="ig-cta" aria-label="인스타그램 팔로우">
@@ -335,12 +364,21 @@ form{display:grid;gap:12px}
   <section class="onetime" id="onetime" aria-labelledby="onetime-title">
     <p class="kicker">ONE TOUCH</p>
     <h2 id="onetime-title">1초 만에 연락하기</h2>
-    <p class="lead">입력 없이 버튼 한 번으로, 대표님께 문자를 보내거나 대표님 연락처를 바로 저장할 수 있습니다.</p>
+    <p class="lead">입력 없이 버튼 한 번으로, 대표님께 문자를 보내거나 카카오톡 친구 추가 ID를 복사하고 대표님 연락처를 바로 저장할 수 있습니다.</p>
     <div class="onetime-actions">
       <a class="btn primary hero sms-cta" id="sms-cta" href="sms:01088619468?body=%EC%95%88%EB%85%95%ED%95%98%EC%84%B8%EC%9A%94%2C%20%EC%B5%9C%EC%9A%B4%ED%98%B8%20%EB%8C%80%ED%91%9C%EB%8B%98%20%EB%AA%85%ED%95%A8%20%EB%B3%B4%EA%B3%A0%20%EC%97%B0%EB%9D%BD%EB%93%9C%EB%A6%BD%EB%8B%88%EB%8B%A4!%20(%5B%EC%86%8C%EC%86%8D%2F%EC%9D%B4%EB%A6%84%5D)" data-sms-link>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.3c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"/></svg>
         <span>대표님께 1초 만에 문자 보내기</span>
       </a>
+      <div class="kakao-wrap">
+        <button type="button" class="btn kakao-cta" id="kakao-cta">
+          <span class="kakao-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 4C7.6 4 4 6.9 4 10.5c0 2.1 1.3 4 3.3 5.2L6.4 18.6c-.1.4.3.7.6.5l3.3-2.3c.5.1 1.1.2 1.7.2 4.4 0 8-2.9 8-6.5S16.4 4 12 4z"/></svg>
+          </span>
+          <span>카카오톡 친구 추가 (ID: <span class="kakao-id">stylechoi628</span>)</span>
+        </button>
+        <p class="kakao-note" id="kakao-note" role="status" aria-live="polite" hidden>아이디 stylechoi628 이 복사되었습니다. 카카오톡 &gt; 친구추가 &gt; ID로 추가에 붙여넣어 주세요.</p>
+      </div>
       <a class="btn vcf-cta" id="vcf-cta" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
         <span>대표님 연락처(<span class="vcf-ext">.vcf</span>) 바로 저장하기</span>
@@ -650,6 +688,80 @@ form{display:grid;gap:12px}
   var igLinks = document.querySelectorAll('a[data-ig-link]');
   for (var i = 0; i < igLinks.length; i++) {
     igLinks[i].addEventListener('click', openInstagram);
+  }
+
+  // 카카오톡 친구 추가: 버튼 한 번으로 ID를 클립보드에 복사하고 안내 문구를 띄운다.
+  // 모바일(Android/iOS)에서는 카카오톡 앱 실행을 시도하고, 데스크톱·미설치 환경에서는 복사와 안내만 깔끔히 남긴다.
+  var KAKAO_ID = 'stylechoi628';
+  var kakaoBtn = document.getElementById('kakao-cta');
+  var kakaoNote = document.getElementById('kakao-note');
+
+  function legacyCopyKakaoId() {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = KAKAO_ID;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      ta.style.fontSize = '16px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, KAKAO_ID.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function copyKakaoId() {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        return navigator.clipboard.writeText(KAKAO_ID).then(function () { return true; }, legacyCopyKakaoId);
+      } catch (err) {
+        return Promise.resolve(legacyCopyKakaoId());
+      }
+    }
+    return Promise.resolve(legacyCopyKakaoId());
+  }
+
+  function tryOpenKakaoTalk() {
+    var ua = navigator.userAgent || '';
+    var isAndroid = /Android/i.test(ua);
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    if (!isAndroid && !isIOS) return;
+    try {
+      if (isAndroid) {
+        window.location.href = 'intent://launch#Intent;package=com.kakao.talk;scheme=kakaotalk;end';
+      } else {
+        window.location.href = 'kakaotalk://';
+      }
+    } catch (err) {
+      // 미설치·차단 환경에서도 복사·안내에는 영향이 없도록 조용히 무시한다.
+    }
+  }
+
+  if (kakaoBtn) {
+    kakaoBtn.addEventListener('click', function () {
+      if (kakaoNote) kakaoNote.hidden = false;
+      var launched = false;
+      function launchOnce() {
+        if (launched) return;
+        launched = true;
+        tryOpenKakaoTalk();
+      }
+      var copyResult = copyKakaoId();
+      if (copyResult && typeof copyResult.then === 'function') {
+        copyResult.then(launchOnce, launchOnce);
+        setTimeout(launchOnce, 400);
+      } else {
+        launchOnce();
+      }
+    });
   }
 })();
 </script>
