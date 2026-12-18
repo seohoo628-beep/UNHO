@@ -20,14 +20,14 @@ const nextConfig = {
   // 디지털 명함의 연락처(.vcf)는 파일로 강제 다운로드하지 않고 브라우저·OS 연락처 앱에서 inline으로 바로 열리게 한다.
   async headers() {
     return [
-      // 정적 명함 페이지는 엣지 캐시를 30초만 두고(백그라운드 재검증 60초), 브라우저는 매번 재검증한다.
-      // HTML을 고쳐 배포하면 모바일에서도 곧바로 새 버전이 내려오도록 캐시를 짧게 유지한다.
+      // 정적 명함 페이지는 엣지 캐시를 24시간 고정(백그라운드 재검증 7일), 브라우저는 매번 재검증한다.
+      // QR로 자주 열리는 공개 정적 페이지라 CDN 히트율을 높인다.
       {
         source: "/card",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
+            value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
           },
         ],
       },
@@ -36,7 +36,7 @@ const nextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
+            value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
           },
         ],
       },
