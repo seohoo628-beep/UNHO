@@ -692,17 +692,17 @@ form{display:grid;gap:12px}
   }
 
   // 카카오톡 친구 바로 추가: 버튼 한 번으로 카카오톡 앱의 친구추가 화면이 바로 뜨게 한다.
-  // qr.kakao.com 공식 페이지가 내려주는 리다이렉트 스크립트(2026-12-18 직접 확인)를 그대로 쓴다.
-  //   Android → intent://viewer?#Intent;scheme=kakaotalkqrcode%3A%2F%2FPIGnRXgvmqfI31gtrc5a5dmpGaA-;...
+  //   Android → 표준 Intent URI: intent://<host>#Intent;scheme=kakaotalkqrcode;package=com.kakao.talk;S.browser_fallback_url=...;end
   //   iOS     → kakaotalkqrcode://PIGnRXgvmqfI31gtrc5a5dmpGaA-
-  // 이전에는 target="_blank" 새 창으로 qr.kakao.com을 열었는데, 새 창은 사용자 제스처가 없는 탭이라
-  // 모바일 브라우저가 그 안의 intent/커스텀 스킴 전환을 차단해 친구추가 화면이 뜨지 않았다.
-  // 지금은 현재 탭에서 클릭 즉시 OS로 넘긴다. 데스크톱은 qr.kakao.com이 카카오 서비스 안내로 보내므로 새 창으로 연다.
+  // qr.kakao.com의 Android용 리다이렉트 스크립트는 scheme 값에 '%3A%2F%2F토큰'과 action=SEND를 넣은
+  // 비표준 형태라 Chrome이 intent URI로 인식하지 않고 무시할 수 있었다. scheme에는 순수 스킴명만 넣고
+  // 데이터(토큰)는 host 자리에 둔다 → kakaotalkqrcode://PIGnRXgvmqfI31gtrc5a5dmpGaA-
+  // (카카오톡의 FindFriendByQrCodeId 필터가 VIEW + kakaotalkqrcode 스킴을 받는다.)
+  // 현재 탭에서 클릭 즉시 OS로 넘긴다. 데스크톱은 qr.kakao.com이 카카오 서비스 안내로 보내므로 새 창으로 연다.
   var KAKAO_FALLBACK_URL = 'https://qr.kakao.com/talk/PIGnRXgvmqfI31gtrc5a5dmpGaA-';
   var KAKAO_ANDROID_INTENT =
-    'intent://viewer?#Intent;scheme=kakaotalkqrcode%3A%2F%2FPIGnRXgvmqfI31gtrc5a5dmpGaA-;' +
-    'action=android.intent.action.SEND;category=android.intent.category.BROWSABLE;' +
-    'package=com.kakao.talk;S.browser_fallback_url=' + encodeURIComponent(KAKAO_FALLBACK_URL) + ';end;';
+    'intent://PIGnRXgvmqfI31gtrc5a5dmpGaA-#Intent;scheme=kakaotalkqrcode;package=com.kakao.talk;' +
+    'S.browser_fallback_url=' + encodeURIComponent(KAKAO_FALLBACK_URL) + ';end';
   var KAKAO_IOS_SCHEME = 'kakaotalkqrcode://PIGnRXgvmqfI31gtrc5a5dmpGaA-';
   var KAKAO_ID = 'stylechoi628';
   var kakaoLink = document.getElementById('kakao-cta');
