@@ -13,6 +13,8 @@ const nextConfig = {
       { source: "/daeun-home", destination: "/daeun-home/index.html" },
       // 구도로통닭 신사본점 전용 랜딩(정적, public/gudoro).
       { source: "/gudoro", destination: "/gudoro/index.html" },
+      // 최운호 대표 디지털 명함(정적, public/card).
+      { source: "/card", destination: "/card/index.html" },
     ];
   },
   // 명함 OCR은 축소한 이미지를 base64로 서버액션에 전달 → 기본 1MB 한도 상향.
