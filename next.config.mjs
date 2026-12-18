@@ -17,7 +17,7 @@ const nextConfig = {
       { source: "/card", destination: "/card/index.html" },
     ];
   },
-  // 디지털 명함의 '연락처 바로 저장' 파일은 내려받을 때 '최운호_연락처.vcf' 이름으로 저장되게 한다.
+  // 디지털 명함의 연락처(.vcf)는 파일로 강제 다운로드하지 않고 브라우저·OS 연락처 앱에서 inline으로 바로 열리게 한다.
   async headers() {
     return [
       // 정적 명함 페이지는 엣지 캐시를 30초만 두고(백그라운드 재검증 60초), 브라우저는 매번 재검증한다.
@@ -44,9 +44,12 @@ const nextConfig = {
         source: "/card/unho-contact.vcf",
         headers: [
           {
+            key: "Content-Type",
+            value: "text/vcard; charset=utf-8",
+          },
+          {
             key: "Content-Disposition",
-            value:
-              "attachment; filename=\"unho-contact.vcf\"; filename*=UTF-8''%EC%B5%9C%EC%9A%B4%ED%98%B8_%EC%97%B0%EB%9D%BD%EC%B2%98.vcf",
+            value: 'inline; filename="unho-contact.vcf"',
           },
         ],
       },

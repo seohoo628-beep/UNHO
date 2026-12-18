@@ -373,7 +373,7 @@ form{display:grid;gap:12px}
           <span class="kakao-label"><span>카카오톡 친구 바로 추가</span> <span>(<span class="kakao-id">stylechoi628</span>)</span></span>
         </a>
       </div>
-      <a class="btn vcf-cta" id="vcf-cta" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
+      <a class="btn vcf-cta" id="vcf-cta" href="/card/unho-contact.vcf" type="text/vcard">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
         <span>대표님 연락처(<span class="vcf-ext">.vcf</span>) 바로 저장하기</span>
       </a>
@@ -442,7 +442,7 @@ form{display:grid;gap:12px}
           </span>
           <span>인스타그램(@unho628) 팔로우하기</span>
         </a>
-        <a class="btn" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
+        <a class="btn" href="/card/unho-contact.vcf" type="text/vcard">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
           연락처 파일 다시 받기
         </a>
@@ -475,17 +475,17 @@ form{display:grid;gap:12px}
   var smsLinks = document.querySelectorAll('a[data-sms-link]');
 
   var VCF_URL = '/card/unho-contact.vcf';
-  var VCF_NAME = '최운호_연락처.vcf';
   var LABEL_IDLE = '연락처 남기고 대표님 번호 저장하기';
   var LABEL_BUSY = '전달 중…';
   var pending = false;
 
-  // 연락처(.vcf) 저장 시작. 사용자 클릭(제스처) 안에서 동기 호출해 다운로드 차단을 피한다.
+  // 연락처(.vcf) 바로 열기. 내려받기 지정 없이 링크로 이동해야
+  // 서버의 inline 응답을 브라우저가 그대로 열어 OS 연락처 화면으로 넘긴다.
+  // 사용자 클릭(제스처) 안에서 동기 호출해 이동이 차단되지 않게 한다.
   function saveContactFile() {
     try {
       var a = document.createElement('a');
       a.href = VCF_URL;
-      a.download = VCF_NAME;
       a.rel = 'noopener';
       a.style.display = 'none';
       document.body.appendChild(a);
@@ -564,10 +564,7 @@ form{display:grid;gap:12px}
       return;
     }
 
-    // 1) 사용자 제스처 컨텍스트가 살아 있는 지금, 대표님 연락처(.vcf) 저장을 즉시 시작한다.
-    var saved = saveContactFile();
-
-    // 2) 이어서 상대방 연락처를 대표님께 전달한다.
+    // 1) 상대방 연락처를 대표님께 전달한다. 이어서 .vcf로 화면이 넘어가도 요청이 끊기지 않게 keepalive.
     pending = true;
     submitBtn.disabled = true;
     submitLabel.textContent = LABEL_BUSY;
@@ -575,7 +572,7 @@ form{display:grid;gap:12px}
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 12000);
 
-    fetch('/api/contact', {
+    var sending = fetch('/api/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -584,8 +581,14 @@ form{display:grid;gap:12px}
         memo: memoInput.value.trim(),
         website: document.getElementById('website').value
       }),
-      signal: ctrl.signal
-    })
+      signal: ctrl.signal,
+      keepalive: true
+    });
+
+    // 2) 사용자 제스처 컨텍스트가 살아 있는 지금, 대표님 연락처(.vcf)를 바로 열어 OS 연락처 화면으로 넘긴다.
+    var saved = saveContactFile();
+
+    sending
       .then(function (res) {
         return res.json().catch(function () { return null; }).then(function (data) {
           return { res: res, data: data };
@@ -615,6 +618,14 @@ form{display:grid;gap:12px}
         submitBtn.disabled = false;
         submitLabel.textContent = LABEL_IDLE;
       });
+  });
+
+  // .vcf가 열리며 화면이 넘어갔다가 뒤로 돌아온 경우(bfcache 복원), 전송 버튼이 잠긴 채 남지 않게 푼다.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    pending = false;
+    submitBtn.disabled = false;
+    submitLabel.textContent = LABEL_IDLE;
   });
 
   // 문자 1초 보내기: 받는 사람과 문구를 미리 채운 채 문자 앱을 연다.
