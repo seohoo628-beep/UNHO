@@ -20,6 +20,26 @@ const nextConfig = {
   // 디지털 명함의 '연락처 바로 저장' 파일은 내려받을 때 '최운호_연락처.vcf' 이름으로 저장되게 한다.
   async headers() {
     return [
+      // 정적 명함 페이지는 CDN(서울 icn1 엣지)에 오래 캐시하고, 브라우저는 매번 재검증한다.
+      // QR 첫 스캔·재방문 모두 엣지 HIT로 바로 응답한다.
+      {
+        source: "/card",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/card/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
       {
         source: "/card/unho-contact.vcf",
         headers: [

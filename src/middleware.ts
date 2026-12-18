@@ -72,6 +72,13 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/";
     return NextResponse.redirect(url);
   }
+  // 최운호 대표 디지털 명함(정적 public/card)은 누구나 QR로 바로 여는 공개 정적 페이지다.
+  // Supabase 세션 클라이언트를 만들기 전에 즉시 통과시켜, 세션 조회·네트워크 지연이 페이지 로딩을 막지 않게 한다.
+  const cardPath = request.nextUrl.pathname;
+  if (cardPath === "/card" || cardPath.startsWith("/card/")) {
+    return NextResponse.next();
+  }
+
   const hostLabel = hostName.split(".")[0];
   const subPrefix =
     hostLabel.includes("fnb") ? "/fnb" :
