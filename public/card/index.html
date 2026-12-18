@@ -710,6 +710,15 @@ form{display:grid;gap:12px}
       kakaoLink.setAttribute('rel', 'noopener');
     }
   }
+
+  // 대표님 연락처(.vcf) 바로 저장: Android는 연락처 앱(또는 vCard 뷰어)을 바로 호출하는 Intent URI로 연결한다.
+  // iOS·데스크톱은 기존 /card/unho-contact.vcf(inline) 링크를 그대로 쓴다.
+  // Intent를 받을 앱이 없거나 Chrome이 막으면 S.browser_fallback_url로 같은 .vcf를 연다.
+  var VCF_ANDROID_INTENT = 'intent://unho.vercel.app/card/unho-contact.vcf#Intent;scheme=https;action=android.intent.action.VIEW;type=text/vcard;S.browser_fallback_url=https%3A%2F%2Funho.vercel.app%2Fcard%2Funho-contact.vcf;end';
+  var vcfCta = document.getElementById('vcf-cta');
+  if (vcfCta && /Android/i.test(navigator.userAgent || '')) {
+    vcfCta.setAttribute('href', VCF_ANDROID_INTENT);
+  }
 })();
 </script>
 </body>
