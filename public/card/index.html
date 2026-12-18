@@ -160,12 +160,6 @@ button,input,textarea{font:inherit;color:inherit}
 .btn.kakao-cta .kakao-id{color:var(--gold-soft)}
 .btn.kakao-cta .kakao-label{text-wrap:balance}
 .btn.kakao-cta .kakao-label > span{white-space:nowrap}
-.kakao-note{
-  margin:10px 0 0;padding:10px 12px;
-  border:1px solid rgba(200,168,108,.26);border-radius:var(--r);
-  background:rgba(200,168,108,.06);
-  font-size:12px;line-height:1.6;color:var(--ivory-soft);text-align:center;
-}
 .onetime .tip{margin:11px 0 0;font-size:11px;line-height:1.55;color:var(--muted);text-align:center}
 
 /* optional contact form (collapsible) */
@@ -378,7 +372,6 @@ form{display:grid;gap:12px}
           </span>
           <span class="kakao-label"><span>카카오톡 친구 바로 추가</span> <span>(<span class="kakao-id">stylechoi628</span>)</span></span>
         </a>
-        <p class="kakao-note" id="kakao-note" role="status" aria-live="polite" hidden>아이디 stylechoi628 이 복사되었습니다. 카카오톡 &gt; 친구추가 &gt; ID로 추가에 붙여넣어 주세요.</p>
       </div>
       <a class="btn vcf-cta" id="vcf-cta" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
@@ -691,124 +684,21 @@ form{display:grid;gap:12px}
     igLinks[i].addEventListener('click', openInstagram);
   }
 
-  // 카카오톡 친구 바로 추가: 버튼 한 번으로 카카오톡 앱의 친구추가 화면이 바로 뜨게 한다.
-  //   Android → 표준 Intent URI: intent://<host>#Intent;scheme=kakaotalkqrcode;package=com.kakao.talk;S.browser_fallback_url=...;end
-  //   iOS     → kakaotalkqrcode://PIGnRXgvmqfI31gtrc5a5dmpGaA-
-  // qr.kakao.com의 Android용 리다이렉트 스크립트는 scheme 값에 '%3A%2F%2F토큰'과 action=SEND를 넣은
-  // 비표준 형태라 Chrome이 intent URI로 인식하지 않고 무시할 수 있었다. scheme에는 순수 스킴명만 넣고
-  // 데이터(토큰)는 host 자리에 둔다 → kakaotalkqrcode://PIGnRXgvmqfI31gtrc5a5dmpGaA-
-  // (카카오톡의 FindFriendByQrCodeId 필터가 VIEW + kakaotalkqrcode 스킴을 받는다.)
-  // 현재 탭에서 클릭 즉시 OS로 넘긴다. 데스크톱은 qr.kakao.com이 카카오 서비스 안내로 보내므로 새 창으로 연다.
-  var KAKAO_FALLBACK_URL = 'https://qr.kakao.com/talk/PIGnRXgvmqfI31gtrc5a5dmpGaA-';
-  var KAKAO_ANDROID_INTENT =
-    'intent://PIGnRXgvmqfI31gtrc5a5dmpGaA-#Intent;scheme=kakaotalkqrcode;package=com.kakao.talk;' +
-    'S.browser_fallback_url=' + encodeURIComponent(KAKAO_FALLBACK_URL) + ';end';
-  var KAKAO_IOS_SCHEME = 'kakaotalkqrcode://PIGnRXgvmqfI31gtrc5a5dmpGaA-';
-  var KAKAO_ID = 'stylechoi628';
+  // 카카오톡 친구 바로 추가: 링크는 순수 HTML로 카카오 공식 QR 엔드포인트에 고정한다.
+  // qr.kakao.com이 Android/iOS별 앱 전환 스크립트를 직접 실행하므로 클릭 JS·딥링크 재작성·
+  // 클립보드 복사 없이 현재 창에서 그대로 이동한다. 데스크톱에서만 새 창으로 연다.
   var kakaoLink = document.getElementById('kakao-cta');
-  var kakaoNote = document.getElementById('kakao-note');
-  var kakaoFallbackTimer = null;
-
-  function kakaoPlatform() {
-    var ua = navigator.userAgent || '';
-    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
-    if (/Android/i.test(ua)) return 'android';
-    return 'desktop';
-  }
-
-  function applyKakaoHref() {
-    if (!kakaoLink) return 'desktop';
-    var platform = kakaoPlatform();
-    if (platform === 'android') {
-      kakaoLink.setAttribute('href', KAKAO_ANDROID_INTENT);
-      kakaoLink.removeAttribute('target');
-      kakaoLink.removeAttribute('rel');
-    } else if (platform === 'ios') {
-      kakaoLink.setAttribute('href', KAKAO_IOS_SCHEME);
+  if (kakaoLink) {
+    var kakaoUa = navigator.userAgent || '';
+    var kakaoIsMobile = /Android|iPhone|iPad|iPod/i.test(kakaoUa) || (/Macintosh/i.test(kakaoUa) && navigator.maxTouchPoints > 1);
+    if (kakaoIsMobile) {
       kakaoLink.removeAttribute('target');
       kakaoLink.removeAttribute('rel');
     } else {
-      kakaoLink.setAttribute('href', KAKAO_FALLBACK_URL);
       kakaoLink.setAttribute('target', '_blank');
       kakaoLink.setAttribute('rel', 'noopener');
     }
-    return platform;
   }
-  applyKakaoHref();
-
-  function legacyCopyKakaoId() {
-    var prevFocus = document.activeElement;
-    var ta = null;
-    try {
-      ta = document.createElement('textarea');
-      ta.value = KAKAO_ID;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.top = '0';
-      ta.style.left = '-9999px';
-      ta.style.opacity = '0';
-      ta.style.fontSize = '16px';
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      ta.setSelectionRange(0, KAKAO_ID.length);
-      var ok = document.execCommand('copy');
-      return ok;
-    } catch (err) {
-      return false;
-    } finally {
-      try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e) {}
-      try { if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus(); } catch (e) {}
-    }
-  }
-
-  function copyKakaoId() {
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        return navigator.clipboard.writeText(KAKAO_ID).then(function () { return true; }, legacyCopyKakaoId).catch(function () { return false; });
-      }
-      return Promise.resolve(legacyCopyKakaoId());
-    } catch (err) {
-      return Promise.resolve(false);
-    }
-  }
-
-  function clearKakaoFallback() {
-    if (kakaoFallbackTimer) {
-      clearTimeout(kakaoFallbackTimer);
-      kakaoFallbackTimer = null;
-    }
-  }
-
-  if (kakaoLink) {
-    kakaoLink.addEventListener('click', function (e) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0)) return;
-      var platform = applyKakaoHref();
-
-      // iOS: kakaotalkqrcode://로 앱을 먼저 부르고, 앱이 열리지 않아 페이지가 그대로 보이면
-      // qr.kakao.com 공식 페이지로 폴백한다. (qr.kakao.com은 iOS에서 400ms 뒤 App Store로 보내는
-      // 타이머가 있어 직접 스킴을 먼저 시도한다.)
-      if (platform === 'ios') {
-        clearKakaoFallback();
-        kakaoFallbackTimer = setTimeout(function () {
-          kakaoFallbackTimer = null;
-          if (!document.hidden) window.location.href = KAKAO_FALLBACK_URL;
-        }, 1500);
-      }
-
-      // 보조 수단: ID 안내 문구 표시와 클립보드 복사.
-      // 내비게이션·앱 전환을 막지 않도록 동기 클릭 흐름 밖으로 미루고, 실패해도 무시한다.
-      setTimeout(function () {
-        if (kakaoNote) kakaoNote.hidden = false;
-        copyKakaoId();
-      }, 0);
-    });
-  }
-
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) clearKakaoFallback();
-  });
-  window.addEventListener('pagehide', clearKakaoFallback);
 })();
 </script>
 </body>
