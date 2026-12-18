@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>최운호 | 주당의비결 &amp; 대운목장 대표</title>
-<meta name="description" content="최운호 대표의 디지털 명함. 주당의비결 &amp; 대운목장 대표. 연락처 저장과 연락처 교류를 한 화면에서.">
+<meta name="description" content="최운호 대표의 디지털 명함. 주당의비결 &amp; 대운목장 대표. 버튼 한 번으로 연락처 전달과 대표님 연락처 저장을 동시에.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0E141B">
 <link rel="canonical" href="https://unho.vercel.app/card">
@@ -58,7 +58,7 @@ button,input,textarea{font:inherit;color:inherit}
 .sheet{
   position:relative;
   width:100%;max-width:440px;
-  padding:26px 24px 22px;
+  padding:24px 24px 20px;
   border:1px solid rgba(200,168,108,.22);
   border-radius:10px;
   background:linear-gradient(180deg, rgba(255,255,255,.022), rgba(255,255,255,0) 30%);
@@ -80,49 +80,82 @@ button,input,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{font-size:11px;letter-spacing:.34em;color:var(--gold);font-weight:500;line-height:1}
 .monogram{
-  width:42px;height:42px;border-radius:50%;border:1.5px solid var(--gold);
+  width:40px;height:40px;border-radius:50%;border:1.5px solid var(--gold);
   display:grid;place-items:center;flex:none;
-  font-family:var(--serif);font-size:21px;line-height:1;color:var(--gold-soft);
+  font-family:var(--serif);font-size:20px;line-height:1;color:var(--gold-soft);
   padding-bottom:2px;
 }
 
 /* identity */
-.identity{margin-top:28px}
+.identity{margin-top:22px}
 .name{
   margin:0;font-family:var(--serif);font-weight:500;
-  font-size:clamp(54px,16vw,68px);line-height:1.08;letter-spacing:.03em;color:var(--ivory);
+  font-size:clamp(44px,13.5vw,56px);line-height:1.08;letter-spacing:.03em;color:var(--ivory);
 }
 .latin{
-  margin:10px 0 0 2px;font-family:var(--serif);
-  font-size:12px;letter-spacing:.46em;color:var(--gold-soft);line-height:1.2;
+  margin:8px 0 0 2px;font-family:var(--serif);
+  font-size:11.5px;letter-spacing:.46em;color:var(--gold-soft);line-height:1.2;
 }
-.rule{width:52px;height:2px;background:var(--gold);margin:22px 0 18px}
-.title{margin:0;font-size:19px;font-weight:500;line-height:1.4;color:var(--ivory);letter-spacing:.01em}
+.rule{width:48px;height:2px;background:var(--gold);margin:16px 0 14px}
+.title{margin:0;font-size:17.5px;font-weight:500;line-height:1.4;color:var(--ivory);letter-spacing:.01em}
 .title .amp{color:var(--gold);margin:0 3px}
-.title-en{margin:7px 0 0;font-size:10px;font-weight:500;letter-spacing:.2em;color:var(--muted);line-height:1.4}
+.title-en{margin:6px 0 0;font-size:9.5px;font-weight:500;letter-spacing:.2em;color:var(--muted);line-height:1.4}
 
 /* dividers */
-.divider{position:relative;height:1px;background:var(--line);margin:22px 0 20px}
-.divider::before{content:"";position:absolute;left:0;top:-.5px;width:56px;height:2px;background:var(--gold)}
+.divider{position:relative;height:1px;background:var(--line);margin:18px 0 16px}
+.divider::before{content:"";position:absolute;left:0;top:-.5px;width:52px;height:2px;background:var(--gold)}
 
 /* contact rows */
-.rows{display:grid;gap:15px}
-.row{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:baseline;gap:6px}
-.label{font-size:9.5px;letter-spacing:.22em;color:var(--gold);font-weight:500;padding-top:3px;line-height:1.4}
-.value{font-size:16.5px;color:var(--ivory);font-weight:400;letter-spacing:.01em;line-height:1.45}
+.rows{display:grid;gap:11px}
+.row{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:baseline;gap:6px}
+.label{font-size:9px;letter-spacing:.22em;color:var(--gold);font-weight:500;padding-top:3px;line-height:1.4}
+.value{font-size:15.5px;color:var(--ivory);font-weight:400;letter-spacing:.01em;line-height:1.45}
 .value a{transition:color .18s ease}
 .value a:hover{color:var(--gold-soft)}
-.value .sub{font-size:12.5px;color:var(--muted);letter-spacing:.01em}
+.value .sub{font-size:12px;color:var(--muted);letter-spacing:.01em}
 .value .dot{color:var(--gold);margin:0 4px}
 
-/* actions */
-.actions{display:grid;gap:10px;margin-top:24px}
+/* main one-click connect */
+.connect{
+  position:relative;margin-top:20px;padding:20px 17px 18px;
+  border:1px solid rgba(200,168,108,.48);border-radius:10px;
+  background:
+    radial-gradient(130% 80% at 50% 0%, rgba(200,168,108,.16) 0%, rgba(200,168,108,0) 62%),
+    linear-gradient(180deg, rgba(200,168,108,.07) 0%, rgba(200,168,108,.02) 100%);
+  box-shadow:0 18px 42px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+}
+.kicker{margin:0 0 6px;font-size:10px;letter-spacing:.28em;color:var(--gold);font-weight:500}
+.connect h2{margin:0;font-family:var(--serif);font-weight:500;font-size:25px;letter-spacing:.02em;color:var(--ivory);line-height:1.25}
+.connect .lead{margin:8px 0 16px;font-size:12.5px;line-height:1.65;color:var(--ivory-soft)}
+.connect.is-done .connect-head{display:none}
+
+form{display:grid;gap:12px}
+.field{display:grid;gap:6px}
+.field label{display:flex;align-items:baseline;gap:6px;font-size:10.5px;letter-spacing:.16em;color:var(--gold-soft);font-weight:500;line-height:1.4}
+.field label .opt{font-size:10px;letter-spacing:.08em;color:var(--muted)}
+.field input,.field textarea{
+  width:100%;background:#0B1118;border:1px solid var(--line);border-radius:var(--r);
+  padding:12px 13px;font-size:16px;line-height:1.4;color:var(--ivory);
+  transition:border-color .18s ease,background .18s ease;appearance:none;
+}
+.field input::placeholder,.field textarea::placeholder{color:#5E6B78}
+.field input:focus,.field textarea:focus{border-color:rgba(200,168,108,.7);background:#0D141C;outline:none}
+.field textarea{resize:vertical;min-height:62px}
+.field.invalid input,.field.invalid textarea{border-color:rgba(226,164,147,.7)}
+.err{margin:0;font-size:12px;line-height:1.4;color:#E2A493}
+.err:empty{display:none}
+.form-error{margin:0;font-size:12.5px;line-height:1.5;color:#E2A493}
+.form-error:empty{display:none}
+.form-note{margin:-2px 0 0;font-size:11px;line-height:1.55;color:var(--muted)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+/* buttons */
 .btn{
-  display:flex;align-items:center;justify-content:center;gap:10px;
-  width:100%;min-height:54px;padding:0 18px;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  width:100%;min-height:50px;padding:8px 14px;
   border:1px solid rgba(200,168,108,.42);border-radius:var(--r);
   background:rgba(200,168,108,.05);color:var(--ivory);
-  font-size:15px;font-weight:500;letter-spacing:.02em;line-height:1.3;
+  font-size:14.5px;font-weight:500;letter-spacing:.01em;line-height:1.35;
   cursor:pointer;text-align:center;
   transition:background .18s ease,border-color .18s ease,transform .12s ease,opacity .18s ease;
 }
@@ -132,56 +165,48 @@ button,input,textarea{font:inherit;color:inherit}
 .btn.primary{
   background:linear-gradient(180deg,#D8BC86 0%,#C8A86C 100%);
   border-color:transparent;color:#0E141B;font-weight:700;
-  box-shadow:0 10px 26px rgba(200,168,108,.16);
+  box-shadow:0 10px 26px rgba(200,168,108,.18);
 }
-.btn.primary svg{stroke:#0E141B}
+.btn.primary svg{stroke:#0E141B;stroke-width:1.9}
 .btn.primary:hover{background:linear-gradient(180deg,#DEC592 0%,#CEAF74 100%)}
-.btn:disabled{opacity:.6;cursor:default;transform:none}
-.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+.btn.hero{min-height:58px;padding:10px 12px;font-size:15.5px;letter-spacing:0}
+.btn:disabled{opacity:.62;cursor:default;transform:none}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
 
-/* exchange form */
-.exchange{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
-.kicker{margin:0 0 8px;font-size:10px;letter-spacing:.28em;color:var(--gold);font-weight:500}
-.exchange h2{margin:0;font-family:var(--serif);font-weight:500;font-size:24px;letter-spacing:.01em;color:var(--ivory);line-height:1.3}
-.exchange .lead{margin:8px 0 18px;font-size:13px;line-height:1.6;color:var(--muted)}
-form{display:grid;gap:14px}
-.field{display:grid;gap:7px}
-.field label{display:flex;align-items:baseline;gap:6px;font-size:10.5px;letter-spacing:.18em;color:var(--gold-soft);font-weight:500;line-height:1.4}
-.field label .opt{font-size:10px;letter-spacing:.08em;color:var(--muted)}
-.field input,.field textarea{
-  width:100%;background:#0B1118;border:1px solid var(--line);border-radius:var(--r);
-  padding:14px;font-size:16px;line-height:1.4;color:var(--ivory);
-  transition:border-color .18s ease,background .18s ease;appearance:none;
+/* done state */
+.done{display:grid;justify-items:center;gap:11px;padding:4px 0 0;text-align:center}
+.done .mark{width:48px;height:48px;border-radius:50%;border:1px solid var(--gold);background:rgba(200,168,108,.08);display:grid;place-items:center}
+.done .mark svg{width:20px;height:20px;stroke:var(--gold);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.done p{margin:0;font-size:15.5px;font-weight:500;line-height:1.6;color:var(--ivory)}
+.done small{font-size:11.5px;color:var(--muted);line-height:1.55}
+.done-actions{display:grid;gap:10px;width:100%;margin-top:8px}
+
+/* secondary quiet links */
+.quick{
+  margin-top:18px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 18px;
+  text-align:center;
 }
-.field input::placeholder,.field textarea::placeholder{color:#5E6B78}
-.field input:focus,.field textarea:focus{border-color:rgba(200,168,108,.7);background:#0D141C;outline:none}
-.field textarea{resize:vertical;min-height:82px}
-.field.invalid input,.field.invalid textarea{border-color:rgba(226,164,147,.7)}
-.err{margin:0;font-size:12px;line-height:1.4;color:#E2A493}
-.err:empty{display:none}
-.form-error{margin:0;font-size:13px;line-height:1.5;color:#E2A493}
-.form-error:empty{display:none}
-.form-note{margin:-2px 0 0;font-size:11.5px;line-height:1.5;color:var(--muted)}
-.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-
-/* success */
-.success{display:grid;justify-items:center;gap:12px;padding:22px 6px 8px;text-align:center}
-.success .mark{width:46px;height:46px;border-radius:50%;border:1px solid var(--gold);display:grid;place-items:center}
-.success .mark svg{width:20px;height:20px;stroke:var(--gold);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.success p{margin:0;font-size:16px;font-weight:500;line-height:1.55;color:var(--ivory)}
-.success small{font-size:12px;color:var(--muted);line-height:1.5}
+.quick a{
+  font-size:12px;color:var(--muted);letter-spacing:.01em;line-height:1.5;
+  padding:5px 1px;border-bottom:1px solid transparent;
+  text-decoration:underline;text-decoration-color:rgba(146,156,168,.35);text-underline-offset:4px;
+  transition:color .18s ease,border-color .18s ease,text-decoration-color .18s ease;
+}
+.quick a:hover{color:var(--gold-soft);text-decoration-color:rgba(200,168,108,.6)}
 
 /* footer */
 .foot{
-  margin-top:26px;padding-top:16px;border-top:1px solid var(--line);
+  margin-top:22px;padding-top:14px;border-top:1px solid var(--line);
   display:flex;justify-content:space-between;align-items:center;gap:12px;
   font-size:9.5px;letter-spacing:.22em;color:#6C7886;line-height:1.4;
 }
 
 @media (max-width:360px){
-  .sheet{padding:22px 18px 18px}
-  .row{grid-template-columns:78px minmax(0,1fr)}
-  .value{font-size:15.5px}
+  .sheet{padding:22px 16px 16px}
+  .row{grid-template-columns:74px minmax(0,1fr)}
+  .value{font-size:14.5px}
+  .connect{padding:18px 14px 16px}
+  .btn.hero{font-size:14.5px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -226,31 +251,16 @@ form{display:grid;gap:14px}
     </div>
   </section>
 
-  <div class="divider" aria-hidden="true"></div>
-
-  <section class="actions" aria-label="바로가기">
-    <a class="btn primary" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
-      연락처 바로 저장
-    </a>
-    <a class="btn" href="https://www.instagram.com/unho628" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8"/><path d="M9.5 8H16v6.5"/></svg>
-      인스타그램 바로가기
-    </a>
-    <button class="btn" type="button" id="open-exchange" aria-controls="exchange" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11.5" r="1.6"/><path d="M5.8 15.5c.5-1.2 1.5-1.8 2.7-1.8s2.2.6 2.7 1.8"/><path d="M13.5 11h4.5"/><path d="M13.5 14h3.2"/></svg>
-      내 연락처 남기기
-    </button>
-  </section>
-
-  <section class="exchange" id="exchange" hidden aria-labelledby="exchange-title">
-    <p class="kicker">LET'S CONNECT</p>
-    <h2 id="exchange-title">내 연락처 남기기</h2>
-    <p class="lead">성함과 연락처를 남겨주시면 최운호 대표님께 바로 전달됩니다.</p>
+  <section class="connect" id="connect" aria-labelledby="connect-title">
+    <div class="connect-head">
+      <p class="kicker">LET'S CONNECT</p>
+      <h2 id="connect-title">연락처 교환</h2>
+      <p class="lead">성함과 휴대폰 번호만 입력하고 버튼을 누르면 연락처가 대표님께 전달되고, 대표님 연락처 저장이 함께 시작됩니다.</p>
+    </div>
 
     <form id="contact-form" novalidate>
       <div class="field">
-        <label for="name">이름 <span class="opt">필수</span></label>
+        <label for="name">성함 <span class="opt">필수</span></label>
         <input id="name" name="name" type="text" maxlength="60" autocomplete="name" placeholder="성함" required>
         <p class="err" id="name-err" role="alert"></p>
       </div>
@@ -261,7 +271,7 @@ form{display:grid;gap:14px}
       </div>
       <div class="field">
         <label for="memo">소속 / 메모 <span class="opt">선택</span></label>
-        <textarea id="memo" name="memo" maxlength="500" rows="3" placeholder="소속, 직함 또는 간단한 메모"></textarea>
+        <textarea id="memo" name="memo" maxlength="500" rows="2" placeholder="소속, 직함 또는 간단한 메모"></textarea>
         <p class="err" id="memo-err" role="alert"></p>
       </div>
 
@@ -271,21 +281,36 @@ form{display:grid;gap:14px}
       </div>
 
       <p class="form-error" id="form-error" role="alert"></p>
-      <button class="btn primary" type="submit" id="submit-btn">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>
-        <span id="submit-label">연락처 전달하기</span>
+      <button class="btn primary hero" type="submit" id="submit-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
+        <span id="submit-label">연락처 남기고 대표님 번호 저장하기</span>
       </button>
-      <p class="form-note">남겨주신 정보는 최운호 대표님께 전달되는 용도로만 사용됩니다.</p>
+      <p class="form-note">버튼을 누르면 대표님 연락처 파일(최운호_연락처.vcf) 저장과 연락처 전달이 동시에 진행됩니다. 남겨주신 정보는 최운호 대표님께 전달되는 용도로만 사용됩니다.</p>
     </form>
 
-    <div class="success" id="exchange-success" role="status" aria-live="polite" hidden>
+    <div class="done" id="connect-done" role="status" aria-live="polite" hidden>
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg>
       </span>
-      <p>최운호 대표님께 연락처가 전달되었습니다.</p>
-      <small>확인 후 남겨주신 연락처로 연락드리겠습니다.</small>
+      <p>대표님께 연락처가 전달되었고, 대표님 연락처(.vcf) 저장이 시작되었습니다.</p>
+      <small>저장 화면이 자동으로 뜨지 않으면 아래 '연락처 파일 다시 받기'를 눌러 주세요.</small>
+      <div class="done-actions">
+        <a class="btn primary" href="https://www.instagram.com/unho628" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8"/><path d="M9.5 8H16v6.5"/></svg>
+          인스타그램(@unho628) 바로가기
+        </a>
+        <a class="btn" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
+          연락처 파일 다시 받기
+        </a>
+      </div>
     </div>
   </section>
+
+  <div class="quick" aria-label="간편 링크">
+    <a href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">입력 없이 대표님 연락처만 저장</a>
+    <a href="https://www.instagram.com/unho628" target="_blank" rel="noopener">인스타그램 바로가기</a>
+  </div>
 
   <footer class="foot">
     <span>UNOCOMPANY</span>
@@ -296,10 +321,9 @@ form{display:grid;gap:14px}
 
 <script>
 (function () {
-  var openBtn = document.getElementById('open-exchange');
-  var section = document.getElementById('exchange');
+  var section = document.getElementById('connect');
   var form = document.getElementById('contact-form');
-  var success = document.getElementById('exchange-success');
+  var done = document.getElementById('connect-done');
   var submitBtn = document.getElementById('submit-btn');
   var submitLabel = document.getElementById('submit-label');
   var formError = document.getElementById('form-error');
@@ -307,24 +331,30 @@ form{display:grid;gap:14px}
   var phoneInput = document.getElementById('phone');
   var memoInput = document.getElementById('memo');
 
-  function openExchange(scroll) {
-    section.hidden = false;
-    openBtn.setAttribute('aria-expanded', 'true');
-    if (scroll) {
-      requestAnimationFrame(function () {
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-        setTimeout(function () { nameInput.focus({ preventScroll: true }); }, 360);
-      }
+  var VCF_URL = '/card/unho-contact.vcf';
+  var VCF_NAME = '최운호_연락처.vcf';
+  var LABEL_IDLE = '연락처 남기고 대표님 번호 저장하기';
+  var LABEL_BUSY = '전달 중…';
+  var pending = false;
+
+  // 연락처(.vcf) 저장 시작. 사용자 클릭(제스처) 안에서 동기 호출해 다운로드 차단을 피한다.
+  function saveContactFile() {
+    try {
+      var a = document.createElement('a');
+      a.href = VCF_URL;
+      a.download = VCF_NAME;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+      }, 1500);
+      return true;
+    } catch (err) {
+      return false;
     }
   }
-
-  openBtn.addEventListener('click', function () {
-    openExchange(true);
-  });
-
-  if (location.hash === '#contact') openExchange(true);
 
   function setError(id, msg) {
     var input = document.getElementById(id);
@@ -357,8 +387,15 @@ form{display:grid;gap:14px}
   phoneInput.addEventListener('input', function () { if (phoneInput.value.trim()) setError('phone', ''); });
   memoInput.addEventListener('input', function () { if (memoInput.value.trim().length <= 500) setError('memo', ''); });
 
+  if (location.hash === '#contact' || location.hash === '#connect') {
+    requestAnimationFrame(function () {
+      section.scrollIntoView({ block: 'start' });
+    });
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (pending) return;
     formError.textContent = '';
     if (!validate()) {
       var firstInvalid = form.querySelector('.field.invalid input, .field.invalid textarea');
@@ -366,8 +403,13 @@ form{display:grid;gap:14px}
       return;
     }
 
+    // 1) 사용자 제스처 컨텍스트가 살아 있는 지금, 대표님 연락처(.vcf) 저장을 즉시 시작한다.
+    var saved = saveContactFile();
+
+    // 2) 이어서 상대방 연락처를 대표님께 전달한다.
+    pending = true;
     submitBtn.disabled = true;
-    submitLabel.textContent = '전달 중…';
+    submitLabel.textContent = LABEL_BUSY;
 
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 12000);
@@ -390,10 +432,12 @@ form{display:grid;gap:14px}
       })
       .then(function (out) {
         if (out.res.ok && out.data && out.data.ok) {
+          if (!saved) saveContactFile();
           form.hidden = true;
-          success.hidden = false;
+          section.classList.add('is-done');
+          done.hidden = false;
           requestAnimationFrame(function () {
-            success.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            done.scrollIntoView({ behavior: 'smooth', block: 'center' });
           });
           return;
         }
@@ -404,8 +448,9 @@ form{display:grid;gap:14px}
       })
       .then(function () {
         clearTimeout(timer);
+        pending = false;
         submitBtn.disabled = false;
-        submitLabel.textContent = '연락처 전달하기';
+        submitLabel.textContent = LABEL_IDLE;
       });
   });
 })();
