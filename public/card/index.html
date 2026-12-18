@@ -711,15 +711,15 @@ form{display:grid;gap:12px}
     }
   }
 
-  // 대표님 연락처 버튼: Android는 파일을 내려받지 않고 전화 앱(다이얼러)을 바로 연다.
+  // 대표님 연락처 저장: Android는 다운로드 없이 연락처 앱의 '새 연락처 추가'(INSERT) 화면을
+  // 바로 띄워 이름·번호·회사·직함·이메일이 미리 채워지게 한다. Intent를 막는 브라우저에서는
+  // S.browser_fallback_url로 기존 .vcf(inline)를 연다.
   // iOS·데스크톱은 기존 /card/unho-contact.vcf(inline) 링크를 그대로 쓴다.
-  var VCF_ANDROID_TEL = 'tel:01088619468';
+  var VCF_ANDROID_INSERT = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=%EC%B5%9C%EC%9A%B4%ED%98%B8;S.phone=010-8861-9468;S.company=%EC%A3%BC%EB%8B%B9%EC%9D%98%EB%B9%84%EA%B2%B0%20%26%20%EB%8C%80%EC%9A%B4%EB%AA%A9%EC%9E%A5;S.job_title=%EB%8C%80%ED%91%9C;S.email=seohoo628%40gmail.com;S.browser_fallback_url=https%3A%2F%2Funho.vercel.app%2Fcard%2Funho-contact.vcf;end';
   var vcfCta = document.getElementById('vcf-cta');
   if (vcfCta && /Android/i.test(navigator.userAgent || '')) {
-    vcfCta.setAttribute('href', VCF_ANDROID_TEL);
+    vcfCta.setAttribute('href', VCF_ANDROID_INSERT);
     vcfCta.removeAttribute('type');
-    var vcfCtaLabel = vcfCta.querySelector('span');
-    if (vcfCtaLabel) vcfCtaLabel.textContent = '대표님께 바로 전화 걸기';
   }
 })();
 </script>
