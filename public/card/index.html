@@ -158,7 +158,8 @@ button,input,textarea{font:inherit;color:inherit}
 }
 .btn.kakao-cta .kakao-ico svg{width:19px;height:19px;fill:var(--gold-soft);stroke:none}
 .btn.kakao-cta .kakao-id{color:var(--gold-soft)}
-.btn.kakao-cta > span:last-child{text-wrap:balance}
+.btn.kakao-cta .kakao-label{text-wrap:balance}
+.btn.kakao-cta .kakao-label > span{white-space:nowrap}
 .kakao-note{
   margin:10px 0 0;padding:10px 12px;
   border:1px solid rgba(200,168,108,.26);border-radius:var(--r);
@@ -375,7 +376,7 @@ form{display:grid;gap:12px}
           <span class="kakao-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 4C7.6 4 4 6.9 4 10.5c0 2.1 1.3 4 3.3 5.2L6.4 18.6c-.1.4.3.7.6.5l3.3-2.3c.5.1 1.1.2 1.7.2 4.4 0 8-2.9 8-6.5S16.4 4 12 4z"/></svg>
           </span>
-          <span>카카오톡 친구 바로 추가 (<span class="kakao-id">stylechoi628</span>)</span>
+          <span class="kakao-label"><span>카카오톡 친구 바로 추가</span> <span>(<span class="kakao-id">stylechoi628</span>)</span></span>
         </a>
         <p class="kakao-note" id="kakao-note" role="status" aria-live="polite" hidden>아이디 stylechoi628 이 복사되었습니다. 카카오톡 &gt; 친구추가 &gt; ID로 추가에 붙여넣어 주세요.</p>
       </div>
