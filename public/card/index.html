@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://unho.vercel.app/card/unho-profile.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="440">
-<meta property="og:image:height" content="440">
+<meta property="og:image:height" content="540">
 <meta property="og:image:alt" content="최운호 프로필 사진">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://unho.vercel.app/card/unho-profile.jpg">
@@ -102,34 +102,27 @@ button,input,textarea{font:inherit;color:inherit}
 }
 .lang-sep{width:1px;height:11px;background:rgba(200,168,108,.34);flex:none}
 .brand{font-size:11px;letter-spacing:.34em;color:var(--gold);font-weight:500;line-height:1}
-.monogram{
-  width:40px;height:40px;border-radius:50%;border:1.5px solid var(--gold);
-  display:grid;place-items:center;flex:none;
-  font-family:var(--serif);font-size:20px;line-height:1;color:var(--gold-soft);
-  padding-bottom:2px;
-}
-
 /* identity */
-.identity{margin-top:22px}
-.hero-profile{display:flex;align-items:center;gap:18px}
+.identity{margin-top:20px}
+.hero-profile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px}
 .hero-name{min-width:0}
 .profile-photo{
-  display:block;width:104px;height:104px;flex:none;object-fit:cover;
-  border-radius:50%;border:2px solid #C8A86C;padding:2px;background:#0B1118;
-  box-shadow:0 0 0 1px rgba(200,168,108,.22), 0 12px 30px rgba(0,0,0,.5);
+  display:block;width:140px;height:170px;object-fit:cover;object-position:center 20%;
+  border-radius:16px;border:1.5px solid #C8A86C;background:#0B1118;
+  box-shadow:0 0 0 1px rgba(200,168,108,.2), 0 16px 36px rgba(0,0,0,.55);
 }
 .name{
   margin:0;font-family:var(--serif);font-weight:500;
-  font-size:clamp(22px,5.8vw,26px);line-height:1.12;letter-spacing:.04em;color:var(--ivory);
+  font-size:clamp(24px,6.6vw,30px);line-height:1.12;letter-spacing:.04em;color:var(--ivory);
 }
 .latin{
   margin:6px 0 0 2px;font-family:var(--serif);
   font-size:10px;letter-spacing:.4em;color:var(--gold-soft);line-height:1.2;
 }
-.rule{width:48px;height:2px;background:var(--gold);margin:16px 0 14px}
-.title{margin:0;font-size:17.5px;font-weight:500;line-height:1.4;color:var(--ivory);letter-spacing:.01em}
+.rule{width:40px;height:2px;background:var(--gold);margin:12px 0 10px}
+.title{margin:0;font-size:clamp(15.5px,4.4vw,17.5px);font-weight:500;line-height:1.4;color:var(--ivory);letter-spacing:.01em}
 .title .amp{color:var(--gold);margin:0 3px}
-.title-en{margin:6px 0 0;font-size:9.5px;font-weight:500;letter-spacing:.2em;color:var(--muted);line-height:1.4}
+.title-en{margin:6px 0 0;font-size:9px;font-weight:500;letter-spacing:.16em;color:var(--muted);line-height:1.45}
 
 /* dividers */
 .divider{position:relative;height:1px;background:var(--line);margin:18px 0 16px}
@@ -339,7 +332,7 @@ form{display:grid;gap:12px}
   .top-right{gap:10px}
   .lang-btn{padding:5px 7px;font-size:9.5px}
   .hero-profile{gap:14px}
-  .profile-photo{width:88px;height:88px}
+  .profile-photo{width:116px;height:144px;border-radius:14px}
   .latin{font-size:9.5px;letter-spacing:.36em}
   .row{grid-template-columns:74px minmax(0,1fr)}
   .value{font-size:14.5px}
@@ -372,21 +365,20 @@ form{display:grid;gap:12px}
         <span class="lang-sep" aria-hidden="true">|</span>
         <button type="button" class="lang-btn" id="lang-en" data-lang="en" aria-pressed="false" aria-label="English">EN</button>
       </div>
-      <span class="monogram" aria-hidden="true">U</span>
     </div>
   </header>
 
   <section class="identity" aria-label="프로필" data-i18n-aria="ariaProfile">
     <div class="hero-profile">
-      <img class="profile-photo" src="/card/unho-profile.jpg" alt="최운호 프로필 사진" width="104" height="104" decoding="async" fetchpriority="high">
       <div class="hero-name">
         <h1 class="name" data-i18n="name">최운호</h1>
         <p class="latin">CHOI UNHO</p>
+        <div class="rule" aria-hidden="true"></div>
+        <p class="title"><span data-i18n="titleA">주당의비결</span> <span class="amp">&amp;</span> <span data-i18n="titleB">대운목장 대표</span></p>
+        <p class="title-en" data-i18n="titleEn">CEO · JUDANG &amp; DAEUN MOKJANG</p>
       </div>
+      <img class="profile-photo" src="/card/unho-profile.jpg" alt="최운호 프로필 사진" width="140" height="170" decoding="async" fetchpriority="high">
     </div>
-    <div class="rule" aria-hidden="true"></div>
-    <p class="title"><span data-i18n="titleA">주당의비결</span> <span class="amp">&amp;</span> <span data-i18n="titleB">대운목장 대표</span></p>
-    <p class="title-en" data-i18n="titleEn">CEO · JUDANG &amp; DAEUN MOKJANG</p>
   </section>
 
   <div class="divider" aria-hidden="true"></div>
