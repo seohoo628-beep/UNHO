@@ -13,6 +13,13 @@
 <meta property="og:description" id="og-desc" content="CHOI UNHO — CEO · JUDANG &amp; DAEUN MOKJANG">
 <meta property="og:url" content="https://unho.vercel.app/card">
 <meta property="og:locale" id="og-locale" content="ko_KR">
+<meta property="og:image" content="https://unho.vercel.app/card/unho-profile.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="440">
+<meta property="og:image:height" content="440">
+<meta property="og:image:alt" content="최운호 프로필 사진">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://unho.vercel.app/card/unho-profile.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E141B'/%3E%3Ccircle cx='32' cy='32' r='23' fill='none' stroke='%23C8A86C' stroke-width='2'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23C8A86C'%3EU%3C/text%3E%3C/svg%3E">
 <style>
 :root{
@@ -104,6 +111,13 @@ button,input,textarea{font:inherit;color:inherit}
 
 /* identity */
 .identity{margin-top:22px}
+.hero-profile{display:flex;align-items:center;gap:16px}
+.hero-name{min-width:0}
+.profile-photo{
+  display:block;width:72px;height:72px;flex:none;object-fit:cover;
+  border-radius:50%;border:2px solid #C8A86C;padding:2px;background:#0B1118;
+  box-shadow:0 0 0 1px rgba(200,168,108,.22), 0 12px 30px rgba(0,0,0,.5);
+}
 .name{
   margin:0;font-family:var(--serif);font-weight:500;
   font-size:clamp(44px,13.5vw,56px);line-height:1.08;letter-spacing:.03em;color:var(--ivory);
@@ -360,8 +374,13 @@ form{display:grid;gap:12px}
   </header>
 
   <section class="identity" aria-label="프로필" data-i18n-aria="ariaProfile">
-    <h1 class="name" data-i18n="name">최운호</h1>
-    <p class="latin">CHOI UNHO</p>
+    <div class="hero-profile">
+      <img class="profile-photo" src="/card/unho-profile.jpg" alt="최운호 프로필 사진" width="72" height="72" decoding="async" fetchpriority="high">
+      <div class="hero-name">
+        <h1 class="name" data-i18n="name">최운호</h1>
+        <p class="latin">CHOI UNHO</p>
+      </div>
+    </div>
     <div class="rule" aria-hidden="true"></div>
     <p class="title"><span data-i18n="titleA">주당의비결</span> <span class="amp">&amp;</span> <span data-i18n="titleB">대운목장 대표</span></p>
     <p class="title-en" data-i18n="titleEn">CEO · JUDANG &amp; DAEUN MOKJANG</p>
