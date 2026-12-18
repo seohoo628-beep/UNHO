@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>최운호 | 주당의비결 &amp; 대운목장 대표</title>
-<meta name="description" content="최운호 대표의 디지털 명함. 주당의비결 &amp; 대운목장 대표. 버튼 한 번으로 1초 문자 보내기와 연락처 저장.">
+<meta name="description" id="meta-desc" content="최운호 대표의 디지털 명함. 주당의비결 &amp; 대운목장 대표. 버튼 한 번으로 1초 문자 보내기와 연락처 저장.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0E141B">
 <link rel="canonical" href="https://unho.vercel.app/card">
 <meta property="og:type" content="profile">
-<meta property="og:title" content="최운호 | 주당의비결 &amp; 대운목장 대표">
-<meta property="og:description" content="CHOI UNHO — CEO · JUDANG &amp; DAEUN MOKJANG">
+<meta property="og:title" id="og-title" content="최운호 | 주당의비결 &amp; 대운목장 대표">
+<meta property="og:description" id="og-desc" content="CHOI UNHO — CEO · JUDANG &amp; DAEUN MOKJANG">
 <meta property="og:url" content="https://unho.vercel.app/card">
-<meta property="og:locale" content="ko_KR">
+<meta property="og:locale" id="og-locale" content="ko_KR">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E141B'/%3E%3Ccircle cx='32' cy='32' r='23' fill='none' stroke='%23C8A86C' stroke-width='2'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23C8A86C'%3EU%3C/text%3E%3C/svg%3E">
 <style>
 :root{
@@ -75,6 +75,25 @@ button,input,textarea{font:inherit;color:inherit}
 
 /* header */
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top-right{display:flex;align-items:center;gap:14px}
+.lang-switch{
+  display:inline-flex;align-items:center;gap:2px;padding:3px;
+  border:1px solid rgba(200,168,108,.34);border-radius:999px;
+  background:rgba(11,17,24,.55);
+}
+.lang-btn{
+  appearance:none;-webkit-appearance:none;border:0;background:transparent;
+  padding:6px 9px;border-radius:999px;cursor:pointer;
+  font-size:10px;font-weight:600;letter-spacing:.12em;line-height:1;
+  color:var(--muted);
+  transition:background .18s ease,color .18s ease;
+}
+.lang-btn:hover{color:var(--gold-soft)}
+.lang-btn[aria-pressed="true"]{
+  background:linear-gradient(180deg,#D8BC86 0%,#C8A86C 100%);
+  color:#0B1118;
+}
+.lang-sep{width:1px;height:11px;background:rgba(200,168,108,.34);flex:none}
 .brand{font-size:11px;letter-spacing:.34em;color:var(--gold);font-weight:500;line-height:1}
 .monogram{
   width:40px;height:40px;border-radius:50%;border:1.5px solid var(--gold);
@@ -160,6 +179,19 @@ button,input,textarea{font:inherit;color:inherit}
 .btn.kakao-cta .kakao-id{color:var(--gold-soft)}
 .btn.kakao-cta .kakao-label{text-wrap:balance}
 .btn.kakao-cta .kakao-label > span{white-space:nowrap}
+.btn.email-cta{
+  min-height:60px;padding:11px 12px;gap:11px;
+  font-size:16.5px;font-weight:700;letter-spacing:-.01em;line-height:1.3;
+  background:linear-gradient(180deg,#18212C 0%,#0B1118 100%);
+  border:1.5px solid var(--gold);color:var(--ivory);
+  box-shadow:0 14px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.btn.email-cta:hover{background:linear-gradient(180deg,#202B38 0%,#0E151E 100%);border-color:var(--gold-soft)}
+.btn.email-cta .mail-ico{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:rgba(200,168,108,.14);border:1px solid rgba(200,168,108,.5);
+}
+.btn.email-cta .mail-ico svg{width:19px;height:19px;stroke:var(--gold-soft);stroke-width:1.8}
 .onetime .tip{margin:11px 0 0;font-size:11px;line-height:1.55;color:var(--muted);text-align:center}
 
 /* optional contact form (collapsible) */
@@ -283,16 +315,22 @@ form{display:grid;gap:12px}
   .btn.kakao-cta{font-size:15.5px;gap:9px;padding:11px 8px}
   .btn.kakao-cta .kakao-ico{width:32px;height:32px}
   .btn.kakao-cta .kakao-ico svg{width:18px;height:18px}
+  .btn.email-cta{font-size:15.5px;gap:9px;padding:11px 8px}
+  .btn.email-cta .mail-ico{width:32px;height:32px}
+  .btn.email-cta .mail-ico svg{width:18px;height:18px}
   .btn.vcf-cta{font-size:14.5px;gap:8px;padding:10px 8px}
 }
 @media (max-width:360px){
   .sheet{padding:22px 16px 16px}
+  .top-right{gap:10px}
+  .lang-btn{padding:5px 7px;font-size:9.5px}
   .row{grid-template-columns:74px minmax(0,1fr)}
   .value{font-size:14.5px}
   .onetime{padding:18px 14px 16px}
   .btn.hero{font-size:14.5px}
   .btn.primary.sms-cta{font-size:15.5px;gap:8px;padding:10px 10px}
   .btn.kakao-cta{font-size:15px;gap:8px;padding:10px 10px}
+  .btn.email-cta{font-size:15px;gap:8px;padding:10px 10px}
   .btn.vcf-cta{font-size:14.5px;gap:8px;padding:10px 10px}
   .connect-toggle{padding:14px 13px}
   .connect-panel{padding:2px 13px 16px}
@@ -311,23 +349,30 @@ form{display:grid;gap:12px}
 
   <header class="top">
     <span class="brand">UNOCOMPANY</span>
-    <span class="monogram" aria-hidden="true">U</span>
+    <div class="top-right">
+      <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria="ariaLang">
+        <button type="button" class="lang-btn" id="lang-ko" data-lang="ko" aria-pressed="true" aria-label="한국어">KR</button>
+        <span class="lang-sep" aria-hidden="true">|</span>
+        <button type="button" class="lang-btn" id="lang-en" data-lang="en" aria-pressed="false" aria-label="English">EN</button>
+      </div>
+      <span class="monogram" aria-hidden="true">U</span>
+    </div>
   </header>
 
-  <section class="identity" aria-label="프로필">
-    <h1 class="name">최운호</h1>
+  <section class="identity" aria-label="프로필" data-i18n-aria="ariaProfile">
+    <h1 class="name" data-i18n="name">최운호</h1>
     <p class="latin">CHOI UNHO</p>
     <div class="rule" aria-hidden="true"></div>
-    <p class="title">주당의비결 <span class="amp">&amp;</span> 대운목장 대표</p>
-    <p class="title-en">CEO · JUDANG &amp; DAEUN MOKJANG</p>
+    <p class="title"><span data-i18n="titleA">주당의비결</span> <span class="amp">&amp;</span> <span data-i18n="titleB">대운목장 대표</span></p>
+    <p class="title-en" data-i18n="titleEn">CEO · JUDANG &amp; DAEUN MOKJANG</p>
   </section>
 
   <div class="divider" aria-hidden="true"></div>
 
-  <section class="rows" aria-label="연락처">
+  <section class="rows" aria-label="연락처" data-i18n-aria="ariaContacts">
     <div class="row">
       <span class="label">MOBILE</span>
-      <span class="value"><a href="tel:+821088619468">010-8861-9468</a></span>
+      <span class="value"><a href="tel:+821088619468" data-i18n="phone">010-8861-9468</a></span>
     </div>
     <div class="row">
       <span class="label">EMAIL</span>
@@ -347,45 +392,51 @@ form{display:grid;gap:12px}
     </div>
   </section>
 
-  <section class="ig-cta" id="ig-cta" aria-label="인스타그램 팔로우">
+  <section class="ig-cta" id="ig-cta" aria-label="인스타그램 팔로우" data-i18n-aria="ariaIg">
     <a class="btn ig-follow" id="ig-follow-main" href="https://www.instagram.com/unho628/" target="_blank" rel="noopener" data-ig-link>
       <span class="ig-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>
       </span>
-      <span>인스타그램 <span class="ig-handle">@unho628</span> 팔로우하기</span>
+      <span><span data-i18n="igFollowPre">인스타그램</span> <span class="ig-handle">@unho628</span> <span data-i18n="igFollowPost">팔로우하기</span></span>
     </a>
   </section>
 
   <section class="onetime" id="onetime" aria-labelledby="onetime-title">
     <p class="kicker">ONE TOUCH</p>
-    <h2 id="onetime-title">1초 만에 연락하기</h2>
-    <p class="lead">입력 없이 버튼 한 번으로, 대표님께 문자를 보내거나 카카오톡 친구로 바로 추가하고 대표님 연락처를 저장할 수 있습니다.</p>
+    <h2 id="onetime-title" data-i18n="onetimeTitle">1초 만에 연락하기</h2>
+    <p class="lead" data-i18n="onetimeLead">입력 없이 버튼 한 번으로, 대표님께 문자를 보내거나 카카오톡 친구로 바로 추가하고 대표님 연락처를 저장할 수 있습니다.</p>
     <div class="onetime-actions">
       <a class="btn primary hero sms-cta" id="sms-cta" href="sms:01088619468?body=%EC%95%88%EB%85%95%ED%95%98%EC%84%B8%EC%9A%94%2C%20%EC%B5%9C%EC%9A%B4%ED%98%B8%20%EB%8C%80%ED%91%9C%EB%8B%98%20%EB%AA%85%ED%95%A8%20%EB%B3%B4%EA%B3%A0%20%EC%97%B0%EB%9D%BD%EB%93%9C%EB%A6%BD%EB%8B%88%EB%8B%A4!%0A%EC%84%B1%ED%95%A8%2F%EC%86%8C%EC%86%8D%20%3A%20" data-sms-link>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.3c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"/></svg>
-        <span>대표님께 1초 만에 문자 보내기</span>
+        <span data-i18n="smsBtn">대표님께 1초 만에 문자 보내기</span>
+      </a>
+      <a class="btn email-cta" id="email-cta" href="mailto:seohoo628@gmail.com?subject=Nice%20connecting%20with%20you" data-lang-only="en" hidden>
+        <span class="mail-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 8 7.5 5.5L19.5 8"/></svg>
+        </span>
+        <span data-i18n="emailBtn">이메일 보내기</span>
       </a>
       <div class="kakao-wrap">
         <a class="btn kakao-cta" id="kakao-cta" href="https://qr.kakao.com/talk/PIGnRXgvmqfI31gtrc5a5dmpGaA-">
           <span class="kakao-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 4C7.6 4 4 6.9 4 10.5c0 2.1 1.3 4 3.3 5.2L6.4 18.6c-.1.4.3.7.6.5l3.3-2.3c.5.1 1.1.2 1.7.2 4.4 0 8-2.9 8-6.5S16.4 4 12 4z"/></svg>
           </span>
-          <span class="kakao-label"><span>카카오톡 친구 바로 추가</span> <span>(<span class="kakao-id">stylechoi628</span>)</span></span>
+          <span class="kakao-label"><span data-i18n="kakaoLabel">카카오톡 친구 바로 추가</span> <span>(<span class="kakao-id">stylechoi628</span>)</span></span>
         </a>
       </div>
       <a class="btn vcf-cta" id="vcf-cta" href="/card/unho-contact.vcf" type="text/vcard">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
-        <span>대표님 연락처(<span class="vcf-ext">.vcf</span>) 바로 저장하기</span>
+        <span><span data-i18n="vcfPre">대표님 연락처(</span><span class="vcf-ext">.vcf</span><span data-i18n="vcfPost">) 바로 저장하기</span></span>
       </a>
     </div>
-    <p class="tip">문자 버튼은 휴대폰에서 누르면 문자 앱에 받는 사람과 문구가 미리 채워집니다. 성함/소속 뒤에 적어 보내시면 됩니다.</p>
+    <p class="tip" data-i18n="onetimeTip">문자 버튼은 휴대폰에서 누르면 문자 앱에 받는 사람과 문구가 미리 채워집니다. 성함/소속 뒤에 적어 보내시면 됩니다.</p>
   </section>
 
   <section class="connect" id="connect" aria-labelledby="connect-toggle-title">
     <button type="button" class="connect-toggle" id="connect-toggle" aria-expanded="false" aria-controls="contact-panel">
       <span class="connect-toggle-text">
-        <span class="connect-toggle-title" id="connect-toggle-title">직접 연락처 남기기</span>
-        <span class="connect-toggle-sub">성함과 번호를 남기면 대표님께 바로 전달됩니다</span>
+        <span class="connect-toggle-title" id="connect-toggle-title" data-i18n="connectToggleTitle">직접 연락처 남기기</span>
+        <span class="connect-toggle-sub" data-i18n="connectToggleSub">성함과 번호를 남기면 대표님께 바로 전달됩니다</span>
       </span>
       <span class="connect-toggle-ic" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
@@ -395,24 +446,24 @@ form{display:grid;gap:12px}
     <div class="connect-panel" id="contact-panel" hidden>
     <div class="connect-head">
       <p class="kicker">LET'S CONNECT</p>
-      <h2 id="connect-title">연락처 교환</h2>
-      <p class="lead">성함과 휴대폰 번호만 입력하고 버튼을 누르면 연락처가 대표님께 전달되고, 대표님 연락처 저장이 함께 시작됩니다.</p>
+      <h2 id="connect-title" data-i18n="connectTitle">연락처 교환</h2>
+      <p class="lead" data-i18n="connectLead">성함과 휴대폰 번호만 입력하고 버튼을 누르면 연락처가 대표님께 전달되고, 대표님 연락처 저장이 함께 시작됩니다.</p>
     </div>
 
     <form id="contact-form" novalidate>
       <div class="field">
-        <label for="name">성함 <span class="opt">필수</span></label>
-        <input id="name" name="name" type="text" maxlength="60" autocomplete="name" placeholder="성함" required>
+        <label for="name"><span data-i18n="labelName">성함</span> <span class="opt" data-i18n="optRequired">필수</span></label>
+        <input id="name" name="name" type="text" maxlength="60" autocomplete="name" placeholder="성함" data-i18n-placeholder="phName" required>
         <p class="err" id="name-err" role="alert"></p>
       </div>
       <div class="field">
-        <label for="phone">휴대폰 번호 <span class="opt">필수</span></label>
-        <input id="phone" name="phone" type="tel" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required>
+        <label for="phone"><span data-i18n="labelPhone">휴대폰 번호</span> <span class="opt" data-i18n="optRequired">필수</span></label>
+        <input id="phone" name="phone" type="tel" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" data-i18n-placeholder="phPhone" required>
         <p class="err" id="phone-err" role="alert"></p>
       </div>
       <div class="field">
-        <label for="memo">소속 / 메모 <span class="opt">선택</span></label>
-        <input id="memo" name="memo" type="text" maxlength="200" autocomplete="organization" enterkeyhint="done" placeholder="소속, 직함 또는 간단한 메모">
+        <label for="memo"><span data-i18n="labelMemo">소속 / 메모</span> <span class="opt" data-i18n="optOptional">선택</span></label>
+        <input id="memo" name="memo" type="text" maxlength="200" autocomplete="organization" enterkeyhint="done" placeholder="소속, 직함 또는 간단한 메모" data-i18n-placeholder="phMemo">
         <p class="err" id="memo-err" role="alert"></p>
       </div>
 
@@ -424,27 +475,27 @@ form{display:grid;gap:12px}
       <p class="form-error" id="form-error" role="alert"></p>
       <button class="btn primary hero" type="submit" id="submit-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
-        <span id="submit-label">연락처 남기고 대표님 번호 저장하기</span>
+        <span id="submit-label" data-i18n="submitIdle">연락처 남기고 대표님 번호 저장하기</span>
       </button>
-      <p class="form-note">버튼을 누르면 대표님 연락처 파일(최운호_연락처.vcf) 저장과 연락처 전달이 동시에 진행됩니다. 남겨주신 정보는 최운호 대표님께 전달되는 용도로만 사용됩니다.</p>
+      <p class="form-note" data-i18n="formNote">버튼을 누르면 대표님 연락처 파일(최운호_연락처.vcf) 저장과 연락처 전달이 동시에 진행됩니다. 남겨주신 정보는 최운호 대표님께 전달되는 용도로만 사용됩니다.</p>
     </form>
 
     <div class="done" id="connect-done" role="status" aria-live="polite" hidden>
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg>
       </span>
-      <p>대표님께 연락처가 전달되었고, 대표님 연락처(.vcf) 저장이 시작되었습니다.</p>
-      <small>저장 화면이 자동으로 뜨지 않으면 아래 '연락처 파일 다시 받기'를 눌러 주세요.</small>
+      <p data-i18n="doneText">대표님께 연락처가 전달되었고, 대표님 연락처(.vcf) 저장이 시작되었습니다.</p>
+      <small data-i18n="doneSmall">저장 화면이 자동으로 뜨지 않으면 아래 '연락처 파일 다시 받기'를 눌러 주세요.</small>
       <div class="done-actions">
         <a class="btn primary ig-follow" id="ig-follow-done" href="https://www.instagram.com/unho628/" target="_blank" rel="noopener" data-ig-link>
           <span class="ig-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>
           </span>
-          <span>인스타그램(@unho628) 팔로우하기</span>
+          <span data-i18n="doneIg">인스타그램(@unho628) 팔로우하기</span>
         </a>
         <a class="btn" href="/card/unho-contact.vcf" type="text/vcard">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
-          연락처 파일 다시 받기
+          <span data-i18n="retryVcf">연락처 파일 다시 받기</span>
         </a>
       </div>
     </div>
@@ -452,7 +503,7 @@ form{display:grid;gap:12px}
   </section>
 
   <footer class="foot">
-    <span>UNOCOMPANY</span>
+    <span data-i18n="footCompany">UNOCOMPANY</span>
     <span>SEOUL</span>
   </footer>
 
@@ -475,9 +526,134 @@ form{display:grid;gap:12px}
   var smsLinks = document.querySelectorAll('a[data-sms-link]');
 
   var VCF_URL = '/card/unho-contact.vcf';
-  var LABEL_IDLE = '연락처 남기고 대표님 번호 저장하기';
-  var LABEL_BUSY = '전달 중…';
+  var STORAGE_KEY = 'unho_card_lang';
+  var lang = 'ko';
   var pending = false;
+
+  // 한국어 · English 문구 사전. 화면의 data-i18n / data-i18n-aria / data-i18n-placeholder 값이 이 키를 찾는다.
+  var I18N = {
+    metaTitle: { ko: '최운호 | 주당의비결 & 대운목장 대표', en: 'Unho Choi | CEO · Judang Secret & Daewoon Mokjang' },
+    metaDescription: { ko: '최운호 대표의 디지털 명함. 주당의비결 & 대운목장 대표. 버튼 한 번으로 1초 문자 보내기와 연락처 저장.', en: "Unho Choi's digital card. CEO · Judang Secret & Daewoon Mokjang. Send a text in one tap and save his contact." },
+    ogTitle: { ko: '최운호 | 주당의비결 & 대운목장 대표', en: 'Unho Choi | CEO · Judang Secret & Daewoon Mokjang' },
+    ogDescription: { ko: 'CHOI UNHO — CEO · JUDANG & DAEUN MOKJANG', en: 'UNHO CHOI — CEO · JUDANG SECRET & DAEWOON MOKJANG' },
+    ariaLang: { ko: '언어 선택', en: 'Language' },
+    ariaProfile: { ko: '프로필', en: 'Profile' },
+    ariaContacts: { ko: '연락처', en: 'Contact details' },
+    ariaIg: { ko: '인스타그램 팔로우', en: 'Follow on Instagram' },
+    name: { ko: '최운호', en: 'Unho Choi' },
+    titleA: { ko: '주당의비결', en: 'CEO · Judang Secret' },
+    titleB: { ko: '대운목장 대표', en: 'Daewoon Mokjang' },
+    titleEn: { ko: 'CEO · JUDANG & DAEUN MOKJANG', en: 'UNOCOMPANY INC.' },
+    phone: { ko: '010-8861-9468', en: '+82 10-8861-9468' },
+    igFollowPre: { ko: '인스타그램', en: 'Follow' },
+    igFollowPost: { ko: '팔로우하기', en: 'on Instagram' },
+    onetimeTitle: { ko: '1초 만에 연락하기', en: 'Get in Touch in 1 Tap' },
+    onetimeLead: { ko: '입력 없이 버튼 한 번으로, 대표님께 문자를 보내거나 카카오톡 친구로 바로 추가하고 대표님 연락처를 저장할 수 있습니다.', en: 'With one tap and no typing, send Unho a text, add him on KakaoTalk, or save his contact.' },
+    smsBtn: { ko: '대표님께 1초 만에 문자 보내기', en: 'Send SMS in 1 Tap' },
+    emailBtn: { ko: '이메일 보내기', en: 'Send Email' },
+    kakaoLabel: { ko: '카카오톡 친구 바로 추가', en: 'Add on KakaoTalk' },
+    vcfPre: { ko: '대표님 연락처(', en: 'Save Contact (' },
+    vcfPost: { ko: ') 바로 저장하기', en: ')' },
+    onetimeTip: { ko: '문자 버튼은 휴대폰에서 누르면 문자 앱에 받는 사람과 문구가 미리 채워집니다. 성함/소속 뒤에 적어 보내시면 됩니다.', en: 'Tapping the SMS button opens your messaging app with the recipient and message pre-filled. Just add your name and company and send.' },
+    connectToggleTitle: { ko: '직접 연락처 남기기', en: 'Leave Your Contact' },
+    connectToggleSub: { ko: '성함과 번호를 남기면 대표님께 바로 전달됩니다', en: 'Share your name and number and it goes straight to Unho.' },
+    connectTitle: { ko: '연락처 교환', en: 'Exchange Contacts' },
+    connectLead: { ko: '성함과 휴대폰 번호만 입력하고 버튼을 누르면 연락처가 대표님께 전달되고, 대표님 연락처 저장이 함께 시작됩니다.', en: 'Enter just your name and phone number and tap the button. Your details go straight to Unho, and his contact card is saved at the same time.' },
+    labelName: { ko: '성함', en: 'Name' },
+    optRequired: { ko: '필수', en: '(required)' },
+    labelPhone: { ko: '휴대폰 번호', en: 'Phone / Contact' },
+    labelMemo: { ko: '소속 / 메모', en: 'Company / Role' },
+    optOptional: { ko: '선택', en: '(optional)' },
+    phName: { ko: '성함', en: 'Name' },
+    phPhone: { ko: '010-0000-0000', en: '+82 10-0000-0000' },
+    phMemo: { ko: '소속, 직함 또는 간단한 메모', en: 'Company, role, or a short note' },
+    submitIdle: { ko: '연락처 남기고 대표님 번호 저장하기', en: 'Send & Save Contact' },
+    submitBusy: { ko: '전달 중…', en: 'Sending…' },
+    formNote: { ko: '버튼을 누르면 대표님 연락처 파일(최운호_연락처.vcf) 저장과 연락처 전달이 동시에 진행됩니다. 남겨주신 정보는 최운호 대표님께 전달되는 용도로만 사용됩니다.', en: "When you tap the button, Unho's contact file (unho-contact.vcf) is saved and your details are sent at the same time. The information you share is used only to pass it on to Unho Choi." },
+    doneText: { ko: '대표님께 연락처가 전달되었고, 대표님 연락처(.vcf) 저장이 시작되었습니다.', en: 'Your contact details have been sent to Unho, and his contact card (.vcf) is being saved.' },
+    doneSmall: { ko: "저장 화면이 자동으로 뜨지 않으면 아래 '연락처 파일 다시 받기'를 눌러 주세요.", en: 'If the save screen doesn\'t open automatically, tap "Open Contact File Again" below.' },
+    doneIg: { ko: '인스타그램(@unho628) 팔로우하기', en: 'Follow @unho628 on Instagram' },
+    retryVcf: { ko: '연락처 파일 다시 받기', en: 'Open Contact File Again' },
+    footCompany: { ko: 'UNOCOMPANY', en: 'UNOCOMPANY INC.' },
+    errNameRequired: { ko: '성함을 입력해 주세요.', en: 'Please enter your name.' },
+    errNameMax: { ko: '60자 이내로 입력해 주세요.', en: 'Please enter up to 60 characters.' },
+    errPhoneRequired: { ko: '휴대폰 번호를 입력해 주세요.', en: 'Please enter your phone number.' },
+    errPhoneInvalid: { ko: '휴대폰 번호를 정확히 입력해 주세요.', en: 'Please enter a valid phone number.' },
+    errMemoMax: { ko: '200자 이내로 입력해 주세요.', en: 'Please enter up to 200 characters.' },
+    errSendFail: { ko: '전송에 실패했습니다. 잠시 후 다시 시도해 주세요.', en: 'Failed to send. Please try again in a moment.' },
+    errNetwork: { ko: '네트워크 연결을 확인한 뒤 다시 시도해 주세요.', en: 'Please check your connection and try again.' }
+  };
+
+  function t(key) {
+    var entry = I18N[key];
+    if (!entry) return '';
+    return entry[lang] != null ? entry[lang] : entry.ko;
+  }
+
+  function readSavedLang() {
+    try {
+      var v = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+      return (v === 'ko' || v === 'en') ? v : '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function saveLang(value) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, value);
+    } catch (err) {}
+  }
+
+  function detectLang() {
+    var saved = readSavedLang();
+    if (saved) return saved;
+    return (navigator.language || navigator.userLanguage || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+  }
+
+  var errorKeys = { name: '', phone: '', memo: '' };
+  var formErrorState = { key: '', raw: '' };
+
+  function setError(id, key) {
+    errorKeys[id] = key || '';
+    var input = document.getElementById(id);
+    var err = document.getElementById(id + '-err');
+    if (err) err.textContent = key ? t(key) : '';
+    var field = input && input.closest ? input.closest('.field') : null;
+    if (field) field.classList.toggle('invalid', !!key);
+  }
+
+  function renderErrors() {
+    for (var id in errorKeys) {
+      if (!Object.prototype.hasOwnProperty.call(errorKeys, id)) continue;
+      var err = document.getElementById(id + '-err');
+      if (err) err.textContent = errorKeys[id] ? t(errorKeys[id]) : '';
+    }
+  }
+
+  function setFormError(key, raw) {
+    formErrorState.key = key || '';
+    formErrorState.raw = raw || '';
+    renderFormError();
+  }
+
+  function renderFormError() {
+    if (!formError) return;
+    if (!formErrorState.key) {
+      formError.textContent = '';
+      return;
+    }
+    if (formErrorState.key === 'server') {
+      formError.textContent = (lang === 'ko' && formErrorState.raw) ? formErrorState.raw : t('errSendFail');
+      return;
+    }
+    formError.textContent = t(formErrorState.key);
+  }
+
+  function renderSubmitLabel() {
+    if (!submitLabel) return;
+    submitLabel.textContent = t(pending ? 'submitBusy' : 'submitIdle');
+  }
 
   // 연락처(.vcf) 바로 열기. 내려받기 지정 없이 링크로 이동해야
   // 서버의 inline 응답을 브라우저가 그대로 열어 OS 연락처 화면으로 넘긴다.
@@ -499,29 +675,21 @@ form{display:grid;gap:12px}
     }
   }
 
-  function setError(id, msg) {
-    var input = document.getElementById(id);
-    var err = document.getElementById(id + '-err');
-    if (err) err.textContent = msg || '';
-    var field = input.closest('.field');
-    if (field) field.classList.toggle('invalid', !!msg);
-  }
-
   function validate() {
     var ok = true;
     var name = nameInput.value.trim();
     var phone = phoneInput.value.trim();
     var memo = memoInput.value.trim();
-    if (!name) { setError('name', '성함을 입력해 주세요.'); ok = false; }
-    else if (name.length > 60) { setError('name', '60자 이내로 입력해 주세요.'); ok = false; }
+    if (!name) { setError('name', 'errNameRequired'); ok = false; }
+    else if (name.length > 60) { setError('name', 'errNameMax'); ok = false; }
     else setError('name', '');
 
     var digits = phone.replace(/[^0-9+]/g, '');
-    if (!phone) { setError('phone', '휴대폰 번호를 입력해 주세요.'); ok = false; }
-    else if (!/^\+?\d{8,15}$/.test(digits)) { setError('phone', '휴대폰 번호를 정확히 입력해 주세요.'); ok = false; }
+    if (!phone) { setError('phone', 'errPhoneRequired'); ok = false; }
+    else if (!/^\+?\d{8,15}$/.test(digits)) { setError('phone', 'errPhoneInvalid'); ok = false; }
     else setError('phone', '');
 
-    if (memo.length > 200) { setError('memo', '200자 이내로 입력해 주세요.'); ok = false; }
+    if (memo.length > 200) { setError('memo', 'errMemoMax'); ok = false; }
     else setError('memo', '');
     return ok;
   }
@@ -557,7 +725,7 @@ form{display:grid;gap:12px}
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (pending) return;
-    formError.textContent = '';
+    setFormError('');
     if (!validate()) {
       var firstInvalid = form.querySelector('.field.invalid input, .field.invalid textarea');
       if (firstInvalid) firstInvalid.focus();
@@ -567,7 +735,7 @@ form{display:grid;gap:12px}
     // 1) 상대방 연락처를 대표님께 전달한다. 이어서 .vcf로 화면이 넘어가도 요청이 끊기지 않게 keepalive.
     pending = true;
     submitBtn.disabled = true;
-    submitLabel.textContent = LABEL_BUSY;
+    renderSubmitLabel();
 
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 12000);
@@ -607,16 +775,16 @@ form{display:grid;gap:12px}
           });
           return;
         }
-        formError.textContent = (out.data && out.data.error) || '전송에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+        setFormError('server', out.data && out.data.error);
       })
       .catch(function () {
-        formError.textContent = '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+        setFormError('errNetwork');
       })
       .then(function () {
         clearTimeout(timer);
         pending = false;
         submitBtn.disabled = false;
-        submitLabel.textContent = LABEL_IDLE;
+        renderSubmitLabel();
       });
   });
 
@@ -625,14 +793,15 @@ form{display:grid;gap:12px}
     if (!e.persisted) return;
     pending = false;
     submitBtn.disabled = false;
-    submitLabel.textContent = LABEL_IDLE;
+    renderSubmitLabel();
   });
 
   // 문자 1초 보내기: 받는 사람과 문구를 미리 채운 채 문자 앱을 연다.
   // iOS는 sms:번호&body=..., Android는 sms:번호?body=... 구분자를 쓰므로 UA로 안전 분기한다.
-  var SMS_NUMBER = '01088619468';
-  var SMS_BODY = '안녕하세요, 최운호 대표님 명함 보고 연락드립니다!\n성함/소속 : ';
-  var SMS_BODY_ENC = encodeURIComponent(SMS_BODY);
+  var SMS = {
+    ko: { number: '01088619468', body: '안녕하세요, 최운호 대표님 명함 보고 연락드립니다!\n성함/소속 : ' },
+    en: { number: '+821088619468', body: 'Hi Unho, nice connecting with you via your digital card!\nName / Company: ' }
+  };
 
   function smsBodySeparator() {
     var ua = navigator.userAgent || '';
@@ -641,7 +810,8 @@ form{display:grid;gap:12px}
   }
 
   function smsHref() {
-    return 'sms:' + SMS_NUMBER + smsBodySeparator() + SMS_BODY_ENC;
+    var cfg = SMS[lang] || SMS.ko;
+    return 'sms:' + cfg.number + smsBodySeparator() + encodeURIComponent(cfg.body);
   }
 
   function applySmsHref() {
@@ -649,8 +819,7 @@ form{display:grid;gap:12px}
     for (var s = 0; s < smsLinks.length; s++) smsLinks[s].setAttribute('href', href);
   }
 
-  // 페이지 로드 시점과 클릭 직전에 UA 분기를 다시 적용한다.
-  applySmsHref();
+  // 클릭 직전에 UA 분기를 다시 적용한다.
   for (var m = 0; m < smsLinks.length; m++) {
     smsLinks[m].addEventListener('click', applySmsHref);
   }
@@ -715,12 +884,86 @@ form{display:grid;gap:12px}
   // 바로 띄워 이름·번호·회사·직함·이메일이 미리 채워지게 한다. Intent를 막는 브라우저에서는
   // S.browser_fallback_url로 기존 .vcf(inline)를 연다.
   // iOS·데스크톱은 기존 /card/unho-contact.vcf(inline) 링크를 그대로 쓴다.
-  var VCF_ANDROID_INSERT = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=%EC%B5%9C%EC%9A%B4%ED%98%B8;S.phone=010-8861-9468;S.company=%EC%A3%BC%EB%8B%B9%EC%9D%98%EB%B9%84%EA%B2%B0%20%26%20%EB%8C%80%EC%9A%B4%EB%AA%A9%EC%9E%A5;S.job_title=%EB%8C%80%ED%91%9C;S.email=seohoo628%40gmail.com;S.browser_fallback_url=https%3A%2F%2Funho.vercel.app%2Fcard%2Funho-contact.vcf;end';
-  var vcfCta = document.getElementById('vcf-cta');
-  if (vcfCta && /Android/i.test(navigator.userAgent || '')) {
-    vcfCta.setAttribute('href', VCF_ANDROID_INSERT);
-    vcfCta.removeAttribute('type');
+  var VCF_ANDROID_INSERT = {
+    ko: 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=%EC%B5%9C%EC%9A%B4%ED%98%B8;S.phone=010-8861-9468;S.company=%EC%A3%BC%EB%8B%B9%EC%9D%98%EB%B9%84%EA%B2%B0%20%26%20%EB%8C%80%EC%9A%B4%EB%AA%A9%EC%9E%A5;S.job_title=%EB%8C%80%ED%91%9C;S.email=seohoo628%40gmail.com;S.browser_fallback_url=https%3A%2F%2Funho.vercel.app%2Fcard%2Funho-contact.vcf;end',
+    en: 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=Unho%20Choi;S.phone=010-8861-9468;S.company=Judang%20Secret%20%26%20Daewoon%20Mokjang;S.job_title=CEO;S.email=seohoo628%40gmail.com;S.browser_fallback_url=https%3A%2F%2Funho.vercel.app%2Fcard%2Funho-contact.vcf;end'
+  };
+
+  function applyVcfHref() {
+    var vcfCta = document.getElementById('vcf-cta');
+    if (!vcfCta) return;
+    if (/Android/i.test(navigator.userAgent || '')) {
+      vcfCta.setAttribute('href', VCF_ANDROID_INSERT[lang] || VCF_ANDROID_INSERT.ko);
+      vcfCta.removeAttribute('type');
+    }
   }
+
+  function applyLanguage(next) {
+    lang = next === 'en' ? 'en' : 'ko';
+
+    var i, nodes;
+    nodes = document.querySelectorAll('[data-i18n]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+    }
+    nodes = document.querySelectorAll('[data-i18n-aria]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-label', t(nodes[i].getAttribute('data-i18n-aria')));
+    }
+    nodes = document.querySelectorAll('[data-i18n-placeholder]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('placeholder', t(nodes[i].getAttribute('data-i18n-placeholder')));
+    }
+    nodes = document.querySelectorAll('[data-lang-only]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].hidden = nodes[i].getAttribute('data-lang-only') !== lang;
+    }
+    nodes = document.querySelectorAll('.lang-btn');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-pressed', nodes[i].getAttribute('data-lang') === lang ? 'true' : 'false');
+    }
+
+    if (document.documentElement) document.documentElement.lang = lang;
+    document.title = t('metaTitle');
+    var metaDesc = document.getElementById('meta-desc');
+    if (metaDesc) metaDesc.setAttribute('content', t('metaDescription'));
+    var ogTitle = document.getElementById('og-title');
+    if (ogTitle) ogTitle.setAttribute('content', t('ogTitle'));
+    var ogDesc = document.getElementById('og-desc');
+    if (ogDesc) ogDesc.setAttribute('content', t('ogDescription'));
+    var ogLocale = document.getElementById('og-locale');
+    if (ogLocale) ogLocale.setAttribute('content', lang === 'en' ? 'en_US' : 'ko_KR');
+
+    renderErrors();
+    renderFormError();
+    renderSubmitLabel();
+    applySmsHref();
+    applyVcfHref();
+  }
+
+  window.setCardLanguage = function (next) {
+    if (next !== 'ko' && next !== 'en') return lang;
+    saveLang(next);
+    applyLanguage(next);
+    return lang;
+  };
+  window.toggleCardLanguage = function () {
+    return window.setCardLanguage(lang === 'ko' ? 'en' : 'ko');
+  };
+  window.getCardLanguage = function () {
+    return lang;
+  };
+
+  var langButtons = document.querySelectorAll('.lang-btn');
+  for (var b = 0; b < langButtons.length; b++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        window.setCardLanguage(btn.getAttribute('data-lang'));
+      });
+    })(langButtons[b]);
+  }
+
+  applyLanguage(detectLang());
 })();
 </script>
 </body>
