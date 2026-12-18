@@ -111,20 +111,20 @@ button,input,textarea{font:inherit;color:inherit}
 
 /* identity */
 .identity{margin-top:22px}
-.hero-profile{display:flex;align-items:center;gap:16px}
+.hero-profile{display:flex;align-items:center;gap:18px}
 .hero-name{min-width:0}
 .profile-photo{
-  display:block;width:72px;height:72px;flex:none;object-fit:cover;
+  display:block;width:104px;height:104px;flex:none;object-fit:cover;
   border-radius:50%;border:2px solid #C8A86C;padding:2px;background:#0B1118;
   box-shadow:0 0 0 1px rgba(200,168,108,.22), 0 12px 30px rgba(0,0,0,.5);
 }
 .name{
   margin:0;font-family:var(--serif);font-weight:500;
-  font-size:clamp(44px,13.5vw,56px);line-height:1.08;letter-spacing:.03em;color:var(--ivory);
+  font-size:clamp(22px,5.8vw,26px);line-height:1.12;letter-spacing:.04em;color:var(--ivory);
 }
 .latin{
-  margin:8px 0 0 2px;font-family:var(--serif);
-  font-size:11.5px;letter-spacing:.46em;color:var(--gold-soft);line-height:1.2;
+  margin:6px 0 0 2px;font-family:var(--serif);
+  font-size:10px;letter-spacing:.4em;color:var(--gold-soft);line-height:1.2;
 }
 .rule{width:48px;height:2px;background:var(--gold);margin:16px 0 14px}
 .title{margin:0;font-size:17.5px;font-weight:500;line-height:1.4;color:var(--ivory);letter-spacing:.01em}
@@ -338,6 +338,9 @@ form{display:grid;gap:12px}
   .sheet{padding:22px 16px 16px}
   .top-right{gap:10px}
   .lang-btn{padding:5px 7px;font-size:9.5px}
+  .hero-profile{gap:14px}
+  .profile-photo{width:88px;height:88px}
+  .latin{font-size:9.5px;letter-spacing:.36em}
   .row{grid-template-columns:74px minmax(0,1fr)}
   .value{font-size:14.5px}
   .onetime{padding:18px 14px 16px}
@@ -375,7 +378,7 @@ form{display:grid;gap:12px}
 
   <section class="identity" aria-label="프로필" data-i18n-aria="ariaProfile">
     <div class="hero-profile">
-      <img class="profile-photo" src="/card/unho-profile.jpg" alt="최운호 프로필 사진" width="72" height="72" decoding="async" fetchpriority="high">
+      <img class="profile-photo" src="/card/unho-profile.jpg" alt="최운호 프로필 사진" width="104" height="104" decoding="async" fetchpriority="high">
       <div class="hero-name">
         <h1 class="name" data-i18n="name">최운호</h1>
         <p class="latin">CHOI UNHO</p>
