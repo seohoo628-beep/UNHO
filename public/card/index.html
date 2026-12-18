@@ -170,6 +170,32 @@ form{display:grid;gap:12px}
 .btn.primary svg{stroke:#0E141B;stroke-width:1.9}
 .btn.primary:hover{background:linear-gradient(180deg,#DEC592 0%,#CEAF74 100%)}
 .btn.hero{min-height:58px;padding:10px 12px;font-size:15.5px;letter-spacing:0}
+
+/* instagram follow CTA (full-width, large) */
+.ig-cta{margin-top:18px}
+.btn.ig-follow{
+  min-height:60px;padding:10px 16px;gap:12px;
+  font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3;
+  background:linear-gradient(180deg,#131C27 0%,#0B1118 100%);
+  border:1.5px solid var(--gold);color:var(--ivory);
+  box-shadow:0 14px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.btn.ig-follow:hover{background:linear-gradient(180deg,#1B2634 0%,#0E151E 100%);border-color:var(--gold-soft)}
+.btn.ig-follow .ig-ico{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:rgba(200,168,108,.14);border:1px solid rgba(200,168,108,.5);
+}
+.btn.ig-follow .ig-ico svg{width:19px;height:19px;stroke:var(--gold-soft);stroke-width:1.9}
+.btn.ig-follow .ig-handle{color:var(--gold-soft)}
+.btn.primary.ig-follow{
+  min-height:66px;padding:12px 16px;gap:12px;font-size:18px;
+  background:linear-gradient(180deg,#E2C892 0%,#C8A86C 60%,#BE9B5E 100%);
+  border:1px solid rgba(255,255,255,.22);color:#0B1118;
+  box-shadow:0 16px 38px rgba(200,168,108,.3), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.btn.primary.ig-follow:hover{background:linear-gradient(180deg,#E8D19F 0%,#CEAF74 60%,#C4A166 100%)}
+.btn.primary.ig-follow .ig-ico{background:rgba(14,20,27,.12);border-color:rgba(14,20,27,.3)}
+.btn.primary.ig-follow .ig-ico svg{stroke:#0E141B;stroke-width:2}
 .btn:disabled{opacity:.62;cursor:default;transform:none}
 .btn:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
 
@@ -207,6 +233,9 @@ form{display:grid;gap:12px}
   .value{font-size:14.5px}
   .connect{padding:18px 14px 16px}
   .btn.hero{font-size:14.5px}
+  .btn.ig-follow,.btn.primary.ig-follow{font-size:15px;gap:10px;padding:10px 12px}
+  .btn.ig-follow .ig-ico{width:30px;height:30px}
+  .btn.ig-follow .ig-ico svg{width:17px;height:17px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -247,8 +276,17 @@ form{display:grid;gap:12px}
     </div>
     <div class="row">
       <span class="label">INSTAGRAM</span>
-      <span class="value"><a href="https://www.instagram.com/unho628" target="_blank" rel="noopener">@unho628</a><span class="dot">·</span><span class="sub">instagram.com/unho628</span></span>
+      <span class="value"><a href="https://www.instagram.com/unho628/" target="_blank" rel="noopener" data-ig-link>@unho628</a><span class="dot">·</span><span class="sub">instagram.com/unho628</span></span>
     </div>
+  </section>
+
+  <section class="ig-cta" id="ig-cta" aria-label="인스타그램 팔로우">
+    <a class="btn ig-follow" id="ig-follow-main" href="https://www.instagram.com/unho628/" target="_blank" rel="noopener" data-ig-link>
+      <span class="ig-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span>인스타그램 <span class="ig-handle">@unho628</span> 팔로우하기</span>
+    </a>
   </section>
 
   <section class="connect" id="connect" aria-labelledby="connect-title">
@@ -295,9 +333,11 @@ form{display:grid;gap:12px}
       <p>대표님께 연락처가 전달되었고, 대표님 연락처(.vcf) 저장이 시작되었습니다.</p>
       <small>저장 화면이 자동으로 뜨지 않으면 아래 '연락처 파일 다시 받기'를 눌러 주세요.</small>
       <div class="done-actions">
-        <a class="btn primary" href="https://www.instagram.com/unho628" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8"/><path d="M9.5 8H16v6.5"/></svg>
-          인스타그램(@unho628) 바로가기
+        <a class="btn primary ig-follow" id="ig-follow-done" href="https://www.instagram.com/unho628/" target="_blank" rel="noopener" data-ig-link>
+          <span class="ig-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <span>인스타그램(@unho628) 팔로우하기</span>
         </a>
         <a class="btn" href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
@@ -309,7 +349,6 @@ form{display:grid;gap:12px}
 
   <div class="quick" aria-label="간편 링크">
     <a href="/card/unho-contact.vcf" download="최운호_연락처.vcf" type="text/vcard">입력 없이 대표님 연락처만 저장</a>
-    <a href="https://www.instagram.com/unho628" target="_blank" rel="noopener">인스타그램 바로가기</a>
   </div>
 
   <footer class="foot">
@@ -330,6 +369,7 @@ form{display:grid;gap:12px}
   var nameInput = document.getElementById('name');
   var phoneInput = document.getElementById('phone');
   var memoInput = document.getElementById('memo');
+  var igCta = document.getElementById('ig-cta');
 
   var VCF_URL = '/card/unho-contact.vcf';
   var VCF_NAME = '최운호_연락처.vcf';
@@ -435,6 +475,7 @@ form{display:grid;gap:12px}
           if (!saved) saveContactFile();
           form.hidden = true;
           section.classList.add('is-done');
+          if (igCta) igCta.hidden = true;
           done.hidden = false;
           requestAnimationFrame(function () {
             done.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -453,6 +494,46 @@ form{display:grid;gap:12px}
         submitLabel.textContent = LABEL_IDLE;
       });
   });
+
+  // 인스타그램 팔로우: 외부 웹에서 '팔로우' 자체를 대신 누를 수는 없으므로,
+  // 모바일에서는 인스타그램 앱의 @unho628 프로필이 최대한 바로 열리도록 딥링크를 시도한다.
+  // 데스크톱에서는 기본 링크(새 창) 그대로 동작한다.
+  var IG_URL = 'https://www.instagram.com/unho628/';
+  var IG_ANDROID = 'intent://instagram.com/_u/unho628/#Intent;package=com.instagram.android;scheme=https;S.browser_fallback_url=' + encodeURIComponent(IG_URL) + ';end';
+  var IG_IOS = 'instagram://user?username=unho628';
+
+  function openInstagram(e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0)) return;
+    var ua = navigator.userAgent || '';
+    var isAndroid = /Android/i.test(ua);
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    if (!isAndroid && !isIOS) return;
+
+    e.preventDefault();
+    if (isAndroid) {
+      window.location.href = IG_ANDROID;
+      return;
+    }
+
+    // iOS: 앱 스킴 시도 → 미설치/실패로 페이지가 그대로 보이면 약 600ms 뒤 웹 프로필로 폴백
+    var timer = setTimeout(function () {
+      if (!document.hidden) window.location.href = IG_URL;
+    }, 600);
+    var cancel = function () {
+      if (document.hidden) {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', cancel);
+      }
+    };
+    document.addEventListener('visibilitychange', cancel);
+    window.addEventListener('pagehide', function () { clearTimeout(timer); }, { once: true });
+    window.location.href = IG_IOS;
+  }
+
+  var igLinks = document.querySelectorAll('a[data-ig-link]');
+  for (var i = 0; i < igLinks.length; i++) {
+    igLinks[i].addEventListener('click', openInstagram);
+  }
 })();
 </script>
 </body>
