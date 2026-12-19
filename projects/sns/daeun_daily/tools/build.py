@@ -73,7 +73,7 @@ def main():
     n = len(clips)
     music = os.path.join(ep, cfg["music"])
     af = (f"[{n}:a]atrim=0:{total},asetpts=PTS-STARTPTS,afade=t=out:st={total - 1.2}:d=1.2,"
-          f"loudnorm=I=-15:TP=-2:LRA=11,alimiter=limit=0.8[aout]")
+          f"loudnorm=I=-15:TP=-2:LRA=11,alimiter=limit=0.8:level=0[aout]")
     out = os.path.join(ep, cfg["out"])
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", music,
            "-filter_complex", ";".join(vf + [af]), "-map", "[vout]", "-map", "[aout]",
