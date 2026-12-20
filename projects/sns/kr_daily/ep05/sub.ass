@@ -1,0 +1,22 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard,58,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,1,0,0,0,100,100,0,0,3,18,0,8,70,70,190,1
+Style: Say,Pretendard,56,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,4,1,2,80,80,560,1
+Style: Twist,Pretendard,64,&H0000E5FF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,5,1,2,80,80,560,1
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:16.00,Series,,0,0,0,,직장인생존기 #5
+Dialogue: 0,0:00:00.00,0:00:16.00,Top,,0,0,0,,회사 말을 곧이곧대로 듣는 신입
+Dialogue: 0,0:00:00.00,0:00:02.30,Say,,0,0,0,,이 건은 우리 {\c&H00E5FF&}머리 좀 맞대{\c&HFFFFFF&} 보자.
+Dialogue: 0,0:00:03.00,0:00:04.60,Say,,0,0,0,,...그 머리 말고.
+Dialogue: 0,0:00:05.00,0:00:07.80,Say,,0,0,0,,이 보고서, 자네가 좀 {\c&H00E5FF&}녹여{\c&HFFFFFF&} 봐.
+Dialogue: 0,0:00:10.00,0:00:12.30,Say,,0,0,0,,자네는 이번 프로젝트에서 {\c&H00E5FF&}발 빼{\c&HFFFFFF&}.
+Dialogue: 0,0:00:12.70,0:00:14.10,Say,,0,0,0,,됐다, 내가 할게.
+Dialogue: 0,0:00:14.15,0:00:16.00,Twist,,0,0,0,,(이러면 일을 안 주세요)
