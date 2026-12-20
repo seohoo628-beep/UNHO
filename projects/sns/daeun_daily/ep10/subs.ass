@@ -1,0 +1,26 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard ExtraBold,66,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,1,0,0,0,100,100,0,0,3,20,0,8,60,60,150,1
+Style: Low,Pretendard ExtraBold,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,5,2,2,60,60,260,1
+Style: Num,Pretendard ExtraBold,220,&H001AE1FF,&H001AE1FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,10,3,9,60,70,330,1
+Style: End,Pretendard ExtraBold,78,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,5,2,5,60,60,0,1
+Style: EndS,Pretendard SemiBold,46,&H001AE1FF,&H001AE1FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,2,60,60,560,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:08.20,Top,,0,0,0,,고기 사이에 통닭 한 조각이\N몰래 섞였습니다
+Dialogue: 0,0:00:01.20,0:00:03.20,Low,,0,0,0,,5초 안에 찾으면
+Dialogue: 0,0:00:03.20,0:00:06.20,Low,,0,0,0,,2차는 구도로통닭 확정
+Dialogue: 0,0:00:01.40,0:00:02.40,Num,,0,0,0,,5
+Dialogue: 0,0:00:02.40,0:00:03.40,Num,,0,0,0,,4
+Dialogue: 0,0:00:03.40,0:00:04.40,Num,,0,0,0,,3
+Dialogue: 0,0:00:04.40,0:00:05.40,Num,,0,0,0,,2
+Dialogue: 0,0:00:05.40,0:00:06.40,Num,,0,0,0,,1
+Dialogue: 0,0:00:06.40,0:00:08.20,Low,,0,0,0,,안 튀긴 통닭이라 너무 잘 숨었네요\N찾은 위치 댓글로, 정답은 고정 댓글에
+Dialogue: 0,0:00:08.20,0:00:10.50,End,,0,0,0,,굽는 건 대운목장\N마무리는 구도로통닭
+Dialogue: 0,0:00:08.20,0:00:10.50,EndS,,0,0,0,,밀가루 NO 튀김 NO · 250도 오븐에 두 번 구운 통닭
