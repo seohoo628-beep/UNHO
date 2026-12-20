@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard,62,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,1,0,0,0,100,100,0,0,3,18,0,8,70,70,190,1
+Style: Say,Pretendard,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,4,1,2,80,80,330,1
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:15.00,Top,,0,0,0,,어제 무너진 3주 치 포스트잇,\N맨 밑에서 나온 한 장
+Dialogue: 0,0:00:00.10,0:00:02.30,Say,,0,0,0,,"잘하고 있어, 조금만 더..."
+Dialogue: 0,0:00:02.30,0:00:04.60,Say,,0,0,0,,팀장님 글씨네요?
+Dialogue: 0,0:00:05.70,0:00:07.10,Say,,0,0,0,,내 신입 때 사수가 써 준 거야.
+Dialogue: 0,0:00:07.10,0:00:08.80,Say,,0,0,0,,버리지 마.
+Dialogue: 0,0:00:09.00,0:00:10.80,Say,,0,0,0,,내일은 안 까먹겠습니다.
+Dialogue: 0,0:00:11.00,0:00:13.20,Say,,0,0,0,,그건 안 믿어.
+Dialogue: 1,0:00:00.00,0:00:15.00,Series,,0,0,0,,직장인생존기 #4
