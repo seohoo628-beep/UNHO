@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard,62,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,1,0,0,0,100,100,0,0,3,18,0,8,70,70,190,1
+Style: Say,Pretendard,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,4,1,2,80,80,330,1
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:15.00,Series,,0,0,0,,직장인생존기 #6
+Dialogue: 0,0:00:00.00,0:00:15.00,Top,,0,0,0,,입사 3주 차한테\N인턴 교육을 맡기면 생기는 일
+Dialogue: 0,0:00:00.00,0:00:01.70,Say,,0,0,0,,오늘 온 인턴 좀 가르쳐 줘.
+Dialogue: 0,0:00:01.70,0:00:04.60,Say,,0,0,0,,규정대로 할까, 내 방식대로 할까?
+Dialogue: 0,0:00:04.60,0:00:06.00,Say,,0,0,0,,...선배 방식이요.
+Dialogue: 0,0:00:06.00,0:00:09.00,Say,,0,0,0,,필수 교육 영상은 2배속. 칼퇴는 기본.
+Dialogue: 0,0:00:09.40,0:00:10.40,Say,,0,0,0,,잘 돼 가?
+Dialogue: 0,0:00:10.40,0:00:13.00,Say,,0,0,0,,네. 그리고 이거, {\c&H00E1FF&}교육비 청구서{\c&HFFFFFF&}요.
