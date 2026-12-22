@@ -1,0 +1,27 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Line,Noto Sans Thai,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,4,1,5,40,40,0,0
+Style: Series,Noto Sans Thai,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,0,0,3,10,0,5,0,0,0,0
+Style: Hook,Noto Sans Thai,66,&H0000E5FF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,5,1,5,40,40,0,0
+Style: Shock,Noto Sans Thai,90,&H003C3CFF,&H00FFFFFF,&H00FFFFFF,&H64000000,1,0,0,0,100,100,0,0,1,6,1,5,40,40,0,0
+Style: Next,Noto Sans Thai,54,&H0000E5FF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,0,0,3,14,0,5,40,40,0,0
+Style: Follow,Noto Sans Thai,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,3,1,5,40,40,0,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:15.00,Series,,0,0,0,,{\pos(540,70)}คนเกาหลีจัดอันดับอาหารไทย · ห้ามเปลี่ยน!
+Dialogue: 1,0:00:00.00,0:00:02.40,Hook,,0,0,0,,{\pos(540,260)}อาหารโผล่มาเมนูไหน\Nต้องใส่อันดับทันที!
+Dialogue: 0,0:00:00.00,0:00:02.20,Line,,0,0,0,,{\pos(540,1560)}จัดอันดับอาหารไทย ห้ามเปลี่ยนนะ!
+Dialogue: 0,0:00:02.80,0:00:04.80,Line,,0,0,0,,{\pos(540,1560)}ส้มตำ... อันดับหนึ่ง!
+Dialogue: 0,0:00:05.30,0:00:07.20,Line,,0,0,0,,{\pos(540,1560)}ผัดไทย อันดับสอง
+Dialogue: 0,0:00:07.80,0:00:09.50,Line,,0,0,0,,{\pos(540,1560)}หมูกระทะ อันดับสาม
+Dialogue: 0,0:00:09.75,0:00:12.80,Line,,0,0,0,,{\pos(540,1560)}ต้มยำกุ้ง... เหลืออันดับสี่?!
+Dialogue: 2,0:00:11.40,0:00:13.10,Shock,,0,0,0,,{\pos(540,470)\fscx120\fscy120\t(0,200,\fscx100\fscy100)}อันดับ {\fnPretendard ExtraBold}4?!
+Dialogue: 0,0:00:13.10,0:00:15.00,Line,,0,0,0,,{\pos(540,1560)}ขอโทษครับ ประเทศไทย
+Dialogue: 3,0:00:15.00,0:00:17.00,Next,,0,0,0,,{\pos(540,820)}ตอนหน้า: อเมริกาโน่เย็น vs {\fnPretendard ExtraBold}아아{\fnNoto Sans Thai}\N(ศึกคำศัพท์ #4)
+Dialogue: 3,0:00:15.00,0:00:17.00,Follow,,0,0,0,,{\pos(540,1060)}กดติดตามไว้ ไม่พลาดตอนต่อไป
