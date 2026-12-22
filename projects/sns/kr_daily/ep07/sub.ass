@@ -1,0 +1,16 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard,62,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,1,0,0,0,100,100,0,0,3,18,0,8,70,70,190,1
+Style: Say,Pretendard,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,6,1,2,80,80,150,1
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:11.00,Series,,0,0,0,,직장인생존기 #7
+Dialogue: 0,0:00:00.00,0:00:11.00,Top,,0,0,0,,싸 온 점심 도시락\N오전 10시에 다 먹는 나
+Dialogue: 0,0:00:07.55,0:00:11.00,Say,,0,0,0,,난 {\c&H00E1FF&}9시 반{\c&HFFFFFF&}.
