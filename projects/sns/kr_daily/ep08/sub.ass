@@ -1,0 +1,35 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard,62,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,1,0,0,0,100,100,0,0,3,18,0,8,70,70,190,1
+Style: Say,Pretendard,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,6,1,2,80,80,420,1
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:16.00,Series,,0,0,0,,직장인생존기 #8
+Dialogue: 0,0:00:00.00,0:00:16.00,Top,,0,0,0,,회의 때문에\N일할 시간이 없을 때
+Dialogue: 0,0:00:00.00,0:00:00.56,Say,,0,0,0,,{\c&H00FFFF00&}아홉 시부터{\c&HFFFFFF&} 열두 시, 회의.
+Dialogue: 0,0:00:00.56,0:00:01.28,Say,,0,0,0,,아홉 시부터 {\c&H00FFFF00&}열두 시,{\c&HFFFFFF&} 회의.
+Dialogue: 0,0:00:01.28,0:00:02.45,Say,,0,0,0,,아홉 시부터 열두 시, {\c&H00FFFF00&}회의.{\c&HFFFFFF&}
+Dialogue: 0,0:00:02.56,0:00:03.06,Say,,0,0,0,,{\c&H00FFFF00&}한 시,{\c&HFFFFFF&} 두 시, 세 시,
+Dialogue: 0,0:00:03.06,0:00:03.54,Say,,0,0,0,,한 시, {\c&H00FFFF00&}두 시,{\c&HFFFFFF&} 세 시,
+Dialogue: 0,0:00:03.54,0:00:03.84,Say,,0,0,0,,한 시, 두 시, {\c&H00FFFF00&}세 시,{\c&HFFFFFF&}
+Dialogue: 0,0:00:03.84,0:00:04.24,Say,,0,0,0,,{\c&H00FFFF00&}네 시,{\c&HFFFFFF&} 다섯 시. 회의.
+Dialogue: 0,0:00:04.24,0:00:04.74,Say,,0,0,0,,네 시, {\c&H00FFFF00&}다섯 시.{\c&HFFFFFF&} 회의.
+Dialogue: 0,0:00:04.74,0:00:05.60,Say,,0,0,0,,네 시, 다섯 시. {\c&H00FFFF00&}회의.{\c&HFFFFFF&}
+Dialogue: 0,0:00:05.68,0:00:06.20,Say,,0,0,0,,{\c&H00FFFF00&}그럼{\c&HFFFFFF&} 일은 언제 해요?
+Dialogue: 0,0:00:06.20,0:00:07.32,Say,,0,0,0,,그럼 {\c&H00FFFF00&}일은{\c&HFFFFFF&} 언제 해요?
+Dialogue: 0,0:00:07.32,0:00:08.40,Say,,0,0,0,,그럼 일은 {\c&H00FFFF00&}언제 해요?{\c&HFFFFFF&}
+Dialogue: 0,0:00:08.48,0:00:09.20,Say,,0,0,0,,{\c&H00FFFF00&}여기.{\c&HFFFFFF&}
+Dialogue: 0,0:00:09.24,0:00:09.68,Say,,0,0,0,,{\c&H00FFFF00&}그리고...{\c&HFFFFFF&} 여기.
+Dialogue: 0,0:00:09.68,0:00:11.30,Say,,0,0,0,,그리고... {\c&H00FFFF00&}여기.{\c&HFFFFFF&}
+Dialogue: 0,0:00:11.46,0:00:11.90,Say,,0,0,0,,{\c&H00FFFF00&}아,{\c&HFFFFFF&} 내일 아홉 시는
+Dialogue: 0,0:00:11.90,0:00:12.90,Say,,0,0,0,,아, {\c&H00FFFF00&}내일{\c&HFFFFFF&} 아홉 시는
+Dialogue: 0,0:00:12.90,0:00:13.38,Say,,0,0,0,,아, 내일 {\c&H00FFFF00&}아홉 시는{\c&HFFFFFF&}
+Dialogue: 0,0:00:13.38,0:00:14.04,Say,,0,0,0,,{\c&H00FFFF00&}회의 줄이기{\c&HFFFFFF&} 회의야.
+Dialogue: 0,0:00:14.04,0:00:16.00,Say,,0,0,0,,회의 줄이기 {\c&H00FFFF00&}회의야.{\c&HFFFFFF&}
