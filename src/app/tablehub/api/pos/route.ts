@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { posSalesOf } from "@th/lib/pos";
+import { posSalesFromGrid, posSalesOf, posVendorOf, parseCsv, POS_MAX } from "@th/lib/pos";
 import { receivePosSales, storeOfPosKey } from "@th/server/pos";
 
 // 포스(POS) 매출 수신 창구. 매장별 연동 키(Authorization: Bearer thp_...)로 인증한다.
@@ -15,13 +15,29 @@ export async function POST(req: Request) {
   if (!key) return json({ ok: false, error: "연동 키가 없습니다. Authorization: Bearer <키> 로 보내 주세요." }, 401);
   const storeId = await storeOfPosKey(key);
   if (!storeId) return json({ ok: false, error: "연동 키가 올바르지 않습니다." }, 401);
-  let body: unknown;
-  try { body = await req.json(); } catch { return json({ ok: false, error: "본문이 JSON 형식이 아닙니다." }, 400); }
-  const sales = posSalesOf(body);
-  if (!sales.length) return json({ ok: false, error: "판매 내역이 없습니다. { \"sales\": [ ... ] } 형식으로 보내 주세요." }, 400);
+  const type = req.headers.get("content-type") ?? "";
+  const url = new URL(req.url);
+  let vendor = posVendorOf(req.headers.get("x-pos-vendor") ?? url.searchParams.get("vendor"));
+  let sales;
+  let skipped = 0;
+  const format: "json" | "csv" = /text\/csv|text\/plain/.test(type) ? "csv" : "json";
+  if (format === "csv") {
+    // 포스 백오피스에서 내려받은 일마감·영수증별 CSV를 그대로 보낼 수 있다(중계 프로그램·예약 작업용).
+    const text = await req.text();
+    if (text.length > 3_000_000) return json({ ok: false, error: "CSV가 너무 큽니다. 3MB 이하로 나눠 보내 주세요." }, 413);
+    const r = posSalesFromGrid(parseCsv(text), storeId, new Date().getFullYear());
+    sales = r.sales; skipped = r.skipped;
+    if (sales.length > POS_MAX) return json({ ok: false, error: `한 번에 ${POS_MAX}건(영수증)까지 보낼 수 있습니다. 날짜별로 나눠 보내 주세요.` }, 413);
+  } else {
+    let body: unknown;
+    try { body = await req.json(); } catch { return json({ ok: false, error: "본문이 JSON 형식이 아닙니다." }, 400); }
+    sales = posSalesOf(body);
+    if (body && typeof body === "object" && "vendor" in (body as object)) vendor = posVendorOf((body as { vendor?: unknown }).vendor);
+  }
+  if (!sales.length) return json({ ok: false, error: format === "csv" ? "CSV에서 매출 줄을 찾지 못했습니다. 일자·금액 열이 있는지 확인해 주세요." : "판매 내역이 없습니다. { \"sales\": [ ... ] } 형식으로 보내 주세요." }, 400);
   try {
-    const r = await receivePosSales(storeId, sales);
-    return json({ ok: true, store: storeId, ...r }, r.errors.length && !r.saved && !r.canceled ? 400 : 200);
+    const r = await receivePosSales(storeId, sales, { vendor, format });
+    return json({ ok: true, store: storeId, vendor, format, skippedRows: skipped, ...r }, r.errors.length && !r.saved && !r.canceled ? 400 : 200);
   } catch (e) {
     return json({ ok: false, error: (e as { message?: string })?.message ?? "저장하지 못했습니다." }, 400);
   }

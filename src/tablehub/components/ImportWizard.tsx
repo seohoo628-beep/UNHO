@@ -3,11 +3,16 @@
 import { useMemo, useState } from "react";
 import { useTh, uid } from "../lib/store";
 import { Field, Modal, StoreSelect, useDefaultStore } from "./ui";
-import { FIELD_LABEL, TARGET_FIELDS, estimateFee, findHeaderRow, guessMapping, headersOf, markDuplicates, matchTemplate, normalizeRows, signatureOf, type Grid, type ImportTarget, type NormRow } from "../lib/importer";
+import { FIELD_LABEL, PURCHASE_TEMPLATE, TARGET_FIELDS, groupPurchases, purchaseGroupKey, estimateFee, findHeaderRow, guessMapping, headersOf, markDuplicates, matchTemplate, normalizeRows, signatureOf, type Grid, type ImportTarget, type NormRow } from "../lib/importer";
 import { CHANNELS, DELIVERY_CHANNELS, type AnyRecord, type Batch, type Channel, type FieldKey, type StoreId, type Template } from "../lib/types";
 
 const SOURCES: { label: string; target: ImportTarget; channel?: Channel }[] = [
   { label: "포스 매출", target: "tx-sales", channel: "홀" },
+  { label: "오케이포스 매출·일마감", target: "tx-sales", channel: "홀" },
+  { label: "포스뱅크 매출", target: "tx-sales", channel: "홀" },
+  { label: "토스플레이스 매출", target: "tx-sales", channel: "홀" },
+  { label: "티오더 주문 내역", target: "tx-sales", channel: "홀" },
+  { label: "페이히어 매출", target: "tx-sales", channel: "홀" },
   { label: "카드 매출 조회", target: "tx-sales", channel: "홀" },
   { label: "배달의민족 정산·주문", target: "tx-sales", channel: "배민" },
   { label: "쿠팡이츠 정산·주문", target: "tx-sales", channel: "쿠팡이츠" },
@@ -15,6 +20,7 @@ const SOURCES: { label: string; target: ImportTarget; channel?: Channel }[] = [
   { label: "땡겨요 정산·주문", target: "tx-sales", channel: "땡겨요" },
   { label: "캐시노트 내보내기", target: "tx-sales", channel: "홀" },
   { label: "은행 거래내역(지출)", target: "tx-expense" },
+  { label: "품목형 매입(거래처·품목·수량·단가)", target: "tx-purchase" },
   { label: "메뉴별 판매 수량", target: "menusale" },
   { label: "예약 목록", target: "reservation" },
   { label: "리뷰 목록", target: "review" },
@@ -25,6 +31,15 @@ async function readGrid(file: File): Promise<Grid> {
   const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" }) as Grid;
+}
+
+async function downloadPurchaseTemplate() {
+  const XLSX = await import("xlsx");
+  const ws = XLSX.utils.aoa_to_sheet(PURCHASE_TEMPLATE);
+  ws["!cols"] = [12, 14, 16, 8, 8, 10, 12, 10, 12, 16].map((w) => ({ wch: w }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "품목형 매입");
+  XLSX.writeFile(wb, "테이블허브_품목형매입_양식.xlsx");
 }
 
 export function ImportWizard({ onClose, only }: { onClose: () => void; only?: ImportTarget[] }) {
@@ -60,7 +75,7 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
   const rows: NormRow[] = useMemo(() => {
     if (!file) return [];
     const base = normalizeRows(file.grid, file.headerRow, { target, storeId, mapping, defaultChannel: source.channel, baseYear: Number(th.today.slice(0, 4)) });
-    const existing = new Set(th.records.map((r) => r.dedupKey).filter((k): k is string => !!k));
+    const existing = new Set(th.records.flatMap((r) => [r.dedupKey, ...((r as { lineKeys?: string[] }).lineKeys ?? [])]).filter((k): k is string => !!k));
     return markDuplicates(base, existing);
   }, [file, mapping, target, storeId, source.channel, th.records, th.today]);
 
@@ -82,6 +97,8 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
         const est = !r.fee && delivery ? estimateFee(r.amount, rates[r.channel]) : 0;
         recs.push({ ...base, id: uid("tx"), kind: "tx", date: r.date, time: r.time || undefined, type: "매출", channel: r.channel, pay: r.pay || (delivery ? "배달앱정산" : "카드"), category: delivery ? "배달 매출" : "매장 매출", amount: r.amount, fee: r.fee || est || undefined, feeEstimated: est > 0 || undefined, settle: r.settle || (delivery && (r.fee || est) ? r.amount - (r.fee || est) : undefined), settleDate: r.settleDate || undefined, orderNo: r.orderNo || undefined, memo: r.menu ? `${r.menu}${r.qty ? ` × ${r.qty}` : ""}` : r.memo || undefined });
         if (r.menu && r.qty > 0) recs.push({ storeId, batchId, id: uid("ms"), kind: "menusale", date: r.date, menu: r.menu, qty: r.qty, amount: r.amount, dedupKey: `ms:${r.dedupKey}` });
+      } else if (target === "tx-purchase") {
+        continue; // 아래에서 거래처·일자별로 묶어 한 건씩 만든다
       } else if (target === "tx-expense") {
         recs.push({ ...base, id: uid("tx"), kind: "tx", date: r.date, time: r.time || undefined, type: /식자재|원재료|주류|음료/.test(r.category) ? "매입" : "지출", category: r.category || "기타", amount: r.amount, vendor: r.vendor || undefined, pay: r.pay || "계좌", memo: r.memo || undefined, orderNo: r.orderNo || undefined });
       } else if (target === "menusale") {
@@ -90,6 +107,13 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
         recs.push({ ...base, id: uid("rs"), kind: "reservation", date: r.date, time: r.time || "", name: r.name, phone: r.phone || undefined, party: r.party || 0, channel: r.rawChannel || source.label, request: r.request || undefined, status: "확정", resvNo: r.orderNo || undefined });
       } else {
         recs.push({ ...base, id: uid("rv"), kind: "review", date: r.date || th.today, channel: r.rawChannel || "기타", rating: r.rating, body: r.body, author: r.name || undefined });
+      }
+    }
+    if (target === "tx-purchase") {
+      for (const g of groupPurchases(good)) {
+        const lineKeys = g.lines.map((r) => r.dedupKey);
+        const cat = g.category || "식자재";
+        recs.push({ storeId, batchId, id: uid("tx"), kind: "tx", dedupKey: purchaseGroupKey(storeId, lineKeys), lineKeys, date: g.date, type: /식자재|원재료|주류|음료/.test(cat) ? "매입" : "지출", category: cat, amount: g.total, vendor: g.vendor, pay: "외상·계좌", orderNo: g.orderNo || undefined, memo: g.memo || `품목 ${g.lines.length}개`, items: g.lines.map((r) => ({ name: r.item, qty: r.qty, unit: r.unit || undefined, unitPrice: r.unitPrice, amount: r.amount })) } as AnyRecord);
       }
     }
     const kind = target.startsWith("tx") ? "tx" : target;
@@ -116,6 +140,8 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
             <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => pick(e.target.files?.[0])} />
             <b>엑셀·CSV 파일 선택</b><br />각 채널 관리화면에서 내려받은 파일을 그대로 올립니다. 한 번 맞춘 열 구성은 양식으로 저장되어 다음부터 자동으로 인식합니다.
           </label>
+          {target === "tx-purchase" && <p className="th-small" style={{ marginTop: 10 }}>거래처 거래명세서를 엑셀로 받거나 양식에 옮겨 올립니다. 같은 날·같은 거래처(명세서 번호가 있으면 번호별) 줄은 매입 한 건으로 묶이고, 품목·수량·단가는 그 건의 품목으로 저장됩니다. <button type="button" className="th-btn sm" onClick={downloadPurchaseTemplate}>양식 내려받기(.xlsx)</button></p>}
+          {source.label.includes("포스") || /토스플레이스|티오더|페이히어/.test(source.label) ? <p className="th-small th-muted" style={{ marginTop: 10 }}>포스 관리 화면(백오피스)의 매출·영수증별 내역이나 일마감 자료를 엑셀·CSV로 내려받아 올립니다. 영수증 번호 열이 있으면 같은 영수증은 다시 올려도 한 번만 잡힙니다. 포스 연동(설정 → 포스 연동)으로 자동 수신 중인 날짜는 파일로 다시 올리지 마세요.</p> : null}
           <p className="th-small th-muted" style={{ marginTop: 10 }}>같은 파일을 다시 올려도 이미 들어온 거래는 중복으로 걸러집니다. 저장 뒤에는 가져오기 이력에서 그 파일만 되돌릴 수 있습니다.</p>
         </>
       )}
@@ -147,7 +173,7 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
           </div>
           <div className="th-tablewrap" style={{ maxHeight: 300, overflow: "auto" }}>
             <table>
-              <thead><tr><th>상태</th><th>일자</th><th>시각</th>{target.startsWith("tx") && <th className="num">금액</th>}{target === "tx-sales" && <th>채널</th>}<th>내용</th></tr></thead>
+              <thead><tr><th>상태</th><th>일자</th><th>시각</th>{target.startsWith("tx") && <th className="num">금액</th>}{target === "tx-sales" && <th>채널</th>}{target === "tx-purchase" && <><th className="num">수량</th><th className="num">단가</th></>}<th>내용</th></tr></thead>
               <tbody>
                 {rows.slice(0, 200).map((r, i) => (
                   <tr key={i} style={{ opacity: r.ok && !r.duplicate ? 1 : 0.55 }}>
@@ -155,7 +181,8 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
                     <td>{r.date}</td><td>{r.time}</td>
                     {target.startsWith("tx") && <td className="num">{r.amount.toLocaleString("ko-KR")}</td>}
                     {target === "tx-sales" && <td>{r.channel}</td>}
-                    <td>{r.menu || r.name || r.vendor || r.memo || r.body.slice(0, 40) || r.orderNo}</td>
+                    {target === "tx-purchase" && <><td className="num">{r.qty}{r.unit}</td><td className="num">{r.unitPrice.toLocaleString("ko-KR")}</td></>}
+                    <td>{target === "tx-purchase" ? `${r.vendor} · ${r.item}` : r.menu || r.name || r.vendor || r.memo || r.body.slice(0, 40) || r.orderNo}</td>
                   </tr>
                 ))}
               </tbody>

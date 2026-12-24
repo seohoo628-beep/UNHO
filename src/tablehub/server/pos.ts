@@ -6,7 +6,7 @@ import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
 import { toRow } from "./db";
 import type { StoreId } from "../lib/types";
 
-export interface PosKeyData { hash: string; hint: string; issuedAt: string; issuedBy: string; lastAt?: string; lastCount?: number; total?: number }
+export interface PosKeyData { hash: string; hint: string; issuedAt: string; issuedBy: string; lastAt?: string; lastCount?: number; total?: number; vendor?: string; lastFormat?: "json" | "csv"; lastErrors?: string[] }
 const keyId = (storeId: StoreId) => `poskey-${storeId}`;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -43,7 +43,7 @@ export async function storeOfPosKey(key: string): Promise<StoreId | null> {
   return a.length === b.length && timingSafeEqual(a, b) ? storeId : null;
 }
 
-export async function receivePosSales(storeId: StoreId, sales: PosSaleIn[]): Promise<{ saved: number; canceled: number; menus: number; errors: string[] }> {
+export async function receivePosSales(storeId: StoreId, sales: PosSaleIn[], meta: { vendor?: string; format?: "json" | "csv" } = {}): Promise<{ saved: number; canceled: number; menus: number; errors: string[] }> {
   if (sales.length > POS_MAX) throw new Error(`한 번에 ${POS_MAX}건까지 보낼 수 있습니다.`);
   const n = normalizePosSales(storeId, sales);
   const svc = createSupabaseServiceClient();
@@ -64,7 +64,7 @@ export async function receivePosSales(storeId: StoreId, sales: PosSaleIn[]): Pro
   const row = await posKeyRow(storeId);
   if (row) {
     const now = new Date().toISOString();
-    await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: n.txs.length, total: (row.total ?? 0) + n.txs.length }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
+    await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: n.txs.length, total: (row.total ?? 0) + n.txs.length, vendor: meta.vendor ?? row.vendor, lastFormat: meta.format ?? "json", lastErrors: n.errors.slice(0, 5) }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
   }
   return { saved: n.txs.length, canceled: n.cancelIds.length, menus: n.menus.length, errors: n.errors };
 }

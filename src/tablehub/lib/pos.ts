@@ -1,6 +1,6 @@
 // 포스(POS) 매출 수신: 외부에서 보낸 판매 내역을 장부 기록으로 바꾼다(순수 함수, 서버·테스트 공용).
 import { createHash } from "crypto";
-import { normalizeChannel, parseAmount } from "./importer";
+import { findHeaderRow, guessMapping, normalizeChannel, normalizeRows, parseAmount, type Grid } from "./importer";
 import type { MenuSale, StoreId, Tx } from "./types";
 
 export const POS_MAX = 500; // 한 번에 받는 판매 건수 상한
@@ -60,4 +60,44 @@ export function normalizePosSales(storeId: StoreId, sales: PosSaleIn[]): PosNorm
     }
   });
   return out;
+}
+
+export { POS_VENDORS, POS_VENDOR_LABEL, posVendorOf, type PosVendor } from "./posVendors";
+
+/** 아주 작은 CSV 해석기(따옴표·쉼표·줄바꿈 처리). 포스 백오피스 CSV를 그대로 받는다. */
+export function parseCsv(text: string): Grid {
+  const out: string[][] = []; let row: string[] = []; let cell = ""; let q = false;
+  const t = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); out.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row); }
+  return out;
+}
+
+/** 포스 매출 표(일마감·영수증별·메뉴별 줄) → 수신 형식. 같은 영수증 번호의 줄은 한 건으로 합치고 메뉴는 items 로 붙인다.
+ *  영수증 번호 열이 없으면 일자·시각·금액·채널로 번호를 만든다(같은 파일을 다시 보내도 덮어써 중복이 생기지 않는다). */
+export function posSalesFromGrid(grid: Grid, storeId: StoreId, baseYear?: number): { sales: PosSaleIn[]; skipped: number } {
+  const headerRow = findHeaderRow(grid);
+  const headers = (grid[headerRow] ?? []).map((h) => String(h ?? "").trim());
+  const mapping = guessMapping(headers, "tx-sales");
+  const rows = normalizeRows(grid, headerRow, { target: "tx-sales", storeId, mapping, defaultChannel: "홀", baseYear });
+  const by = new Map<string, PosSaleIn & { items: { menu: string; qty: number; amount: number }[] }>();
+  let skipped = 0;
+  for (const r of rows) {
+    if (!r.ok) { skipped++; continue; }
+    const no = r.orderNo || `auto-${r.date}-${r.time}-${r.amount}-${r.channel}-${r.menu}`;
+    const cur = by.get(no) ?? { receiptNo: no, date: r.date, time: r.time || undefined, amount: 0, channel: r.channel, pay: r.pay || undefined, items: [] };
+    cur.amount = (Number(cur.amount) || 0) + r.amount;
+    if (r.menu) cur.items.push({ menu: r.menu, qty: r.qty || 1, amount: r.amount });
+    by.set(no, cur);
+  }
+  // 금액이 0 이하인 영수증(전액 취소 등)은 취소로 보낸다.
+  const sales = [...by.values()].map((s) => (Number(s.amount) > 0 ? s : { receiptNo: s.receiptNo, canceled: true }));
+  return { sales, skipped };
 }

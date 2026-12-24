@@ -69,12 +69,13 @@ export interface Batch extends Base {
 export type FieldKey =
   | "date" | "time" | "amount" | "pay" | "channel" | "orderNo" | "fee" | "settle" | "settleDate"
   | "menu" | "qty" | "memo" | "vendor" | "category"
-  | "name" | "phone" | "party" | "request" | "rating" | "body";
+  | "name" | "phone" | "party" | "request" | "rating" | "body"
+  | "item" | "unit" | "unitPrice";
 
 export interface Template extends Base {
   kind: "template";
   name: string;
-  target: "tx-sales" | "tx-expense" | "menusale" | "reservation" | "review";
+  target: "tx-sales" | "tx-expense" | "tx-purchase" | "menusale" | "reservation" | "review";
   signature: string; // 머리글 서명
   mapping: Partial<Record<FieldKey, string>>; // 필드 → 머리글 이름
   defaultChannel?: Channel;
@@ -191,7 +192,7 @@ export type MemberRole = "owner" | "manager" | "staff";
 export const ROLE_LABEL: Record<Role, string> = { master: "마스터", owner: "대표", manager: "매니저", staff: "직원", guest: "게스트" };
 export type MemberStatus = "pending" | "approved" | "rejected";
 /** 가입 계정(화면용). 비밀번호 정보는 서버 밖으로 나가지 않는다. */
-export interface Member { id: string; email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; createdAt?: string; decidedAt?: string }
+export interface Member { id: string; email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; createdAt?: string; decidedAt?: string; google?: boolean }
 export interface Can { staff: boolean; settings: boolean; members: boolean }
 export function canOf(role: Role): Can {
   return { staff: role === "master" || role === "owner" || role === "manager", settings: role === "master" || role === "owner", members: role === "master" };
