@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Field, PageHead, Seg } from "@th/components/ui";
 import { STORES } from "@th/lib/stores";
 import { ROLE_LABEL, type MemberRole, type StoreId } from "@th/lib/types";
-import { thChangePassword, thLogin, thLogout, thSignup } from "@th/server/actions";
+import { thAuthOptions, thChangePassword, thLogin, thLogout, thSignup } from "@th/server/actions";
+import { emailTypo } from "@th/lib/validate";
 
 type Tab = "로그인" | "가입 신청";
 const ROLE_NOTE: Record<MemberRole, string> = {
@@ -21,6 +22,18 @@ export default function Join() {
   const [done, setDone] = useState("");
   const [login, setLogin] = useState({ email: "", password: "" });
   const [f, setF] = useState({ email: "", password: "", password2: "", name: "", phone: "", role: "staff" as MemberRole, stores: [] as StoreId[] });
+  const [opt, setOpt] = useState<{ google: boolean; signup?: { email: string; name: string } }>({ google: false });
+  const [gMsg, setGMsg] = useState("");
+  const gs = opt.signup;
+  useEffect(() => {
+    thAuthOptions().then((o) => {
+      setOpt(o);
+      const q = new URLSearchParams(window.location.search);
+      const g = q.get("g");
+      if (g === "signup" && o.signup) { setTab("가입 신청"); setF((x) => ({ ...x, name: x.name || o.signup!.name })); }
+      setGMsg(({ pending: "구글 계정은 확인됐지만 아직 대표 승인 전입니다. 승인되면 「Google로 로그인」으로 들어올 수 있습니다.", rejected: "승인되지 않았거나 접속이 막힌 계정입니다. 대표에게 문의해 주세요.", cancel: "구글 로그인을 취소했습니다.", off: "구글 로그인이 아직 설정되지 않았습니다. 이메일로 로그인해 주세요.", error: q.get("m") || "구글 로그인에 실패했습니다.", signup: o.signup ? "처음 오신 구글 계정입니다. 이름·매장·권한을 골라 가입 신청을 마쳐 주세요. 비밀번호는 필요 없습니다." : "구글 인증이 만료되었습니다. 다시 눌러 주세요." } as Record<string, string>)[g ?? ""] ?? "");
+    }).catch(() => undefined);
+  }, []);
   const toggle = (id: StoreId) => setF({ ...f, stores: f.stores.includes(id) ? f.stores.filter((s) => s !== id) : [...f.stores, id] });
 
   async function doLogin(e: React.FormEvent) {
@@ -33,10 +46,11 @@ export default function Join() {
   }
   async function doSignup(e: React.FormEvent) {
     e.preventDefault();
-    if (f.password !== f.password2) return th.toast("비밀번호 확인이 일치하지 않습니다.", true);
+    if (!gs && f.password !== f.password2) return th.toast("비밀번호 확인이 일치하지 않습니다.", true);
+    if (!gs && emailTypo(f.email)) return th.toast(`이메일 도메인을 확인해 주세요. ${emailTypo(f.email)}`, true);
     if (!f.stores.length) return th.toast("근무 매장을 한 곳 이상 선택해 주세요.", true);
     setBusy(true);
-    const r = await thSignup({ email: f.email, password: f.password, name: f.name, phone: f.phone, role: f.role, stores: f.stores });
+    const r = await thSignup({ email: gs?.email ?? f.email, password: gs ? "" : f.password, name: f.name, phone: f.phone, role: f.role, stores: f.stores, google: !!gs });
     setBusy(false);
     if (!r.ok) return th.toast(r.error, true);
     setDone(r.data);
@@ -60,6 +74,16 @@ export default function Join() {
     <>
       <PageHead eyebrow="ACCOUNT" title="로그인·가입" lead="각자 이메일로 가입 신청을 하고, 대표가 승인하면 로그인할 수 있습니다." />
       <div className="th-card" style={{ maxWidth: 620 }}>
+        {gMsg && <p className="th-banner" style={{ marginTop: 0 }}>{gMsg}</p>}
+        {opt.google && !gs && (
+          <>
+            <a className="th-btn th-google" href="/tablehub/api/auth/google" style={{ width: "100%", justifyContent: "center", marginBottom: 12 }}>
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+              <span style={{ marginLeft: 8 }}>Google로 로그인</span>
+            </a>
+            <div className="th-small th-muted" style={{ textAlign: "center", marginBottom: 12 }}>처음이면 구글 인증 뒤 가입 신청으로 이어집니다. 대표 승인 후 사용할 수 있습니다.</div>
+          </>
+        )}
         <div style={{ marginBottom: 16 }}><Seg value={tab} options={["로그인", "가입 신청"] as const} onChange={(t) => { setTab(t); setDone(""); }} /></div>
         {tab === "로그인" && (
           <form onSubmit={doLogin}>
@@ -80,9 +104,13 @@ export default function Join() {
             <div className="th-form">
               <Field label="이름"><input className="th-input" required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
               <Field label="휴대폰 번호"><input className="th-input" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-              <Field label="이메일" wide><input className="th-input" type="email" autoComplete="username" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-              <Field label="비밀번호(8자 이상)"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-              <Field label="비밀번호 확인"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.password2} onChange={(e) => setF({ ...f, password2: e.target.value })} /></Field>
+              {gs ? <Field label="이메일(구글 인증됨)" wide><input className="th-input" value={gs.email} readOnly /></Field> : (
+                <>
+                  <Field label="이메일" wide><input className="th-input" type="email" autoComplete="username" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />{emailTypo(f.email) && <span className="th-small" style={{ color: "var(--warn, #c77700)" }}>{emailTypo(f.email)}</span>}</Field>
+                  <Field label="비밀번호(8자 이상)"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+                  <Field label="비밀번호 확인"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.password2} onChange={(e) => setF({ ...f, password2: e.target.value })} /></Field>
+                </>
+              )}
             </div>
             <div className="th-field" style={{ marginTop: 14 }}>근무 매장 (여러 곳 선택 가능)
               <div className="th-actions" style={{ flexWrap: "wrap" }}>

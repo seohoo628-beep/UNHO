@@ -6,6 +6,7 @@ import { Empty, PageHead, Seg } from "@th/components/ui";
 import { STORES } from "@th/lib/stores";
 import { ROLE_LABEL, type Member, type MemberRole, type StoreId } from "@th/lib/types";
 import { thMemberUpdate, thMembers, type MemberPatch } from "@th/server/actions";
+import { reviewAccounts } from "@th/lib/validate";
 
 type Tab = "승인 대기" | "승인됨" | "반려";
 const STATUS: Record<Tab, Member["status"]> = { "승인 대기": "pending", "승인됨": "approved", "반려": "rejected" };
@@ -37,6 +38,7 @@ export default function Members() {
           <div className="th-list">{rows.map((m) => <MemberRow key={m.id} m={m} onPatch={patch} />)}</div>
         )}
       </div>
+      <AccountReview list={list ?? []} />
       <div className="th-card">
         <h2>권한 구분</h2>
         <p className="th-muted" style={{ margin: "8px 0 0" }}>직원: 매출·매입, 식자재, 예약, 체크리스트 입력과 본인 출퇴근. 매니저: 직원 권한에 직원·급여, 근무표, 근태 수정 추가. 대표: 매니저 권한에 매장 설정·위치·알림 추가. 가입 승인과 계정 관리는 마스터만 합니다. 모든 계정은 승인받은 매장의 기록만 봅니다.</p>
@@ -53,7 +55,7 @@ function MemberRow({ m, onPatch }: { m: Member; onPatch: (m: Member, p: MemberPa
   return (
     <div className="th-row" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
       <div className="grow" style={{ minWidth: 220 }}>
-        <span className="th-strong">{m.name}</span> <span className="th-muted th-small">{m.email}{m.phone ? ` · ${m.phone}` : ""}</span>
+        <span className="th-strong">{m.name}</span> {m.google && <span className="th-tag">Google</span>} <span className="th-muted th-small">{m.email}{m.phone ? ` · ${m.phone}` : ""}</span>
         <div className="th-muted th-small">신청 {m.createdAt?.slice(0, 10)} · 신청 권한 {ROLE_LABEL[m.reqRole]}</div>
         <div className="th-actions" style={{ flexWrap: "wrap", marginTop: 8 }}>
           {STORES.map((s) => <label key={s.id} className={`th-btn sm${stores.includes(s.id) ? " pri" : ""}`} style={{ cursor: "pointer" }}><input type="checkbox" checked={stores.includes(s.id)} onChange={() => toggle(s.id)} style={{ marginRight: 6 }} />{s.name}</label>)}
@@ -67,6 +69,28 @@ function MemberRow({ m, onPatch }: { m: Member; onPatch: (m: Member, p: MemberPa
         {m.status === "approved" && <button className="th-btn sm" onClick={() => { if (confirm(`${m.name}님의 접속을 막을까요? 다시 승인할 수 있습니다.`)) onPatch(m, { status: "rejected" }, "접속을 막았습니다."); }}>접속 차단</button>}
         {m.status === "approved" && <button className="th-btn sm ghost" onClick={() => { const pw = prompt(`${m.name}님의 새 비밀번호(8자 이상)`); if (pw) onPatch(m, { password: pw }, "비밀번호를 재설정했습니다. 본인에게 전달해 주세요."); }}>비밀번호 재설정</button>}
         {m.status !== "pending" && <button className="th-btn sm ghost danger" onClick={() => { if (confirm(`${m.name}님의 계정을 삭제할까요? 되돌릴 수 없습니다.`)) onPatch(m, { remove: true }, "계정을 삭제했습니다."); }}>삭제</button>}
+      </div>
+    </div>
+  );
+}
+
+/** 정리가 필요해 보이는 계정 안내. 자동으로 지우거나 막지 않고, 대표가 보고 판단하게 한다. */
+function AccountReview({ list }: { list: Member[] }) {
+  const flags = reviewAccounts(list);
+  if (!flags.length) return null;
+  const byId = new Map(list.map((m) => [m.id, m]));
+  const ST: Record<string, string> = { pending: "승인 대기", approved: "승인됨", rejected: "반려" };
+  return (
+    <div className="th-card">
+      <div className="th-cardhead"><h2>계정 정리 확인 {flags.length}건</h2><span className="th-small th-muted">자동으로 지우지 않습니다. 확인 후 위 목록에서 직접 처리하세요.</span></div>
+      <div className="th-list">
+        {flags.map((f) => { const m = byId.get(f.id)!; return (
+          <div className="th-row" key={f.id} style={{ alignItems: "flex-start" }}>
+            <div className="grow">
+              <span className="th-strong">{m.name}</span> <span className="th-muted th-small">{m.email} · {ST[m.status] ?? m.status}</span>
+              {f.reasons.map((r, i) => <div key={i} className="th-small" style={{ marginTop: 4 }}>· {r}</div>)}
+            </div>
+          </div>); })}
       </div>
     </div>
   );

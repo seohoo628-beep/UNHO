@@ -7,6 +7,7 @@ import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiErr
 import { sendSmsCore, smsConfig } from "@/lib/sms";
 import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff } from "../lib/types";
 import { canOf } from "../lib/types";
+import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, storeName } from "../lib/stores";
 import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
 import { coordsFromMapUrl } from "../lib/distance";
@@ -17,6 +18,8 @@ import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberId
 import { addNotice, listNotices, markNoticesRead, noticeForSave } from "./notice";
 import { prefsOf, pushId, pushPublicKey, pushReady, pushRow, pushToEndpoint, pushToMasters, pushToStore, type PushData, type PushPrefs } from "./push";
 import { issuePosKey, posKeyRow, revokePosKey } from "./pos";
+import { cookies } from "next/headers";
+import { SIGNUP_COOKIE, googleReady, readSignupToken } from "./google";
 
 type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
@@ -167,7 +170,8 @@ export async function thSavePhoto(storeId: StoreId, dataUrl: string): Promise<Re
   try {
     const w = await requireLive();
     needStore(w, storeId);
-    if (!/^data:image\/(jpeg|png|webp);base64,/.test(dataUrl) || dataUrl.length > 600_000) throw new Error("사진 형식 또는 크기가 맞지 않습니다.");
+    const pdf = /^data:application\/pdf;base64,/.test(dataUrl);
+    if (!(pdf || /^data:image\/(jpeg|png|webp);base64,/.test(dataUrl)) || dataUrl.length > (pdf ? 4_000_000 : 600_000)) throw new Error("증빙 파일 형식 또는 크기가 맞지 않습니다(사진 또는 3MB 이하 PDF).");
     const id = `photo-${randomUUID()}`;
     const svc = createSupabaseServiceClient();
     const { error } = await svc.from("th_records").insert({ id, kind: "photo", store_id: storeId, data: { dataUrl }, created_by: w.name });
@@ -202,13 +206,17 @@ export interface ReceiptRead { vendor: string; date: string; total: number; supp
 export async function thReadReceipt(dataUrl: string): Promise<Res<ReceiptRead>> {
   try {
     await requireLive();
-    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
-    if (!m) throw new Error("JPG·PNG 사진만 읽을 수 있습니다.");
+    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
+    if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
+    if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 4MB 이하로 올려 주세요.");
+    const file = m[1] === "application/pdf"
+      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
+      : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
     const data = await askJson<ReceiptRead>(
-      "한국 식당의 매입 영수증·거래명세서를 읽어 JSON만 출력한다. 보이지 않는 값은 지어내지 말고 빈 문자열이나 0으로 둔다.",
-      [{ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } },
+      "한국 식당의 매입 영수증·거래명세서·세금계산서를 읽어 JSON만 출력한다. 여러 장이면 모든 장의 품목을 합친다. 보이지 않는 값은 지어내지 말고 빈 문자열이나 0으로 둔다.",
+      [file,
        { type: "text", text: '형식: {"vendor":"거래처명","date":"YYYY-MM-DD","total":합계,"supply":공급가,"vat":세액,"items":[{"name":"품목","qty":수량,"unit":"단위","unitPrice":단가,"amount":금액}],"unsure":["흐리거나 추정한 필드명"]} 금액은 원 단위 정수.' }]);
-    return { ok: true, data: { vendor: data.vendor || "", date: data.date || "", total: Number(data.total) || 0, supply: Number(data.supply) || 0, vat: Number(data.vat) || 0, items: Array.isArray(data.items) ? data.items : [], unsure: Array.isArray(data.unsure) ? data.unsure : [] } };
+    return { ok: true, data: { vendor: data.vendor || "", date: /^\d{4}-\d{2}-\d{2}$/.test(data.date || "") ? data.date : "", total: Number(data.total) || 0, supply: Number(data.supply) || 0, vat: Number(data.vat) || 0, items: Array.isArray(data.items) ? data.items.slice(0, 80) : [], unsure: Array.isArray(data.unsure) ? data.unsure : [] } };
   } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
 }
 
@@ -312,15 +320,16 @@ async function sendResvSms(r: Reservation, st: StoreSettings | undefined, by: st
   if (phone.length >= 9) {
     to.push(maskTel(phone));
     const res = await sendSmsCore([phone], fill(st?.resvTemplate || RESV_TEMPLATE, r));
-    if (res.ok) customer++; else errors.push(res.error || "고객 문자 발송 실패");
+    if (res.ok && !res.failed) customer++; else errors.push(`고객: ${res.error || "고객 문자 발송 실패"}`);
   }
   if (owners.length) {
     to.push(...owners.map(maskTel));
     const res = await sendSmsCore(owners, fill("[예약 접수] {매장} {날짜} {시간} {이름} {인원}명", r) + ` · ${r.channel}${phone ? ` · ${phone}` : ""}${r.request ? ` · 요청: ${r.request.slice(0, 40)}` : ""} (등록 ${by})`);
-    if (res.ok) owner += owners.length; else errors.push(res.error || "대표 문자 발송 실패");
+    if (res.ok) owner += res.sent ?? owners.length;
+    if (!res.ok || res.failed) errors.push(`대표: ${res.error || "대표 문자 발송 실패"}`);
   }
   if (!to.length) return { customer, owner, sms: { status: "off", error: "받을 번호가 없습니다. 고객 연락처나 설정의 대표 번호를 넣어 주세요.", resvId: r.id } };
-  return { customer, owner, sms: { status: errors.length ? "failed" : "sent", to: to.join(", "), error: errors[0], resvId: r.id } };
+  return { customer, owner, sms: { status: errors.length ? "failed" : "sent", to: to.join(", "), error: errors.join(" / ").slice(0, 600) || undefined, resvId: r.id } };
 }
 
 /** 방금 등록한 예약의 접수 문자를 고객과 대표에게 보낸다. 내용은 DB에 저장된 값으로만 만든다(한 번에 20건까지, 예약당 1회). 결과는 알림함에 남긴다. */
@@ -479,14 +488,26 @@ export async function thPlaceFromLink(link: string): Promise<Res<{ lat: number; 
 
 // ── 가입·승인 ──────────────────────────────────────────────
 const ROLES: MemberRole[] = ["staff", "manager", "owner"];
-export interface SignupInput { email: string; password: string; name: string; phone?: string; stores: StoreId[]; role: MemberRole }
+export interface SignupInput { email: string; password: string; name: string; phone?: string; stores: StoreId[]; role: MemberRole; google?: boolean }
+
+/** 로그인 화면 선택지: 구글 로그인 설정 여부와, 구글 인증을 마치고 가입 신청 중인 이메일. */
+export async function thAuthOptions(): Promise<{ google: boolean; signup?: { email: string; name: string } }> {
+  let signup: { email: string; name: string } | undefined;
+  try { signup = readSignupToken(cookies().get(SIGNUP_COOKIE)?.value) ?? undefined; } catch { signup = undefined; }
+  return { google: googleReady(), signup };
+}
 
 /** 가입 신청. 누구나 낼 수 있지만 마스터가 승인하기 전에는 로그인되지 않는다. */
 export async function thSignup(i: SignupInput): Promise<Res<string>> {
   try {
-    const email = normEmail(i.email);
+    // 구글로 인증한 신청은 서명된 쿠키의 이메일만 쓰고 비밀번호를 받지 않는다.
+    const g = i.google ? readSignupToken(cookies().get(SIGNUP_COOKIE)?.value) : null;
+    if (i.google && !g) throw new Error("구글 인증이 만료되었습니다. 「Google로 로그인」을 다시 눌러 주세요.");
+    const email = g ? g.email : normEmail(i.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) throw new Error("이메일 주소를 확인해 주세요.");
-    if (typeof i.password !== "string" || i.password.length < 8 || i.password.length > 72) throw new Error("비밀번호는 8자 이상으로 정해 주세요.");
+    const typo = emailTypo(email);
+    if (typo) throw new Error(`이메일 도메인을 확인해 주세요. ${typo}`);
+    if (!g && (typeof i.password !== "string" || i.password.length < 8 || i.password.length > 72)) throw new Error("비밀번호는 8자 이상으로 정해 주세요.");
     const name = String(i.name || "").trim().slice(0, 30);
     if (name.length < 2) throw new Error("이름을 입력해 주세요.");
     const stores = [...new Set(i.stores ?? [])].filter((s) => STORE_IDS.includes(s));
@@ -498,11 +519,12 @@ export async function thSignup(i: SignupInput): Promise<Res<string>> {
     const id = memberIdOf(email);
     const prev = await getMemberRow(id);
     if (prev && prev.data.status !== "rejected") throw new Error(prev.data.status === "pending" ? "이미 신청된 이메일입니다. 대표 승인을 기다려 주세요." : "이미 가입된 이메일입니다. 로그인해 주세요.");
-    const data: MemberData = { email, name, phone: String(i.phone || "").replace(/\D/g, "").slice(0, 11) || undefined, stores, reqRole: role, role, status: "pending", ...hashPassword(i.password) };
+    const data: MemberData = { email, name, phone: String(i.phone || "").replace(/\D/g, "").slice(0, 11) || undefined, stores, reqRole: role, role, status: "pending", ...(g ? { salt: "", hash: "", google: true } : hashPassword(i.password)) };
     const { error } = await svc.from("th_records").upsert({ id, kind: "member", store_id: stores[0], data, dedup_key: email, created_by: name, updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) throw new Error(/th_records|does not exist|schema cache/i.test(error.message) ? "저장소가 아직 준비되지 않았습니다. 대표에게 문의해 주세요." : error.message);
     await addNotice(stores[0], "가입 신청", `${name} 님이 가입을 신청했습니다. 가입 승인·권한 메뉴에서 승인해 주세요.`, name, "/tablehub/members");
     await notifySignup(name, stores, role).catch(() => undefined); // 알림 실패가 가입 접수를 막지 않게 한다
+    if (g) cookies().delete(SIGNUP_COOKIE);
     return { ok: true, data: "가입 신청을 접수했습니다. 대표가 승인하면 로그인할 수 있습니다." };
   } catch (e) { return fail(e); }
 }
@@ -533,6 +555,7 @@ export async function thChangePassword(current: string, next: string): Promise<R
     if (!row) throw new Error("계정을 찾지 못했습니다.");
     const d = row.data;
     if ((d.lockUntil ?? 0) > Date.now()) throw new Error("시도가 많아 잠시 잠겼습니다. 10분 뒤 다시 시도해 주세요.");
+    if (!d.hash) throw new Error("구글로 가입한 계정이라 비밀번호가 없습니다. 비밀번호가 필요하면 대표에게 재설정을 요청해 주세요.");
     const svc = createSupabaseServiceClient();
     if (typeof current !== "string" || current.length > 72 || !checkPassword(current, d.salt, d.hash)) {
       const fails = (d.fails ?? 0) + 1;
@@ -553,6 +576,7 @@ export async function thLogin(emailRaw: string, password: string): Promise<Res<s
     if (!row || typeof password !== "string" || password.length > 72) throw new Error(bad);
     const d = row.data;
     if ((d.lockUntil ?? 0) > Date.now()) throw new Error("로그인 시도가 많아 잠시 잠겼습니다. 10분 뒤 다시 시도해 주세요.");
+    if (!d.hash) throw new Error("구글로 가입한 계정입니다. 「Google로 로그인」을 눌러 주세요.");
     const svc = createSupabaseServiceClient();
     if (!checkPassword(password, d.salt, d.hash)) {
       const fails = (d.fails ?? 0) + 1;
@@ -606,7 +630,7 @@ export async function thMemberUpdate(id: string, p: MemberPatch): Promise<Res<Me
 }
 
 // ── 포스(POS) 연동 키 ─────────────────────────────────────
-export interface PosInfo { storeId: StoreId; issued: boolean; hint?: string; issuedAt?: string; lastAt?: string; lastCount?: number; total?: number }
+export interface PosInfo { storeId: StoreId; issued: boolean; hint?: string; issuedAt?: string; lastAt?: string; lastCount?: number; total?: number; vendor?: string; lastFormat?: string; lastErrors?: string[] }
 
 /** 매장별 포스 연동 상태(대표 권한). 키 원문은 돌려주지 않는다. */
 export async function thPosInfo(): Promise<Res<PosInfo[]>> {
@@ -615,7 +639,7 @@ export async function thPosInfo(): Promise<Res<PosInfo[]>> {
     const out: PosInfo[] = [];
     for (const storeId of w.stores) {
       const k = await posKeyRow(storeId);
-      out.push(k ? { storeId, issued: true, hint: k.hint, issuedAt: k.issuedAt, lastAt: k.lastAt, lastCount: k.lastCount, total: k.total } : { storeId, issued: false });
+      out.push(k ? { storeId, issued: true, hint: k.hint, issuedAt: k.issuedAt, lastAt: k.lastAt, lastCount: k.lastCount, total: k.total, vendor: k.vendor, lastFormat: k.lastFormat, lastErrors: k.lastErrors } : { storeId, issued: false });
     }
     return { ok: true, data: out };
   } catch (e) { return fail(e); }

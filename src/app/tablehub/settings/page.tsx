@@ -7,6 +7,8 @@ import { useTh } from "@th/lib/store";
 import { Empty, Field, PageHead } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
 import { DELIVERY_CHANNELS, type StoreId, type StoreSettings, type Template } from "@th/lib/types";
+import { checkAddress } from "@th/lib/validate";
+import { POS_VENDOR_LABEL, type PosVendor } from "@th/lib/posVendors";
 import { thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
 
 type Tab = "매장 설정" | "매장 위치" | "포스 연동";
@@ -123,9 +125,11 @@ function LocationCard({ init, name, mark, locked }: { init: StoreSettings; name:
   }
   async function save() {
     if (!has) return th.toast("위치를 먼저 정해 주세요.", true);
+    if (f.address.trim() && !addr.ok) return th.toast(`주소를 확인해 주세요: ${addr.problems.join(" ")}`, true);
     const radiusM = Math.min(300, Math.max(30, f.radiusM || 100));
     if (await th.save({ ...th.settings(init.storeId), lat: f.lat, lng: f.lng, placeName: f.placeName || undefined, address: f.address || undefined, radiusM, qrRequired: f.qrRequired })) th.toast(`${name} 위치를 저장했습니다.`);
   }
+  const addr = checkAddress(f.address);
   const numOr = (v: string) => (v === "" || Number.isNaN(Number(v)) ? undefined : Number(v));
   return (
     <div className="th-card">
@@ -153,6 +157,12 @@ function LocationCard({ init, name, mark, locked }: { init: StoreSettings; name:
             <p className="th-small th-muted" style={{ marginTop: 6 }}>{f.placeName && <b>{f.placeName} · </b>}{f.address || "핀이 매장 출입구와 다르면 아래 좌표를 고치거나 매장에서 「현재 위치 사용」을 눌러 주세요."}</p>
           </>
         )}
+        <div className="th-form" style={{ marginTop: 10 }}>
+          <Field label="도로명 주소 (시·도 + 시·군·구 + 도로명 + 번호)" wide>
+            <input className={`th-input${f.address.trim() && !addr.ok ? " th-unsure" : ""}`} value={f.address} placeholder="서울특별시 송파구 올림픽로 269" onChange={(e) => setF({ ...f, address: e.target.value })} />
+            {f.address.trim() && !addr.ok && <span className="th-small" style={{ color: "var(--warn, #c77700)" }}>{addr.problems.join(" ")}</span>}
+          </Field>
+        </div>
         <div className="th-form" style={{ marginTop: 10 }}>
           <Field label="위도"><input className="th-input" inputMode="decimal" value={f.lat ?? ""} onChange={(e) => setF({ ...f, lat: numOr(e.target.value) })} /></Field>
           <Field label="경도"><input className="th-input" inputMode="decimal" value={f.lng ?? ""} onChange={(e) => setF({ ...f, lng: numOr(e.target.value) })} /></Field>
@@ -184,6 +194,16 @@ const POS_SAMPLE = `{
     }
   ]
 }`;
+
+// 업체별 진행 순서. 업체 API는 계약·승인이 필요해 확인된 내용만 적고, 그 전까지는 파일(CSV) 방식으로 받는다.
+const POS_GUIDE: Record<PosVendor, string> = {
+  okpos: "업체(또는 대리점)에 외부 매출 전송 지원 여부를 문의하고, 그 전까지는 백오피스 매출 내역을 CSV로 받아 보냅니다.",
+  posbank: "업체에 매출 데이터 외부 연동 지원 여부를 문의하고, 그 전까지는 매출 내역 CSV를 보냅니다.",
+  tossplace: "토스플레이스 관리 화면의 매출 내보내기 파일을 보냅니다. 개발자 연동 제공 여부는 업체 확인 후 JSON 전송으로 바꿉니다.",
+  torder: "티오더 관리자 화면의 주문 내역 파일을 보냅니다. 주문 번호가 영수증 번호로 쓰입니다.",
+  payhere: "페이히어 관리 화면의 매출 내보내기 파일을 보냅니다. 업체 연동이 열리면 JSON 전송으로 바꿉니다.",
+  etc: "중계 프로그램은 위 JSON 규격으로 보냅니다.",
+};
 
 /** 포스(POS) 연동: 매장별 연동 키를 발급하고, 포스 업체·중계 프로그램이 매출을 보낼 주소와 형식을 보여 준다. */
 function PosPanel({ locked }: { locked: boolean }) {
@@ -225,7 +245,8 @@ function PosPanel({ locked }: { locked: boolean }) {
               <div className="th-row" key={s.id} style={{ flexWrap: "wrap" }}>
                 <div className="grow">
                   <span className="th-strong">{s.name}</span> {k?.issued ? <span className="th-tag good">키 발급됨 ···{k.hint}</span> : <span className="th-tag">미연동</span>}
-                  <div className="th-muted th-small">{k?.issued ? (k.lastAt ? `최근 수신 ${k.lastAt.slice(0, 16).replace("T", " ")} (UTC) · ${k.lastCount ?? 0}건 · 누적 ${k.total ?? 0}건` : "아직 들어온 매출이 없습니다") : "키를 발급해 포스 업체에 전달합니다"}</div>
+                  <div className="th-muted th-small">{k?.issued ? (k.lastAt ? `최근 수신 ${new Date(k.lastAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${k.lastCount ?? 0}건 · 누적 ${k.total ?? 0}건${k.vendor ? ` · ${POS_VENDOR_LABEL[k.vendor as PosVendor] ?? k.vendor}` : ""}${k.lastFormat ? ` · ${k.lastFormat.toUpperCase()}` : ""}` : "아직 들어온 매출이 없습니다") : "키를 발급해 포스 업체에 전달합니다"}</div>
+                  {k?.lastErrors?.length ? <div className="th-small" style={{ color: "var(--warn, #c77700)" }}>최근 수신 오류: {k.lastErrors.join(" / ")}</div> : null}
                 </div>
                 <span className="th-actions">
                   <button className="th-btn sm" disabled={busy || !info} onClick={() => issue(s.id, !!k?.issued)}>{k?.issued ? "키 재발급" : "키 발급"}</button>
@@ -251,6 +272,12 @@ function PosPanel({ locked }: { locked: boolean }) {
           <div className="th-row"><div className="grow"><span className="th-strong">선택 값</span><div className="th-muted th-small">time(HH:mm) · channel(홀·포장·배민 등, 없으면 홀) · pay(카드·현금) · items(메뉴·수량·금액) · canceled(true 면 취소)</div></div></div>
         </div>
         <pre style={{ margin: "12px 0 0", padding: 12, borderRadius: 10, background: "var(--soft)", fontSize: 12, overflowX: "auto", lineHeight: 1.55 }}>{POS_SAMPLE}</pre>
+        <div className="th-cardhead" style={{ marginTop: 16 }}><h3>CSV로 보내기 (업체 API가 없을 때)</h3></div>
+        <p className="th-small th-muted" style={{ margin: "4px 0 0", lineHeight: 1.7 }}>포스 백오피스에서 내려받은 일마감·영수증별 CSV를 같은 주소로 <code>Content-Type: text/csv</code> 로 보내면 열을 자동으로 맞춰 매출로 넣습니다. 영수증 번호 열이 있으면 같은 영수증은 덮어쓰고, 메뉴별 줄은 영수증 한 건으로 합칩니다. 어떤 포스인지 <code>X-Pos-Vendor</code> 헤더(okpos·posbank·tossplace·torder·payhere)로 알려 주면 위 목록에 표시됩니다. 매장 PC 예약 작업에서 매일 마감 뒤 한 번 보내는 방식을 권합니다.</p>
+        <pre style={{ margin: "8px 0 0", padding: 12, borderRadius: 10, background: "var(--soft)", fontSize: 12, overflowX: "auto", lineHeight: 1.55 }}>{`curl -X POST ${url} \\\n  -H "Authorization: Bearer <연동 키>" \\\n  -H "Content-Type: text/csv" -H "X-Pos-Vendor: okpos" \\\n  --data-binary @매출_2026-12-24.csv`}</pre>
+        <div className="th-list" style={{ marginTop: 10 }}>
+          {(["okpos", "posbank", "tossplace", "torder", "payhere"] as PosVendor[]).map((v) => <div className="th-row" key={v}><div className="grow"><span className="th-strong">{POS_VENDOR_LABEL[v]}</span><div className="th-muted th-small">{POS_GUIDE[v]}</div></div></div>)}
+        </div>
         <p className="th-small th-muted" style={{ marginTop: 10 }}>포스 업체가 외부 전송(웹훅·API)을 지원하지 않으면 지금처럼 「매입·매출 → 파일 가져오기」로 포스 매출 파일을 올리면 됩니다. 파일로 올린 날짜와 연동으로 들어온 날짜가 겹치면 매출이 두 번 잡히니 한 가지 방식만 써 주세요.</p>
       </div>
     </>

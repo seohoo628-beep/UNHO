@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTh } from "../lib/store";
 import { addDays, detectAlerts } from "../lib/finance";
 import { expiringSoon } from "../lib/inventory";
@@ -135,16 +135,31 @@ function NotifyBell() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const inbox = th.mode === "live" && th.can.staff;
 
-  const load = useCallback(async () => {
-    if (!inbox || document.hidden) return;
-    const res = await thNotices();
-    if (res.ok) setNotices(res.data);
+  // 새 알림 확인: 기본 30초. 실패하거나 응답이 3초를 넘으면 간격을 두 배씩 늘려 최대 5분까지 쉬고,
+  // 정상으로 돌아오면 30초로 되돌린다. 탭이 보이지 않으면 멈췄다가 다시 보일 때 한 번 확인한다. 요청은 한 번에 하나만.
+  const busy = useRef(false);
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!inbox || document.hidden || busy.current) return true;
+    busy.current = true;
+    const t0 = Date.now();
+    try {
+      const res = await thNotices();
+      if (res.ok) setNotices(res.data);
+      return res.ok && Date.now() - t0 < 3000;
+    } catch { return false; } finally { busy.current = false; }
   }, [inbox]);
   useEffect(() => {
     if (!inbox || !th.ready) return;
-    load();
-    const t = setInterval(load, 30000);
-    return () => clearInterval(t);
+    let delay = 30000, timer: ReturnType<typeof setTimeout> | undefined, alive = true;
+    const tick = async () => {
+      const ok = await load();
+      delay = ok ? 30000 : Math.min(delay * 2, 300000);
+      if (alive && !document.hidden) timer = setTimeout(tick, delay);
+    };
+    const onVis = () => { clearTimeout(timer); if (!document.hidden) void tick(); };
+    void tick();
+    document.addEventListener("visibilitychange", onVis);
+    return () => { alive = false; clearTimeout(timer); document.removeEventListener("visibilitychange", onVis); };
   }, [inbox, th.ready, load]);
 
   const names = Object.fromEntries(STORES.map((s) => [s.id, s.name]));
@@ -195,7 +210,7 @@ function NotifyBell() {
             <>
               <div className="th-cardhead" style={{ marginBottom: 8 }}>
                 <div><h3>승인 요청 · 직원 입력</h3><div className="th-muted th-small">미확인 {unread}건 · 최근 100건 표시</div></div>
-                <span className="th-actions"><button className="th-btn sm" disabled={!unread} onClick={() => read()}>모두 읽음</button><button className="th-btn sm" onClick={load}>새로고침</button></span>
+                <span className="th-actions"><button className="th-btn sm" disabled={!unread} onClick={() => read()}>모두 읽음</button><button className="th-btn sm" onClick={() => void load()}>새로고침</button></span>
               </div>
               <div className="th-notes">
                 {notices.length === 0 ? <div className="th-muted th-small">아직 기록이 없습니다. 직원이 장부·예약·출퇴근을 입력하면 여기에 쌓입니다.</div> : notices.map((n) => (
@@ -216,7 +231,7 @@ function NotifyBell() {
                   </div>
                 ))}
               </div>
-              <div className="th-muted th-small" style={{ marginBottom: 14 }}>앱을 열어 둔 동안 30초마다 새 알림을 확인합니다. 「문자 발송 접수」는 발송 서비스가 접수했다는 뜻이며 휴대폰 수신 완료와는 다릅니다.</div>
+              <div className="th-muted th-small" style={{ marginBottom: 14 }}>앱을 열어 둔 동안 30초마다 새 알림을 확인합니다(화면을 내리면 멈추고, 응답이 느리면 간격을 늘립니다). 「문자 발송 접수」는 발송 서비스가 접수했다는 뜻이며 휴대폰 수신 완료와는 다릅니다.</div>
             </>
           )}
           <PushSwitch />

@@ -45,6 +45,8 @@
 .th-btn:hover { border-color:var(--hover); }
 .th-btn.pri { background:var(--ink); color:var(--on-ink); border-color:var(--ink); }
 .th-btn.gold { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+.th-btn.th-google { height:42px; background:#fff; color:#1f1f1f; border-color:#dadce0; font-weight:600; }
+.th-btn.th-google:hover { background:#f7f8f8; border-color:#c6c9cc; }
 .th-btn.sm { height:30px; padding:0 10px; font-size:12.5px; }
 .th-btn.ghost { border-color:transparent; background:transparent; color:var(--sub); }
 .th-btn.danger { color:var(--bad); }

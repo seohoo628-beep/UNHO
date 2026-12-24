@@ -3,15 +3,24 @@
 import { useState } from "react";
 import { useTh } from "../lib/store";
 
+// 웹 글꼴 CSS는 한 번만 만들어 다음 캡처부터 재사용한다(매번 글꼴 파일을 다시 받는 것이 가장 느린 구간).
+let fontCss: Promise<string> | null = null;
+const MAX_PIXELS = 16_000_000; // 긴 화면도 캔버스 한도 안에서 빠르게 만든다(약 4000×4000)
+
 /** 지금 화면 본문 전체(스크롤 아래까지)를 한 장의 이미지로 만든다. */
 async function captureContent(): Promise<Blob> {
   const node = document.querySelector<HTMLElement>(".th-content");
   if (!node) throw new Error("캡처할 화면을 찾지 못했습니다.");
-  const { toBlob } = await import("html-to-image");
+  const { toBlob, getFontEmbedCSS } = await import("html-to-image");
   const bg = getComputedStyle(document.querySelector(".th") ?? document.body).backgroundColor || "#ffffff";
-  const opt = { pixelRatio: 2, backgroundColor: bg, cacheBust: true, filter: (el: HTMLElement) => !(el instanceof HTMLElement && el.dataset?.nocapture != null), style: { padding: "24px", maxWidth: "none" } };
+  const w = node.scrollWidth + 48, h = node.scrollHeight + 48;
+  const pixelRatio = Math.max(1, Math.min(2, Math.sqrt(MAX_PIXELS / (w * h))));
+  const filter = (el: HTMLElement) => !(el instanceof HTMLElement && el.dataset?.nocapture != null);
+  if (!fontCss) fontCss = getFontEmbedCSS(node).catch(() => "");
+  const fontEmbedCSS = await fontCss;
+  const opt = { pixelRatio, backgroundColor: bg, cacheBust: false, filter, fontEmbedCSS: fontEmbedCSS || undefined, skipFonts: !fontEmbedCSS, style: { padding: "24px", maxWidth: "none" } };
   let blob: Blob | null = null;
-  try { blob = await toBlob(node, opt); } catch { blob = await toBlob(node, { ...opt, skipFonts: true }); }
+  try { blob = await toBlob(node, opt); } catch { blob = await toBlob(node, { ...opt, fontEmbedCSS: undefined, skipFonts: true }); }
   if (!blob) throw new Error("이미지를 만들지 못했습니다.");
   return blob;
 }
@@ -32,6 +41,8 @@ export function CaptureShare({ name }: { name: string }) {
   }
   async function run(share: boolean) {
     setBusy(true);
+    const title = document.title; // 저장하는 동안에도 탭 제목을 비우지 않는다
+    document.title = `이미지 만드는 중… · ${title || "TABLEHUB"}`;
     try {
       const blob = await captureContent();
       const file = new File([blob], fileName, { type: "image/png" });
@@ -44,6 +55,7 @@ export function CaptureShare({ name }: { name: string }) {
     } catch (e) {
       if ((e as Error).name !== "AbortError") th.toast((e as Error).message || "캡처하지 못했습니다.", true);
     }
+    document.title = title || "TABLEHUB · 외식 통합 운영";
     setBusy(false);
   }
   return (

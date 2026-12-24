@@ -23,7 +23,7 @@ function Ledger() {
   const qs = useSearchParams();
   const [period, setPeriod] = useState<Period>("월");
   const [filter, setFilter] = useState<Filter>("전체");
-  const [modal, setModal] = useState<null | "import" | "add" | "receipt" | "paste" | "batches" | "close">(null);
+  const [modal, setModal] = useState<null | "import" | "purchase" | "add" | "receipt" | "paste" | "batches" | "close">(null);
   useEffect(() => { if (qs.get("import")) setModal("import"); if (qs.get("close")) setModal("close"); }, [qs]);
   const { from, to } = periodRange(period, th.today);
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
@@ -42,7 +42,8 @@ function Ledger() {
         <button className="th-btn" onClick={exportCsv}>CSV 내보내기</button>
         <button className="th-btn" onClick={() => setModal("batches")}>가져오기 이력</button>
         <button className="th-btn" onClick={() => setModal("paste")}>문자 붙여넣기</button>
-        <button className="th-btn" onClick={() => setModal("receipt")}>영수증 사진</button>
+        <button className="th-btn" onClick={() => setModal("receipt")}>영수증 사진·PDF</button>
+        <button className="th-btn" onClick={() => setModal("purchase")}>품목 매입 엑셀</button>
         <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
         <button className="th-btn" onClick={() => setModal("close")}>일 매출 마감</button>
         <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
@@ -100,7 +101,8 @@ function Ledger() {
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
       </div>
 
-      {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "menusale"]} />}
+      {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "tx-purchase", "menusale"]} />}
+      {modal === "purchase" && <ImportWizard onClose={() => setModal(null)} only={["tx-purchase"]} />}
       {modal === "close" && <DailyClose onClose={() => setModal(null)} initDate={/^\d{4}-\d{2}-\d{2}$/.test(qs.get("close") ?? "") ? qs.get("close")! : undefined} initStore={STORES.find((x) => x.id === qs.get("store"))?.id} />}
       {modal === "add" && <AddTx onClose={() => setModal(null)} />}
       {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
@@ -233,6 +235,15 @@ function DailyClose({ onClose, initDate, initStore }: { onClose: () => void; ini
   );
 }
 
+function readDataUrl(file: File, type: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^;]*;/, `data:${type};`));
+    r.onerror = () => reject(new Error("파일을 열지 못했습니다."));
+    r.readAsDataURL(file);
+  });
+}
+
 function Receipt({ onClose }: { onClose: () => void }) {
   const th = useTh();
   const [storeId, setStoreId] = useState<StoreId>(useDefaultStore());
@@ -246,7 +257,9 @@ function Receipt({ onClose }: { onClose: () => void }) {
   async function pick(file?: File) {
     if (!file) return;
     try {
-      const url = await shrinkImage(file);
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      if (isPdf && file.size > 3 * 1024 * 1024) return th.toast("PDF는 3MB 이하로 올려 주세요.", true);
+      const url = isPdf ? await readDataUrl(file, "application/pdf") : await shrinkImage(file);
       setImg(url);
       if (th.mode !== "live" || !th.ai) { th.toast(th.mode === "live" ? "AI 키가 없어 자동 인식 없이 직접 입력합니다." : "체험 모드에서는 사진 인식을 실행하지 않습니다. 직접 입력해 보세요."); return; }
       setBusy(true);
@@ -255,7 +268,7 @@ function Receipt({ onClose }: { onClose: () => void }) {
       if (!r.ok) return th.toast(r.error, true);
       setF({ vendor: r.data.vendor, date: r.data.date || th.today, total: r.data.total, category: "식자재" });
       setItems(r.data.items.map((i) => ({ name: i.name, qty: Number(i.qty) || 0, unit: i.unit, unitPrice: Number(i.unitPrice) || 0, amount: Number(i.amount) || 0 })));
-      setUnsure(r.data.unsure);
+      setUnsure(r.data.items.length && r.data.total && Math.abs(r.data.items.reduce((a, i) => a + (Number(i.amount) || 0), 0) - r.data.total) > Math.max(10, r.data.total * 0.01) ? [...r.data.unsure, "items"] : r.data.unsure);
     } catch (e) { setBusy(false); th.toast((e as Error).message, true); }
   }
   const upd = (i: number, p: Partial<TxItem>) => setItems(items.map((x, k) => (k === i ? { ...x, ...p } : x)));
@@ -266,7 +279,9 @@ function Receipt({ onClose }: { onClose: () => void }) {
     if (!total) return th.toast("합계 금액을 입력해 주세요.", true);
     let photo: string | undefined;
     if (img && th.mode === "live") { const p = await thSavePhoto(storeId, img); if (p.ok) photo = p.data; }
-    const tx: Tx = { id: uid("tx"), kind: "tx", storeId, date: f.date, type: /식자재|주류/.test(f.category) ? "매입" : "지출", category: f.category, amount: total, vendor: f.vendor || undefined, pay: "기타", items: items.filter((i) => i.name), photo, memo: "증빙 사진 등록" };
+    const dedupKey = `receipt:${storeId}:${f.date}:${f.vendor.replace(/\s/g, "")}:${total}`;
+    if (th.all<Tx>("tx").some((t) => t.dedupKey === dedupKey || (t.storeId === storeId && t.date === f.date && t.amount === total && t.type !== "매출" && (t.vendor ?? "").replace(/\s/g, "") === f.vendor.replace(/\s/g, ""))) && !confirm("같은 날짜·거래처·금액의 매입이 이미 있습니다. 그래도 등록할까요?")) return;
+    const tx: Tx = { id: uid("tx"), kind: "tx", storeId, dedupKey, date: f.date, type: /식자재|주류/.test(f.category) ? "매입" : "지출", category: f.category, amount: total, vendor: f.vendor || undefined, pay: "기타", items: items.filter((i) => i.name), photo, memo: "증빙 사진 등록" };
     const { next, changes } = applyPurchase(th.all<Ingredient>("ingredient"), tx);
     const changed = next.filter((n) => { const o = th.all<Ingredient>("ingredient").find((x) => x.id === n.id)!; return o.stock !== n.stock || o.unitPrice !== n.unitPrice; });
     const ok = await th.save([tx, ...changed]);
@@ -281,14 +296,17 @@ function Receipt({ onClose }: { onClose: () => void }) {
       {!img ? (
         <>
           <div className="th-form" style={{ marginBottom: 12 }}><Field label="매장"><StoreSelect value={storeId} onChange={setStoreId} /></Field></div>
-          <label className="th-drop"><input type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} /><b>사진 촬영 또는 선택</b><br />거래처·일자·품목·금액을 읽어 채워 드립니다. 저장 전에 반드시 확인해 주세요.</label>
+          <label className="th-drop"><input type="file" accept="image/*,application/pdf,.pdf" hidden onChange={(e) => pick(e.target.files?.[0])} /><b>사진 촬영·선택 또는 PDF</b><br />JPG·PNG 사진이나 PDF(전자 거래명세서·세금계산서, 3MB 이하)를 올리면 거래처·일자·합계와 품목·수량·단가를 읽어 채워 드립니다. 저장 전에 반드시 확인해 주세요.</label>
         </>
       ) : (
         <>
           {busy && <p className="th-banner">사진을 읽는 중입니다…</p>}
           {unsure.length > 0 && <p className="th-banner">흐리거나 추정한 칸이 있습니다: {unsure.join(", ")}. 노란 칸을 확인해 주세요.</p>}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img} alt="증빙 사진" style={{ maxHeight: 180, borderRadius: 10, border: "1px solid var(--line)" }} />
+          {img.startsWith("data:application/pdf") ? <p className="th-small th-muted" style={{ margin: 0 }}>PDF 증빙을 읽었습니다. 원본은 등록할 때 함께 보관합니다.</p> : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={img} alt="증빙 사진" style={{ maxHeight: 180, borderRadius: 10, border: "1px solid var(--line)" }} />
+          )}
+          {items.length > 0 && f.total > 0 && Math.abs(itemSum - f.total) > Math.max(10, f.total * 0.01) && <p className="th-banner">품목 금액 합계 {itemSum.toLocaleString("ko-KR")}원이 합계 {f.total.toLocaleString("ko-KR")}원과 다릅니다. 품목이나 합계를 확인해 주세요.</p>}
           <div className="th-form" style={{ marginTop: 12 }}>
             <Field label="거래처"><input className={`th-input${unsure.includes("vendor") ? " th-unsure" : ""}`} value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} /></Field>
             <Field label="일자"><input className={`th-input${unsure.includes("date") ? " th-unsure" : ""}`} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>

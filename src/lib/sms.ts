@@ -4,7 +4,23 @@ import { getSetting } from "@/lib/settings";
 // 솔라피(Solapi) 문자 발송 코어 — 서버 내부 전용(권한 검사 없음).
 // 화면에서 쓰는 서버 액션은 smsActions.ts(권한 검사 포함)를 사용할 것.
 
-export type SmsSendResult = { ok: boolean; sent?: number; failed?: number; error?: string; needsSetup?: boolean };
+export type SmsFailure = { to: string; code: string; reason: string };
+export type SmsSendResult = { ok: boolean; sent?: number; failed?: number; error?: string; needsSetup?: boolean; failures?: SmsFailure[] };
+
+const maskNo = (p: string) => (p.length >= 8 ? `${p.slice(0, 3)}-****-${p.slice(-4)}` : "****");
+/** 솔라피 접수 거부 내역을 사람이 읽을 문장으로. 코드·사유는 솔라피가 준 그대로 보이고, 확인할 곳을 덧붙인다. */
+export function explainSmsFailures(failures: SmsFailure[], from: string): string {
+  if (!failures.length) return "";
+  const groups = new Map<string, SmsFailure[]>();
+  for (const f of failures) groups.set(`${f.code}|${f.reason}`, [...(groups.get(`${f.code}|${f.reason}`) ?? []), f]);
+  const parts = [...groups.values()].map((g) => `${g[0].reason || "사유 없음"}${g[0].code ? ` (코드 ${g[0].code})` : ""} · ${g.length}건 · 받는 번호 ${g.slice(0, 3).map((x) => maskNo(x.to)).join(", ")}${g.length > 3 ? " 외" : ""}`);
+  const self = failures.some((f) => onlyDigits(f.to) === onlyDigits(from));
+  const tips = [
+    self ? `발신번호(${maskNo(onlyDigits(from))})와 받는 번호가 같습니다. 대표 번호로 알림을 받으려면 발신번호를 다른 번호(매장 유선 등)로 등록해 보세요.` : "",
+    "솔라피 콘솔 「발송 내역」에서 같은 코드의 상세 사유와 발신번호 등록 상태를 확인해 주세요.",
+  ].filter(Boolean);
+  return `발송 서비스 접수 거부: ${parts.join(" / ")}. ${tips.join(" ")}`;
+}
 
 export async function smsConfig() {
   const key = process.env.SOLAPI_API_KEY || (await getSetting("solapi_api_key"));
@@ -82,9 +98,13 @@ export async function sendSmsCore(numbers: string[], text: string): Promise<SmsS
       return { ok: false, error: `발송 실패: ${why}${hint}` };
     }
     const cnt = data?.groupInfo?.count ?? {};
-    const sent = Number(cnt?.registeredSuccess ?? messages.length) || 0;
-    const failed = Number(cnt?.registeredFailed ?? 0) || 0;
-    return { ok: true, sent, failed };
+    const failures: SmsFailure[] = (Array.isArray(data?.failedMessageList) ? data.failedMessageList : []).map((f: any) => ({ to: onlyDigits(String(f?.to ?? "")), code: String(f?.statusCode ?? ""), reason: String(f?.statusMessage ?? f?.reason ?? "") }));
+    const failed = Math.max(Number(cnt?.registeredFailed ?? 0) || 0, failures.length);
+    const sent = cnt?.registeredSuccess != null ? Number(cnt.registeredSuccess) || 0 : Math.max(0, messages.length - failed);
+    const detail = failed ? explainSmsFailures(failures.length ? failures : [{ to: to[0], code: "", reason: "접수 거부(상세 없음)" }], from) : "";
+    // 한 건도 접수되지 않았으면 실패로 돌려 화면이 「발송 접수」로 잘못 표시하지 않게 한다.
+    if (sent === 0 && failed > 0) return { ok: false, sent, failed, failures, error: detail };
+    return { ok: true, sent, failed, failures: failures.length ? failures : undefined, error: failed ? `일부 실패 ${failed}건 — ${detail}` : undefined };
   } catch (e: any) {
     return { ok: false, error: `발송 오류: ${e?.message || String(e)}` };
   }

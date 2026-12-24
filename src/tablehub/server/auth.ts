@@ -12,7 +12,7 @@ import { SESSION_DAYS, makeSession, readSession } from "./authCore";
 export { checkPassword, hashPassword, memberIdOf, normEmail } from "./authCore";
 export const SESSION_COOKIE = "th_sess";
 
-export interface MemberData { email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; salt: string; hash: string; fails?: number; lockUntil?: number; decidedAt?: string }
+export interface MemberData { email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; salt: string; hash: string; fails?: number; lockUntil?: number; decidedAt?: string; google?: boolean; googleSub?: string }
 export interface Who { mode: Mode; role: Role; name: string; stores: StoreId[]; memberId?: string }
 
 export function setSessionCookie(memberId: string) {
@@ -21,7 +21,7 @@ export function setSessionCookie(memberId: string) {
 export function clearSessionCookie() { cookies().delete(SESSION_COOKIE); }
 
 export function toMember(id: string, d: MemberData, createdAt?: string): Member {
-  return { id, email: d.email, name: d.name, phone: d.phone, stores: (d.stores ?? []).filter((s) => STORE_IDS.includes(s)), reqRole: d.reqRole, role: d.role, status: d.status, createdAt, decidedAt: d.decidedAt };
+  return { id, email: d.email, name: d.name, phone: d.phone, stores: (d.stores ?? []).filter((s) => STORE_IDS.includes(s)), reqRole: d.reqRole, role: d.role, status: d.status, createdAt, decidedAt: d.decidedAt, google: !!(d.google || d.googleSub) || undefined };
 }
 
 export async function getMemberRow(id: string): Promise<{ id: string; data: MemberData; created_at: string } | null> {
