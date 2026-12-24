@@ -1,0 +1,22 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Pretendard,70,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,5,2,8,70,70,190,1
+Style: Say,Pretendard,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,5,1,2,80,80,420,1
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:15.00,Series,,0,0,0,,직장인생존기 #9
+Dialogue: 0,0:00:00.00,0:00:15.00,Top,,0,0,0,,쟤는 어떻게\N아직 안 잘렸지??
+Dialogue: 0,0:00:00.00,0:00:03.30,Say,,0,0,0,,김 사원, 뭐 해?
+Dialogue: 0,0:00:03.45,0:00:04.30,Say,,0,0,0,,일이요.
+Dialogue: 0,0:00:04.40,0:00:05.40,Say,,0,0,0,,무슨 일?
+Dialogue: 0,0:00:05.40,0:00:07.45,Say,,0,0,0,,예산이요.\N숫자 맞추는 중입니다.
+Dialogue: 0,0:00:07.45,0:00:09.05,Say,,0,0,0,,복잡해요.
+Dialogue: 0,0:00:09.05,0:00:12.05,Say,,0,0,0,,그래, 수고해.
+Dialogue: 0,0:00:12.10,0:00:15.00,Say,,0,0,0,,{\c&H00FFFF&\fs76}나도 복잡해.
