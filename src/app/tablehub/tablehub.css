@@ -505,3 +505,9 @@
 .th-weekcols .k { font-size:10.5px; color:var(--sub); margin-top:5px; white-space:nowrap; }
 @media (max-width: 640px) { .th-mixleg { grid-template-columns:repeat(2,minmax(0,1fr)); } .th-weekcols { gap:3px; height:130px; } .th-weekcols .v { font-size:9px; } .th-weekcols .k { font-size:9.5px; } }
 @media print { .th-sdot, .th-mixbar i, .th-weekcols .col i { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+
+/* 출근 QR 화면: 꺼짐 방지 상태·전체 화면 */
+.th-qrfoot { display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+.th-qr:fullscreen { display:flex; flex-direction:column; align-items:center; justify-content:center; background:#fff; color:#1d1b18; border-radius:0; }
+.th-qr:fullscreen canvas { width:min(80vw, 70vh) !important; height:auto !important; }
+.th-qr:fullscreen .th-qrfoot .th-btn { display:none; }
