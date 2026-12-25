@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { RESV_TEMPLATE } from "@th/lib/stores";
 import { Seg } from "@th/components/ui";
+import { WonInput } from "@th/components/WonInput";
 import { useTh } from "@th/lib/store";
 import { Empty, Field, PageHead } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
@@ -46,11 +47,10 @@ export default function Settings() {
 function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: string; mark: string; locked: boolean }) {
   const th = useTh();
   const [f, setF] = useState<StoreSettings>(init);
-  const num = (k: keyof StoreSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? undefined : Number(e.target.value) } as StoreSettings);
+  const num = (k: "costCap" | "dropAlert") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? undefined : Number(e.target.value) } as StoreSettings);
   const split = f.targetHall != null || f.targetDelivery != null;
   // 홀·배달 목표를 적으면 합계를 일 매출 목표로 쓴다.
-  const setTarget = (k: "targetHall" | "targetDelivery", v: string) => {
-    const n = Number(v.replace(/[^\d]/g, "")) || 0;
+  const setTarget = (k: "targetHall" | "targetDelivery", n: number) => {
     const next = { ...f, targetHall: split ? f.targetHall ?? 0 : f.dailyTarget || 0, targetDelivery: f.targetDelivery ?? 0, [k]: n };
     setF({ ...next, dailyTarget: (next.targetHall ?? 0) + (next.targetDelivery ?? 0) });
   };
@@ -64,15 +64,15 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
       <div className="th-cardhead"><div className="th-row" style={{ border: 0, padding: 0 }}><div className="th-mark">{mark}</div><h2>{name}</h2></div><span className={`th-tag ${init.lat != null ? "good" : "warn"}`}>{init.lat != null ? "위치 등록됨" : "위치 미등록"}</span></div>
       <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="th-form">
-          <Field label="일 매출 목표 — 홀·포장(원)"><input className="th-input" inputMode="numeric" value={split ? f.targetHall || "" : f.dailyTarget || ""} onChange={(e) => setTarget("targetHall", e.target.value)} /></Field>
-          <Field label="일 매출 목표 — 배달(원)"><input className="th-input" inputMode="numeric" value={f.targetDelivery || ""} onChange={(e) => setTarget("targetDelivery", e.target.value)} /></Field>
+          <Field label="일 매출 목표 — 홀·포장(원)"><WonInput className="th-input" value={split ? f.targetHall || 0 : f.dailyTarget || 0} onValueChange={(n) => setTarget("targetHall", n)} /></Field>
+          <Field label="일 매출 목표 — 배달(원)"><WonInput className="th-input" value={f.targetDelivery || 0} onValueChange={(n) => setTarget("targetDelivery", n)} /></Field>
           <Field label="일 매출 목표 합계"><input className="th-input" readOnly tabIndex={-1} value={(f.dailyTarget || 0).toLocaleString("ko-KR")} /></Field>
           <Field label="원가율 상한(%)"><input className="th-input" inputMode="decimal" value={f.costCap ?? ""} onChange={num("costCap")} /></Field>
           <Field label="매출 하락 경고 기준(%)"><input className="th-input" inputMode="numeric" value={f.dropAlert ?? ""} onChange={num("dropAlert")} /></Field>
           {DELIVERY_CHANNELS.map((c) => <Field key={c} label={`${c} 수수료율(%)`}><input className="th-input" inputMode="decimal" value={f.feeRates[c] ?? ""} onChange={(e) => setF({ ...f, feeRates: { ...f.feeRates, [c]: e.target.value === "" ? undefined : Number(e.target.value) } })} /></Field>)}
         </div>
         <div className="th-form" style={{ marginTop: 10 }}>
-          <Field label="최저임금 시급(원)"><input className="th-input" inputMode="numeric" value={f.minWage ?? ""} onChange={num("minWage")} /></Field>
+          <Field label="최저임금 시급(원)"><WonInput className="th-input" value={f.minWage ?? 0} onValueChange={(minWage) => setF({ ...f, minWage })} /></Field>
           <Field label="상시 근로자"><select value={f.fivePlus ? "1" : "0"} onChange={(e) => setF({ ...f, fivePlus: e.target.value === "1" })}><option value="0">5인 미만 (가산수당 미적용)</option><option value="1">5인 이상 (연장·야간 가산)</option></select></Field>
           <Field label="아침 리포트 수신 번호(쉼표로 구분)"><input className="th-input" inputMode="tel" value={f.reportPhones ?? ""} onChange={(e) => setF({ ...f, reportPhones: e.target.value })} /></Field>
           <Field label="예약 전날 확인 문자"><select value={f.remindSms ? "1" : "0"} onChange={(e) => setF({ ...f, remindSms: e.target.value === "1" })}><option value="0">보내지 않음</option><option value="1">보냄</option></select></Field>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, PageHead, StoreSelect, download, useDefaultStore } from "@th/components/ui";
+import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { daysInMonth, pnlRows, storeCompare, summarize } from "@th/lib/finance";
 import { estimateLabor } from "@th/lib/payroll";
@@ -24,15 +25,15 @@ export default function Pnl() {
   const mark = (r: (typeof cmp)[number], k: string) => (r.worst.includes(k) ? "th-neg th-strong" : r.best.includes(k) ? "th-pos th-strong" : "");
   const labels = cols[0]?.rows.map((r) => r.label) ?? [];
   const fixed = th.of<FixedCost>("fixed");
-  const [f, setF] = useState({ storeId: useDefaultStore(), name: "", category: "임대료", monthly: "" });
+  const [f, setF] = useState({ storeId: useDefaultStore(), name: "", category: "임대료", monthly: 0 });
 
   function exportCsv() {
     download(`테이블허브_손익_${month}.csv`, toCsv([["항목", ...cols.flatMap((c) => [c.name, `${c.name} 비율(%)`])], ...labels.map((l, i) => [l, ...cols.flatMap((c) => [c.rows[i].amount, c.rows[i].rate])])]));
   }
   async function addFixed() {
-    const monthly = Number(f.monthly.replace(/[^\d]/g, ""));
+    const monthly = f.monthly;
     if (!f.name.trim() || !monthly) return th.toast("항목 이름과 월 금액을 입력해 주세요.", true);
-    if (await th.save({ id: uid("fx"), kind: "fixed", storeId: f.storeId, name: f.name.trim(), category: f.category, monthly })) setF({ ...f, name: "", monthly: "" });
+    if (await th.save({ id: uid("fx"), kind: "fixed", storeId: f.storeId, name: f.name.trim(), category: f.category, monthly })) setF({ ...f, name: "", monthly: 0 });
   }
 
   return (
@@ -117,7 +118,7 @@ export default function Pnl() {
           <Field label="매장"><StoreSelect value={f.storeId} onChange={(storeId) => setF({ ...f, storeId })} /></Field>
           <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{["임대료", "관리비", "리스·렌탈", "보험", "통신", "기타"].map((c) => <option key={c}>{c}</option>)}</select></Field>
           <Field label="항목"><input className="th-input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="월 금액(원)"><input className="th-input" inputMode="numeric" value={f.monthly} onChange={(e) => setF({ ...f, monthly: e.target.value })} /></Field>
+          <Field label="월 금액(원)"><WonInput className="th-input" value={f.monthly} onValueChange={(monthly) => setF({ ...f, monthly })} /></Field>
           <button className="th-btn pri" onClick={addFixed}>추가</button>
         </div>
         {fixed.length === 0 ? <Empty>등록된 고정비가 없습니다</Empty> : (

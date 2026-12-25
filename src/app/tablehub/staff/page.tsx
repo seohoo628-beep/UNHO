@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Modal, PageHead, Seg, StoreSelect, download, useDefaultStore } from "@th/components/ui";
+import { WonInput } from "@th/components/WonInput";
 import { storeName } from "@th/lib/stores";
 import { calcPay, docAlerts } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
@@ -87,11 +88,11 @@ export default function StaffPage() {
 function StaffForm({ item, onClose }: { item: Staff | null; onClose: () => void }) {
   const th = useTh();
   const def = useDefaultStore();
-  const [f, setF] = useState({ storeId: item?.storeId ?? def, name: item?.name ?? "", role: item?.role ?? "홀", phone: item?.phone ?? "", wageType: item?.wageType ?? "시급", wage: String(item?.wage ?? ""), hireDate: item?.hireDate ?? "", healthCertExpiry: item?.healthCertExpiry ?? "", contractEnd: item?.contractEnd ?? "", active: item?.active ?? true });
-  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const [f, setF] = useState({ storeId: item?.storeId ?? def, name: item?.name ?? "", role: item?.role ?? "홀", phone: item?.phone ?? "", wageType: item?.wageType ?? "시급", wage: item?.wage ?? 0, hireDate: item?.hireDate ?? "", healthCertExpiry: item?.healthCertExpiry ?? "", contractEnd: item?.contractEnd ?? "", active: item?.active ?? true });
+  const s = (k: "name" | "role" | "phone" | "hireDate" | "healthCertExpiry" | "contractEnd") => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   async function submit() {
-    if (!f.name.trim() || !Number(f.wage)) return th.toast("이름과 급여를 입력해 주세요.", true);
-    const rec: Staff = { id: item?.id ?? uid("st"), kind: "staff", storeId: f.storeId, name: f.name.trim(), role: f.role, phone: f.phone || undefined, wageType: f.wageType as Staff["wageType"], wage: Number(f.wage), hireDate: f.hireDate || undefined, healthCertExpiry: f.healthCertExpiry || undefined, contractEnd: f.contractEnd || undefined, active: f.active };
+    if (!f.name.trim() || !f.wage) return th.toast("이름과 급여를 입력해 주세요.", true);
+    const rec: Staff = { id: item?.id ?? uid("st"), kind: "staff", storeId: f.storeId, name: f.name.trim(), role: f.role, phone: f.phone || undefined, wageType: f.wageType as Staff["wageType"], wage: f.wage, hireDate: f.hireDate || undefined, healthCertExpiry: f.healthCertExpiry || undefined, contractEnd: f.contractEnd || undefined, active: f.active };
     if (await th.save(rec)) { th.toast("저장했습니다."); onClose(); }
   }
   return (
@@ -101,8 +102,8 @@ function StaffForm({ item, onClose }: { item: Staff | null; onClose: () => void 
         <Field label="이름(로그인 계정 이름과 같게)"><input className="th-input" value={f.name} onChange={s("name")} /></Field>
         <Field label="직책"><input className="th-input" value={f.role} onChange={s("role")} /></Field>
         <Field label="연락처"><input className="th-input" inputMode="tel" value={f.phone} onChange={s("phone")} /></Field>
-        <Field label="급여 형태"><select value={f.wageType} onChange={s("wageType")}><option>시급</option><option>월급</option></select></Field>
-        <Field label={f.wageType === "시급" ? "시급(원)" : "월급(원)"}><input className="th-input" inputMode="numeric" value={f.wage} onChange={s("wage")} /></Field>
+        <Field label="급여 형태"><select value={f.wageType} onChange={(e) => setF({ ...f, wageType: e.target.value as Staff["wageType"] })}><option>시급</option><option>월급</option></select></Field>
+        <Field label={f.wageType === "시급" ? "시급(원)" : "월급(원)"}><WonInput className="th-input" value={f.wage} onValueChange={(wage) => setF({ ...f, wage })} /></Field>
         <Field label="입사일"><input className="th-input" type="date" value={f.hireDate} onChange={s("hireDate")} /></Field>
         <Field label="보건증 만료일"><input className="th-input" type="date" value={f.healthCertExpiry} onChange={s("healthCertExpiry")} /></Field>
         <Field label="근로계약 종료일"><input className="th-input" type="date" value={f.contractEnd} onChange={s("contractEnd")} /></Field>

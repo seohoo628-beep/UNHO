@@ -6,6 +6,7 @@ import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
 import { PosMonthStrip } from "@th/components/PosMonthSummaryCard";
+import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, won, type Period } from "@th/lib/finance";
 import { posPeriodTotals, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
@@ -211,7 +212,6 @@ function ReceiptHero({ tab, onTab, storeLabel, onFile, onClose, onReceipt, onBan
 }
 
 type SalesForm = { date: string; total: number; card: number; cash: number; other: number; discount: number };
-const comma = (n: number) => (n ? n.toLocaleString("ko-KR") : "");
 const UNSURE_LABEL: Record<string, string> = { date: "날짜", total: "총매출", card: "카드", cash: "현금", other: "기타", discount: "할인", count: "장수", vendor: "매장명" };
 
 /** 영수증 사진 → 자동 인식 → 숫자 확인 → 매출 저장. 저장하면 일 매출 마감과 같은 기록(홀|카드·홀|현금·홀|기타)으로 들어간다. */
@@ -254,8 +254,8 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
   const priorSum = dateOk ? closeTotals(closeAmountsOf(allTx, storeId, f.date)).total : 0;
   const others = dateOk ? allTx.filter((t) => t.storeId === storeId && t.date === f.date && t.type === "매출" && !isCloseTx(t)) : [];
   const othersSum = others.reduce((a, t) => a + t.amount, 0);
-  const numSetter = (k: "total" | "card" | "cash" | "other" | "discount") => (e: ChangeEvent<HTMLInputElement>) =>
-    setF((v) => ({ ...v, [k]: Number(e.target.value.replace(/[^\d]/g, "")) || 0 }));
+  const setAmount = (k: "total" | "card" | "cash" | "other" | "discount") => (n: number) =>
+    setF((v) => ({ ...v, [k]: n }));
 
   async function submit() {
     if (saving) return;
@@ -303,23 +303,23 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
             </label>
             <label className={`th-shotf xl wide${unsure.includes("total") ? " unsure" : ""}`}>
               <span>총매출</span>
-              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.total)} onChange={numSetter("total")} /><i>원</i></div>
+              <div className="in"><WonInput placeholder="0" value={f.total} onValueChange={setAmount("total")} /><i>원</i></div>
             </label>
             <label className={`th-shotf${unsure.includes("card") ? " unsure" : ""}`}>
               <span>카드</span>
-              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.card)} onChange={numSetter("card")} /><i>원</i></div>
+              <div className="in"><WonInput placeholder="0" value={f.card} onValueChange={setAmount("card")} /><i>원</i></div>
             </label>
             <label className={`th-shotf${unsure.includes("cash") ? " unsure" : ""}`}>
               <span>현금</span>
-              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.cash)} onChange={numSetter("cash")} /><i>원</i></div>
+              <div className="in"><WonInput placeholder="0" value={f.cash} onValueChange={setAmount("cash")} /><i>원</i></div>
             </label>
             <label className={`th-shotf${unsure.includes("discount") ? " unsure" : ""}`}>
               <span>할인</span>
-              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.discount)} onChange={numSetter("discount")} /><i>원</i></div>
+              <div className="in"><WonInput placeholder="0" value={f.discount} onValueChange={setAmount("discount")} /><i>원</i></div>
             </label>
             <label className={`th-shotf${unsure.includes("other") ? " unsure" : ""}`}>
               <span>기타 (계좌·간편결제)</span>
-              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.other)} onChange={numSetter("other")} /><i>원</i></div>
+              <div className="in"><WonInput placeholder="0" value={f.other} onValueChange={setAmount("other")} /><i>원</i></div>
             </label>
           </div>
 
@@ -351,14 +351,14 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
 
 function AddTx({ onClose, initType = "매출" }: { onClose: () => void; initType?: Tx["type"] }) {
   const th = useTh();
-  const [f, setF] = useState({ storeId: useDefaultStore(), date: th.today, type: initType, channel: "홀" as Channel, category: "식자재", amount: "", fee: "", vendor: "", memo: "" });
+  const [f, setF] = useState({ storeId: useDefaultStore(), date: th.today, type: initType, channel: "홀" as Channel, category: "식자재", amount: 0, fee: 0, vendor: "", memo: "" });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   async function submit() {
-    const amount = Number(f.amount.replace(/[^\d]/g, ""));
+    const amount = f.amount;
     if (!amount) return th.toast("금액을 입력해 주세요.", true);
     const sales = f.type === "매출";
     const delivery = sales && DELIVERY_CHANNELS.includes(f.channel);
-    const fee = Number(f.fee.replace(/[^\d]/g, "")) || (delivery ? Math.round((amount * (th.settings(f.storeId).feeRates[f.channel] ?? 0)) / 100) : 0);
+    const fee = f.fee || (delivery ? Math.round((amount * (th.settings(f.storeId).feeRates[f.channel] ?? 0)) / 100) : 0);
     const ok = await th.save({ id: uid("tx"), kind: "tx", storeId: f.storeId, date: f.date, type: f.type, channel: sales ? f.channel : undefined, category: sales ? (delivery ? "배달 매출" : "매장 매출") : f.category, amount, fee: fee || undefined, feeEstimated: (delivery && !f.fee && fee > 0) || undefined, settle: delivery && fee ? amount - fee : undefined, vendor: f.vendor || undefined, memo: f.memo || undefined, pay: sales ? (delivery ? "배달앱정산" : "카드") : "기타" });
     if (ok) { th.toast("등록했습니다."); onClose(); }
   }
@@ -371,8 +371,8 @@ function AddTx({ onClose, initType = "매출" }: { onClose: () => void; initType
         {f.type === "매출"
           ? <Field label="채널"><select value={f.channel} onChange={(e) => set({ channel: e.target.value as Channel })}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
           : <Field label="분류"><select value={f.category} onChange={(e) => set({ category: e.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>}
-        <Field label="금액(원, 부가세 포함)"><input className="th-input" inputMode="numeric" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></Field>
-        {f.type === "매출" && DELIVERY_CHANNELS.includes(f.channel) && <Field label="수수료(비우면 설정 수수료율로 추정)"><input className="th-input" inputMode="numeric" value={f.fee} onChange={(e) => set({ fee: e.target.value })} /></Field>}
+        <Field label="금액(원, 부가세 포함)"><WonInput className="th-input" value={f.amount} onValueChange={(amount) => set({ amount })} /></Field>
+        {f.type === "매출" && DELIVERY_CHANNELS.includes(f.channel) && <Field label="수수료(비우면 설정 수수료율로 추정)"><WonInput className="th-input" value={f.fee} onValueChange={(fee) => set({ fee })} /></Field>}
         {f.type !== "매출" && <Field label="거래처"><input className="th-input" value={f.vendor} onChange={(e) => set({ vendor: e.target.value })} /></Field>}
         <Field label="메모" wide><input className="th-input" value={f.memo} onChange={(e) => set({ memo: e.target.value })} /></Field>
       </div>
@@ -388,33 +388,32 @@ function DailyClose({ onClose, initDate, initStore }: { onClose: () => void; ini
   const [storeId, setStoreId] = useState<StoreId>(initStore && th.storeIds.includes(initStore) ? initStore : def);
   const [date, setDate] = useState(initDate ?? th.today);
   const all = th.all<Tx>("tx");
-  const [v, setV] = useState<Record<string, string>>({});
+  const [v, setV] = useState<CloseAmounts>({});
   const [busy, setBusy] = useState(false);
   const counts = th.all<CashCount>("cashcount");
-  const [cash, setCash] = useState({ float: "", counted: "", memo: "" });
+  const [cash, setCash] = useState<{ float: number; counted: number | ""; memo: string }>({ float: 0, counted: "", memo: "" });
   // 매장·날짜를 바꾸면 이미 저장된 마감 값을 불러온다.
   useEffect(() => {
     const saved = closeAmountsOf(all, storeId, date);
-    setV(Object.fromEntries(Object.entries(saved).map(([k, n]) => [k, n.toLocaleString("ko-KR")])));
+    setV(saved);
     const c = counts.find((x) => x.id === cashCountId(storeId, date));
     // 준비금은 저장된 값이 없으면 이 매장의 직전 기록 값을 이어 쓴다.
     const lastFloat = counts.filter((x) => x.storeId === storeId && x.date < date).sort((a, b) => b.date.localeCompare(a.date))[0]?.float;
-    setCash({ float: (c?.float ?? lastFloat ?? 0) ? (c?.float ?? lastFloat ?? 0).toLocaleString("ko-KR") : "", counted: c ? c.counted.toLocaleString("ko-KR") : "", memo: c?.memo ?? "" });
+    setCash({ float: c?.float ?? lastFloat ?? 0, counted: c ? c.counted : "", memo: c?.memo ?? "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeId, date]);
-  const num = (s: string | undefined) => Number((s ?? "").replace(/[^\d]/g, "")) || 0;
-  const amounts: CloseAmounts = Object.fromEntries(Object.entries(v).map(([k, s]) => [k, num(s)]));
+  const amounts: CloseAmounts = v;
   const t = closeTotals(amounts);
   const existing = Object.keys(closeAmountsOf(all, storeId, date)).length > 0;
   const others = all.filter((x) => x.storeId === storeId && x.date === date && x.type === "매출" && !isCloseTx(x));
   const othersSum = others.reduce((a, x) => a + x.amount, 0);
   const won = (n: number) => n.toLocaleString("ko-KR");
-  const counting = cash.counted.trim() !== "";
-  const cc = buildCashCount(storeId, date, amounts, num(cash.float), num(cash.counted), cash.memo);
+  const counting = cash.counted !== "";
+  const cc = buildCashCount(storeId, date, amounts, cash.float, cash.counted === "" ? 0 : cash.counted, cash.memo);
   const hadCount = counts.some((x) => x.id === cashCountId(storeId, date));
   const cell = (channel: Channel, pay: string, label: string) => {
     const k = closeKey(channel, pay);
-    return <input className="th-input" inputMode="numeric" aria-label={`${channel} ${label}`} placeholder="0" value={v[k] ?? ""} onChange={(e) => { const n = num(e.target.value); setV({ ...v, [k]: n ? n.toLocaleString("ko-KR") : "" }); }} />;
+    return <WonInput className="th-input" aria-label={`${channel} ${label}`} placeholder="0" value={v[k] ?? 0} onValueChange={(n) => setV((prev) => ({ ...prev, [k]: n }))} />;
   };
   async function submit() {
     if (!t.total && !existing && !counting) return th.toast("금액을 입력해 주세요.", true);
@@ -454,8 +453,8 @@ function DailyClose({ onClose, initDate, initStore }: { onClose: () => void; ini
       <div className="th-cash">
         <div className="hd"><b>현금 시재 확인</b><span className="th-muted th-small">선택 · 금고의 실제 현금을 세어 적습니다</span></div>
         <div className="th-form">
-          <Field label="준비금(영업 시작 때 금고 현금)"><input className="th-input" inputMode="numeric" placeholder="0" value={cash.float} onChange={(e) => { const n = num(e.target.value); setCash({ ...cash, float: n ? n.toLocaleString("ko-KR") : "" }); }} /></Field>
-          <Field label="센 금액(마감 때 금고 현금)"><input className="th-input" inputMode="numeric" placeholder="세지 않았으면 비워 둡니다" aria-label="센 금액" value={cash.counted} onChange={(e) => { const raw = e.target.value.replace(/[^\d]/g, ""); setCash({ ...cash, counted: raw === "" ? "" : Number(raw).toLocaleString("ko-KR") }); }} /></Field>
+          <Field label="준비금(영업 시작 때 금고 현금)"><WonInput className="th-input" placeholder="0" value={cash.float} onValueChange={(float) => setCash((c) => ({ ...c, float }))} /></Field>
+          <Field label="센 금액(마감 때 금고 현금)"><WonInput className="th-input" placeholder="세지 않았으면 비워 둡니다" aria-label="센 금액" showZero value={cash.counted} onValueChange={(n, text) => setCash((c) => ({ ...c, counted: text === "" ? "" : n }))} /></Field>
           {counting && <Field label="차액 사유(선택)" wide><input className="th-input" value={cash.memo} placeholder="예: 거스름돈 착오, 현금 지출 5,000원" onChange={(e) => setCash({ ...cash, memo: e.target.value })} /></Field>}
         </div>
         {counting && (
@@ -546,7 +545,7 @@ function Receipt({ onClose }: { onClose: () => void }) {
             <Field label="거래처"><input className={`th-input${unsure.includes("vendor") ? " th-unsure" : ""}`} value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} /></Field>
             <Field label="일자"><input className={`th-input${unsure.includes("date") ? " th-unsure" : ""}`} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
             <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-            <Field label="합계(원)"><input className={`th-input${unsure.includes("total") ? " th-unsure" : ""}`} inputMode="numeric" value={f.total || ""} onChange={(e) => setF({ ...f, total: Number(e.target.value.replace(/[^\d]/g, "")) })} /></Field>
+            <Field label="합계(원)"><WonInput className={`th-input${unsure.includes("total") ? " th-unsure" : ""}`} value={f.total} onValueChange={(total) => setF({ ...f, total })} /></Field>
           </div>
           <div className="th-cardhead" style={{ marginTop: 14 }}><h3>품목 {items.length}개</h3><button className="th-btn sm" onClick={() => setItems([...items, { name: "", qty: 1, unit: "", unitPrice: 0, amount: 0 }])}>품목 추가</button></div>
           {items.length > 0 && (
@@ -558,8 +557,8 @@ function Receipt({ onClose }: { onClose: () => void }) {
                   <tr key={i}>
                     <td><input className={`th-input${unsure.includes("items") ? " th-unsure" : ""}`} value={it.name} onChange={(e) => upd(i, { name: e.target.value })} /></td>
                     <td><input className="th-input" style={{ width: 70 }} inputMode="decimal" value={it.qty || ""} onChange={(e) => upd(i, { qty: Number(e.target.value) || 0 })} /></td>
-                    <td><input className="th-input" style={{ width: 100 }} inputMode="numeric" value={it.unitPrice || ""} onChange={(e) => upd(i, { unitPrice: Number(e.target.value) || 0, amount: Math.round((Number(e.target.value) || 0) * it.qty) })} /></td>
-                    <td><input className="th-input" style={{ width: 110 }} inputMode="numeric" value={it.amount || ""} onChange={(e) => upd(i, { amount: Number(e.target.value) || 0 })} /></td>
+                    <td><WonInput className="th-input" style={{ width: 100 }} value={it.unitPrice} onValueChange={(unitPrice) => upd(i, { unitPrice, amount: Math.round(unitPrice * it.qty) })} /></td>
+                    <td><WonInput className="th-input" style={{ width: 110 }} value={it.amount} onValueChange={(amount) => upd(i, { amount })} /></td>
                     <td><select value={hit?.id ?? ""} onChange={(e) => upd(i, { ingredientId: e.target.value || undefined })}><option value="">연결 안 함</option>{ings.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td>
                     <td><button className="th-btn sm ghost danger" onClick={() => setItems(items.filter((_, k) => k !== i))}>삭제</button></td>
                   </tr>

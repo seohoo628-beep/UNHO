@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
+import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
 import { expiringSoon, lossRate, menuCost, orderSuggestions, orderText, theoreticalUsage, unmatchedMenus } from "@th/lib/inventory";
@@ -183,24 +184,24 @@ export default function Inventory() {
 function IngForm({ item, onClose }: { item: Ingredient | null; onClose: () => void }) {
   const th = useTh();
   const def = useDefaultStore();
-  const [f, setF] = useState({ storeId: item?.storeId ?? def, name: item?.name ?? "", category: item?.category ?? "육류", unit: item?.unit ?? "kg", stock: String(item?.stock ?? ""), safety: String(item?.safety ?? ""), unitPrice: String(item?.unitPrice ?? ""), vendor: item?.vendor ?? "", expiry: item?.expiry ?? "" });
+  const [f, setF] = useState({ storeId: item?.storeId ?? def, name: item?.name ?? "", category: item?.category ?? "육류", unit: item?.unit ?? "kg", stock: String(item?.stock ?? ""), safety: String(item?.safety ?? ""), unitPrice: item?.unitPrice ?? 0, vendor: item?.vendor ?? "", expiry: item?.expiry ?? "" });
   async function submit() {
     if (!f.name.trim()) return th.toast("품목 이름을 입력해 주세요.", true);
-    const price = Number(f.unitPrice) || 0;
+    const price = f.unitPrice;
     const rec: Ingredient = { ...(item ?? { id: uid("ing"), kind: "ingredient" }), storeId: f.storeId, name: f.name.trim(), category: f.category, unit: f.unit, stock: Number(f.stock) || 0, safety: Number(f.safety) || 0, unitPrice: price, prevPrice: item && item.unitPrice !== price ? item.unitPrice : item?.prevPrice, vendor: f.vendor || undefined, expiry: f.expiry || undefined } as Ingredient;
     if (await th.save(rec)) { th.toast("저장했습니다."); onClose(); }
   }
-  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const s = (k: "name" | "unit" | "vendor" | "stock" | "safety" | "expiry") => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   return (
     <Modal title={item ? "식자재 수정" : "식자재 등록"} onClose={onClose}>
       <div className="th-form">
         <Field label="매장"><StoreSelect value={f.storeId} onChange={(storeId) => setF({ ...f, storeId })} /></Field>
         <Field label="품목"><input className="th-input" value={f.name} onChange={s("name")} /></Field>
-        <Field label="분류"><select value={f.category} onChange={s("category")}>{["육류", "수산", "채소", "곡물", "유제품", "면류", "소스·양념", "주류", "음료", "소모품", "기타"].map((c) => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{["육류", "수산", "채소", "곡물", "유제품", "면류", "소스·양념", "주류", "음료", "소모품", "기타"].map((c) => <option key={c}>{c}</option>)}</select></Field>
         <Field label="단위"><input className="th-input" value={f.unit} onChange={s("unit")} /></Field>
         <Field label="현재 재고"><input className="th-input" inputMode="decimal" value={f.stock} onChange={s("stock")} /></Field>
         <Field label="안전재고"><input className="th-input" inputMode="decimal" value={f.safety} onChange={s("safety")} /></Field>
-        <Field label="단가(단위당, 원)"><input className="th-input" inputMode="numeric" value={f.unitPrice} onChange={s("unitPrice")} /></Field>
+        <Field label="단가(단위당, 원)"><WonInput className="th-input" value={f.unitPrice} onValueChange={(unitPrice) => setF({ ...f, unitPrice })} /></Field>
         <Field label="거래처"><input className="th-input" value={f.vendor} onChange={s("vendor")} /></Field>
         <Field label="소비기한"><input className="th-input" type="date" value={f.expiry} onChange={s("expiry")} /></Field>
       </div>
@@ -214,13 +215,13 @@ function RecipeForm({ item, onClose }: { item: Recipe | null; onClose: () => voi
   const def = useDefaultStore();
   const [storeId, setStoreId] = useState<StoreId>(item?.storeId ?? def);
   const [menu, setMenu] = useState(item?.menu ?? "");
-  const [price, setPrice] = useState(String(item?.price ?? ""));
+  const [price, setPrice] = useState(item?.price ?? 0);
   const [lines, setLines] = useState<RecipeLine[]>(item?.lines ?? []);
   const ings = th.all<Ingredient>("ingredient").filter((i) => i.storeId === storeId);
-  const draft: Recipe = { id: "x", kind: "recipe", storeId, menu, price: Number(price) || 0, lines };
+  const draft: Recipe = { id: "x", kind: "recipe", storeId, menu, price, lines };
   const c = menuCost(draft, ings);
   async function submit() {
-    if (!menu.trim() || !Number(price)) return th.toast("메뉴 이름과 판매가를 입력해 주세요.", true);
+    if (!menu.trim() || !price) return th.toast("메뉴 이름과 판매가를 입력해 주세요.", true);
     if (await th.save({ ...draft, id: item?.id ?? uid("rc"), menu: menu.trim(), lines: lines.filter((l) => l.ingredientId && l.qty > 0) })) { th.toast("저장했습니다."); onClose(); }
   }
   return (
@@ -228,7 +229,7 @@ function RecipeForm({ item, onClose }: { item: Recipe | null; onClose: () => voi
       <div className="th-form">
         <Field label="매장"><select value={storeId} onChange={(e) => { setStoreId(e.target.value as StoreId); setLines([]); }}>{STORES.filter((s) => th.stores.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="메뉴 이름(판매 파일의 이름과 같게)"><input className="th-input" value={menu} onChange={(e) => setMenu(e.target.value)} /></Field>
-        <Field label="판매가(원)"><input className="th-input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+        <Field label="판매가(원)"><WonInput className="th-input" value={price} onValueChange={setPrice} /></Field>
       </div>
       <div className="th-cardhead" style={{ marginTop: 14 }}><h3>재료</h3><button className="th-btn sm" disabled={!ings.length} onClick={() => setLines([...lines, { ingredientId: ings[0].id, qty: 0 }])}>재료 추가</button></div>
       {!ings.length && <p className="th-small th-muted">이 매장에 등록된 식자재가 없습니다. 식자재를 먼저 등록해 주세요.</p>}
