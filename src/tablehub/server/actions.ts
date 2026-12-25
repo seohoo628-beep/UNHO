@@ -13,6 +13,7 @@ import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
 import { coordsFromMapUrl } from "../lib/distance";
 import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
+import { normalizePhotoIngredients, normalizePhotoReservations, normalizePhotoShifts, type PhotoKind } from "../lib/photoInput";
 import { dedupKeyChunks } from "../lib/importer";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
@@ -243,6 +244,50 @@ export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesRece
       : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
     const data = await askJson<unknown>(SALES_RECEIPT_SYSTEM, [file, { type: "text", text: SALES_RECEIPT_ASK }]);
     return { ok: true, data: normalizeSalesReceipt(data) };
+  } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
+}
+
+// 사진·캡처 자동 입력 프롬프트 — 예약·고객 / 식자재·원가 / 근무 스케줄 3곳이 같은 인식 모듈(thReadPhoto)을 쓴다.
+const PHOTO_SYSTEM: Record<PhotoKind, string> = {
+  reservation: [
+    "한국 식당의 예약 화면 사진·캡처(캐치테이블·네이버 예약·카카오톡·문자·메모장·달력)에서 예약을 모두 읽어 JSON만 출력한다.",
+    "규칙: 1) 사진 한 장에 예약이 여러 건이면 전부 배열에 넣는다. 2) 각 예약은 date(YYYY-MM-DD), time(HH:mm 24시간), name(예약자), party(인원 숫자), phone(숫자만), channel(캐치테이블|네이버|카카오|전화|방문|기타), request(요청·메모), resvNo(예약번호)로 적는다.",
+    "3) 화면에 보이는 예약만 읽고 버튼·메뉴·안내 문구는 예약이 아니다. 4) 연도가 없으면 함께 준 오늘 날짜의 연도를 쓰고 '오늘·내일'은 날짜로 바꾼다. 5) 흐리거나 짐작한 칸은 unsure에 필드명(date, time, name, party, phone)을 적는다. 6) 보이지 않는 값은 지어내지 말고 빈 문자열이나 0으로 둔다.",
+  ].join(" "),
+  ingredient: [
+    "한국 식당의 식자재 거래명세서·발주서·납품서·세금계산서·메모장·화이트보드 사진에서 식자재 품목을 모두 읽어 JSON만 출력한다.",
+    "규칙: 1) 품목마다 name(품목명), unit(단위: kg·g·개·박스·포·단·마리·L·ml 등), qty(수량 숫자), unitPrice(단가 원 정수), amount(금액 원 정수), vendor(거래처), expiry(소비기한 YYYY-MM-DD), category(육류|수산|채소|곡물|유제품|면류|소스·양념|주류|음료|소모품|기타)를 적는다.",
+    "2) 합계·총액·공급가액·부가세·세액·전잔금 줄은 품목이 아니다. 3) 단가가 없고 금액과 수량이 있으면 unitPrice는 0으로 두고 amount만 적는다. 4) 같은 품목이 여러 줄이면 줄마다 적는다. 5) 소비기한·유통기한이 없으면 expiry는 빈 문자열. 6) 보이지 않는 값은 지어내지 말고 빈 문자열이나 0으로 두며, 흐리거나 짐작한 칸은 unsure에 필드명을 적는다.",
+  ].join(" "),
+  shift: [
+    "한국 식당의 근무표 사진·캡처(달력·엑셀·표·메모장·카카오톡)에서 근무 일정을 모두 읽어 JSON만 출력한다.",
+    "규칙: 1) 한 줄마다 date(YYYY-MM-DD), staffName(직원 이름), start(HH:mm 24시간), end(HH:mm 24시간), breakMin(휴게 분, 없으면 0)을 적는다.",
+    "2) 표의 열이 날짜이고 칸에 직원 이름이 적혀 있으면 칸마다 직원-날짜 근무를 만든다. 3) '오전/오후'는 24시간으로 바꾼다. 4) 연도·월이 없으면 함께 준 오늘 날짜를 기준으로 채운다. 5) 직원 이름은 화면에 보이는 이름 그대로 적고, 표의 머리글·요일·버튼·메뉴 이름은 직원이 아니다. 6) 보이지 않는 값은 지어내지 말고 빈 문자열이나 0으로 두며, 흐리거나 짐작한 칸은 unsure에 필드명을 적는다.",
+  ].join(" "),
+};
+const PHOTO_ASK: Record<PhotoKind, string> = {
+  reservation: '형식: {"items":[{"date":"YYYY-MM-DD","time":"HH:mm","name":"","party":0,"phone":"","channel":"","request":"","resvNo":""}],"unsure":["흐리거나 추정한 필드명"]}',
+  ingredient: '형식: {"items":[{"name":"","unit":"","qty":0,"unitPrice":0,"amount":0,"vendor":"","expiry":"","category":""}],"unsure":["흐리거나 추정한 필드명"]} 금액은 원 단위 정수.',
+  shift: '형식: {"items":[{"date":"YYYY-MM-DD","staffName":"","start":"HH:mm","end":"HH:mm","breakMin":0}],"unsure":["흐리거나 추정한 필드명"]}',
+};
+
+export interface PhotoReadResult { kind: PhotoKind; items: unknown[]; unsure: string[] }
+
+/** 예약·식자재·근무표 사진·캡처를 읽는다. 종류별 공용 정규화 모듈(photoInput)을 거쳐 화면이 바로 쓰는 형태로 돌려준다. */
+export async function thReadPhoto(kind: PhotoKind, dataUrl: string): Promise<Res<PhotoReadResult>> {
+  try {
+    await requireLive();
+    if (!(kind in PHOTO_SYSTEM)) throw new Error("사진 인식 종류가 올바르지 않습니다.");
+    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (!m) throw new Error("JPG·PNG·WEBP 사진만 읽을 수 있습니다.");
+    const today = todayKst();
+    const year = Number(today.slice(0, 4));
+    const file = { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+    const data = await askJson<unknown>(PHOTO_SYSTEM[kind], [file, { type: "text", text: `오늘 날짜: ${today} (연도 ${year}). ${PHOTO_ASK[kind]}` }], 3000);
+    if (kind === "reservation") { const r = normalizePhotoReservations(data, { year, today }); return { ok: true, data: { kind, items: r.items, unsure: r.unsure } }; }
+    if (kind === "ingredient") { const r = normalizePhotoIngredients(data, { year }); return { ok: true, data: { kind, items: r.items, unsure: r.unsure } }; }
+    const r = normalizePhotoShifts(data, { year, today });
+    return { ok: true, data: { kind, items: r.items, unsure: r.unsure } };
   } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
 }
 

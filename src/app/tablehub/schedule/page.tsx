@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Modal, PageHead, Seg } from "@th/components/ui";
+import { PhotoHero, ShiftPhotoModal } from "@th/components/PhotoCapture";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
 import { shiftHours, weekStart } from "@th/lib/payroll";
@@ -21,6 +22,7 @@ export default function Schedule() {
   const [week, setWeek] = useState(weekStart(th.today));
   const [month, setMonth] = useState(th.today.slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ file: File; key: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const canEdit = th.mode === "demo" || th.can.staff;
   const staff = th.of<Staff>("staff").filter((s) => s.active);
@@ -63,10 +65,11 @@ export default function Schedule() {
 
   return (
     <>
-      <PageHead eyebrow="WORK SCHEDULE" title="근무 스케줄" lead="누가 언제 일하는지 달력으로 봅니다. 날짜를 누르면 그날 근무를 넣고 고칩니다.">
+      <PageHead eyebrow="WORK SCHEDULE" title="근무 스케줄" lead="누가 언제 일하는지 달력으로 봅니다. 사진·캡처로 근무표를 올리거나 날짜를 눌러 그날 근무를 넣고 고칩니다.">
         <Seg value={view} options={["주간", "월간"] as const} onChange={setView} />
         <button className="th-btn" onClick={() => window.print()}>인쇄</button>
       </PageHead>
+      {canEdit && <PhotoHero kind="shift" onFile={(file) => setPhoto({ file, key: Date.now() })} />}
 
       <div className="th-card th-sched">
         <div className="th-cardhead">
@@ -115,6 +118,7 @@ export default function Schedule() {
       </div>
 
       {day && <DayModal date={day} staff={staff} shifts={of(day)} canEdit={canEdit} many={many} onClose={() => setDay(null)} />}
+      {photo && canEdit && <ShiftPhotoModal key={photo.key} initialFile={photo.file} onClose={() => setPhoto(null)} onSaved={(date) => { setWeek(weekStart(date)); setView("주간"); }} />}
     </>
   );
 }

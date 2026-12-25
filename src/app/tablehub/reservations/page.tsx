@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
+import { PhotoHero, ReservationPhotoModal } from "@th/components/PhotoCapture";
 import { storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
 import { maskName, maskPhone, parseReservationText, type ParsedResv } from "@th/lib/textparse";
@@ -19,6 +20,7 @@ export default function Reservations() {
   const [tab, setTab] = useState<Tab>("예약");
   const [date, setDate] = useState(th.today);
   const [modal, setModal] = useState<null | "add" | "paste" | "import" | "tables">(null);
+  const [photo, setPhoto] = useState<{ file: File; key: number } | null>(null);
   const all = th.of<Reservation>("reservation");
   const day = all.filter((r) => r.date === date).sort((a, b) => a.time.localeCompare(b.time));
   const hist = useMemo(() => customerHistory(th.all<Reservation>("reservation")), [th]);
@@ -28,12 +30,13 @@ export default function Reservations() {
 
   return (
     <>
-      <PageHead eyebrow="EVERY GUEST MATTERS" title="예약·고객" lead="예약 알림을 붙여 넣으면 자동으로 등록됩니다. 노쇼 이력이 있는 번호는 바로 표시합니다.">
+      <PageHead eyebrow="EVERY GUEST MATTERS" title="예약·고객" lead="예약 알림을 붙여 넣거나 사진·캡처를 올리면 여러 건이 자동으로 등록됩니다. 노쇼 이력이 있는 번호는 바로 표시합니다.">
         <button className="th-btn" onClick={() => setModal("tables")}>테이블 설정</button>
         <button className="th-btn" onClick={() => setModal("import")}>예약 목록 파일</button>
         <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
         <button className="th-btn pri" onClick={() => setModal("paste")}>알림 붙여넣기</button>
       </PageHead>
+      <PhotoHero kind="reservation" onFile={(file) => setPhoto({ file, key: Date.now() })} />
       <button className="th-fab" onClick={() => setModal("add")} aria-label="예약 직접 등록">+ 예약</button>
       <div className="th-grid c4">
         <Kpi label={`${date.slice(5).replace("-", "/")} 예약`} value={String(day.filter((r) => r.status !== "취소").length)} unit="건" sub={`${day.filter((r) => r.status !== "취소").reduce((a, r) => a + r.party, 0)}명`} />
@@ -124,6 +127,7 @@ export default function Reservations() {
       {modal === "paste" && <PasteResv onClose={() => setModal(null)} />}
       {modal === "import" && <ImportWizard only={["reservation"]} onClose={() => setModal(null)} />}
       {modal === "tables" && <Tables onClose={() => setModal(null)} />}
+      {photo && <ReservationPhotoModal key={photo.key} initialFile={photo.file} onClose={() => setPhoto(null)} onSaved={(dates) => { if (dates.length) setDate(dates[0]); }} />}
     </>
   );
 }
