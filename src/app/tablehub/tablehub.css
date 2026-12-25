@@ -296,6 +296,28 @@
 .th-setup { border-color:var(--warn); }
 .th-setup a.th-btn { text-decoration:none; flex:none; }
 
+/* 급여 참고 계산 — 세금·보험 유형, 4대보험 공제·사업주 부담 */
+.th-paybar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.th-paysum { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:6px; }
+.th-paysum > div { background:var(--soft); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.th-paysum span { font-size:11.5px; color:var(--sub); }
+.th-paysum b { font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.th-paycard { gap:8px; }
+.th-paybox { width:100%; background:var(--soft); border-radius:10px; padding:10px 12px; }
+.th-taxgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; }
+.th-taxgrid .k { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.th-taxgrid .k span { font-size:11.5px; color:var(--sub); }
+.th-taxgrid .k b { font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.th-taxgrid .k.emph b { color:var(--accent); }
+.th-taxgrid .k i { font-style:normal; font-size:11px; color:var(--sub); }
+.th-paydetail { font-size:11.5px; color:var(--sub); margin-top:7px; line-height:1.5; overflow-wrap:anywhere; }
+.th-rates { margin-top:10px; font-size:12.5px; }
+.th-rates summary { cursor:pointer; color:var(--sub); font-weight:600; padding:6px 0; }
+.th-rates table { font-size:12px; }
+.th-rates td { vertical-align:top; padding:7px 8px; }
+.th-rates td:first-child, .th-rates td:nth-child(3), .th-rates td:nth-child(4) { white-space:nowrap; }
+@media (max-width:640px) { .th-paysum { grid-template-columns:1fr 1fr; } }
+
 /* 근무표 모바일: 직원별 7일 칸 */
 .th-shiftgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; width:100%; }
 .th-shiftcell { display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 2px; border:1px solid var(--line); border-radius:9px; background:transparent; color:var(--sub); font-size:11.5px; cursor:pointer; min-height:46px; }

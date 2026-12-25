@@ -120,6 +120,9 @@ export interface Reservation extends Base {
 }
 export interface TableDef extends Base { kind: "table"; name: string; seats: number }
 
+// 직원별 세금·보험 유형. 기존 직원(값 없음)은 4대보험으로 본다.
+export type TaxType = "four_ins" | "withholding_33" | "none";
+
 export interface Staff extends Base {
   kind: "staff";
   name: string;
@@ -127,6 +130,7 @@ export interface Staff extends Base {
   phone?: string;
   wageType: "월급" | "시급";
   wage: number;
+  taxType?: TaxType;
   hireDate?: string;
   healthCertExpiry?: string;
   contractEnd?: string;

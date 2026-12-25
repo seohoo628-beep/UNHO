@@ -1,5 +1,5 @@
 // 근태 집계와 급여 참고 계산(순수 함수). 실제 지급 판단은 대표가 한다.
-import type { Attendance, Shift, Staff, StoreId, Tx } from "./types";
+import type { Attendance, Shift, Staff, StoreId, TaxType, Tx } from "./types";
 
 const H = 3600 * 1000;
 export function workedHours(a: Pick<Attendance, "inAt" | "outAt">): number {
@@ -60,6 +60,91 @@ export function calcPay(staff: Staff, records: Attendance[], month: string, o: P
   if (o.fivePlus) res.night = Math.round(mine.reduce((a, r) => a + nightHours(r), 0) * staff.wage * 0.5);
   res.total = res.base + res.weeklyHoliday + res.overtime + res.night;
   return res;
+}
+
+// ── 2026년 대한민국 세금·4대보험 참고 계산 ─────────────────────────────
+// 법정 요율(2026.1.1~12.31 적용)과 4대사회보험 정보연계센터 모의계산(2026년 기준)의
+// 10원 미만 절사 방식을 따른다. 실제 고지액은 신고 보수월액·비과세·부양가족·산재업종요율에
+// 따라 달라질 수 있어 참고용으로만 쓴다.
+export const RATES_2026 = {
+  // 국민연금법 부칙(법률 제20903호): 2026년 9.5% (근로자·사업주 각 4.75%)
+  pension: { employee: 0.0475, employer: 0.0475 },
+  // 국민건강보험법 시행령 제44조: 7.19% (각 3.595%)
+  health: { total: 0.0719, employee: 0.03595, employer: 0.03595, minEmployee: 10080, maxEmployee: 4591740 },
+  // 노인장기요양보험법 시행령 제4조: 소득 대비 0.9448% (건강보험료 × 0.9448% / 7.19%, 각 50%)
+  longTermCare: { rate: 0.009448, ratio: 0.009448 / 0.0719 },
+  // 고용보험: 실업급여 1.8%(각 0.9%) + 고용안정·직업능력개발 0.25%(150명 미만, 사업주만)
+  employment: { employee: 0.009, employerUnemployment: 0.009, employerStability: 0.0025 },
+  // 고용노동부고시 제2025-91호: 도소매·음식·숙박업 8‰ + 출퇴근재해 0.6‰ (사업주 전액)
+  industrialAccident: 0.0086,
+} as const;
+
+export const TAX_TYPE_LABEL: Record<TaxType, string> = { four_ins: "4대보험", withholding_33: "3.3%", none: "미적용" };
+export const TAX_TYPE_OPTIONS: { value: TaxType; label: string }[] = [
+  { value: "four_ins", label: "4대보험" },
+  { value: "withholding_33", label: "3.3% 사업소득" },
+  { value: "none", label: "미적용" },
+];
+
+/** 기존 직원(taxType 없음)은 4대보험으로 안전하게 본다. */
+export function resolveTaxType(s: Pick<Staff, "taxType">): TaxType {
+  return s.taxType === "withholding_33" || s.taxType === "none" ? s.taxType : "four_ins";
+}
+
+const floor10 = (n: number) => Math.floor((n + 1e-6) / 10) * 10;
+const floor1000 = (n: number) => Math.floor((n + 1e-6) / 1000) * 1000;
+
+/** 국민연금 기준소득월액: 1,000원 미만 절사 후 2026년 상·하한 적용(7월 1일부터 상·하한 변경). */
+export function pensionBase(gross: number, month: string): number {
+  const firstHalf = month <= "2026-06";
+  const min = firstHalf ? 400000 : 410000;
+  const max = firstHalf ? 6370000 : 6590000;
+  return Math.min(Math.max(floor1000(Math.max(0, gross)), min), max);
+}
+
+export interface PayTax {
+  taxType: TaxType;
+  gross: number;
+  employee: number; // 근로자 공제 합계(4대보험 또는 3.3% 원천징수)
+  employer: number; // 사업주 부담 합계(4대보험 + 산재)
+  net: number; // 예상 실수령(세전 − 근로자 공제, 근로소득 소득세 별도)
+  totalCost: number; // 실질 인건비(세전 + 사업주 부담)
+  pension: number; health: number; longTermCare: number; employment: number;
+  employerPension: number; employerHealth: number; employerLongTermCare: number; employerEmployment: number; industrialAccident: number;
+  withholdingIncomeTax: number; withholdingLocalTax: number;
+}
+
+/** 세전 급여액과 직원별 세금·보험 유형으로 2026년 참고 공제·부담액을 계산한다. */
+export function calcTaxAndInsurance(taxType: TaxType, gross: number, month: string): PayTax {
+  const g = Math.max(0, Math.round(gross));
+  const res: PayTax = {
+    taxType, gross: g, employee: 0, employer: 0, net: g, totalCost: g,
+    pension: 0, health: 0, longTermCare: 0, employment: 0,
+    employerPension: 0, employerHealth: 0, employerLongTermCare: 0, employerEmployment: 0, industrialAccident: 0,
+    withholdingIncomeTax: 0, withholdingLocalTax: 0,
+  };
+  if (g <= 0 || taxType === "none") return res;
+  if (taxType === "withholding_33") {
+    // 소득세 3% + 지방소득세(소득세의 10% = 0.3%), 각각 10원 미만 절사(국고금관리법 제47조).
+    const income = floor10(g * 0.03);
+    const local = floor10(income * 0.10);
+    return { ...res, employee: income + local, net: g - income - local, withholdingIncomeTax: income, withholdingLocalTax: local };
+  }
+  // 4대보험 — 4대사회보험 정보연계센터 2026년 모의계산과 같은 10원 미만 절사.
+  const base = pensionBase(g, month);
+  const pension = floor10(base * RATES_2026.pension.employee);
+  const employerPension = floor10(base * RATES_2026.pension.employer);
+  const healthRaw = floor10(g * RATES_2026.health.total * 0.5);
+  const health = Math.min(Math.max(healthRaw, RATES_2026.health.minEmployee), RATES_2026.health.maxEmployee);
+  const employerHealth = health;
+  const longTermCare = floor10(health * RATES_2026.longTermCare.ratio);
+  const employerLongTermCare = longTermCare;
+  const employment = floor10(g * RATES_2026.employment.employee);
+  const employerEmployment = floor10(g * RATES_2026.employment.employerUnemployment) + floor10(g * RATES_2026.employment.employerStability);
+  const industrialAccident = floor10(g * RATES_2026.industrialAccident);
+  const employee = pension + health + longTermCare + employment;
+  const employer = employerPension + employerHealth + employerLongTermCare + employerEmployment + industrialAccident;
+  return { ...res, employee, employer, net: g - employee, totalCost: g + employer, pension, health, longTermCare, employment, employerPension, employerHealth, employerLongTermCare, employerEmployment, industrialAccident };
 }
 
 /** 기간 인건비 추정: 근태가 있으면 근태 기준, 없으면 명부 기준(월급 일할 / 시급×스케줄). */
