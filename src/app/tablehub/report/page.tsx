@@ -7,7 +7,7 @@ import { useTh } from "@th/lib/store";
 import { MonthBars, PageHead } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
 import { channelMix, daysInMonth, monthlySales, pnlRows, salesSplit, storeCompare, summarize } from "@th/lib/finance";
-import { estimateLabor } from "@th/lib/payroll";
+import { estimateLaborWithLedger } from "@th/lib/payroll";
 import { cashOff, missingCloses } from "@th/lib/close";
 import type { Attendance, CashCount, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
@@ -27,7 +27,7 @@ function Report() {
   const stores = STORES.filter((s) => th.storeIds.includes(s.id));
   const ids = stores.map((s) => s.id);
   const txs = th.all<Tx>("tx");
-  const labor = (s: StoreId, f: string, t: string) => estimateLabor(th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), f, t, daysInMonth);
+  const labor = (s: StoreId, f: string, t: string) => estimateLaborWithLedger(txs, s, th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), f, t, daysInMonth);
   const sumOf = (list: StoreId[], f = from, t = to) => summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: f, to: t, storeIds: list, laborByStore: Object.fromEntries(list.map((s) => [s, labor(s, f, t)])) });
   const sum = sumOf(ids);
   const pm = prevMonth(month);
@@ -127,6 +127,8 @@ function Report() {
                 {cash.length === 0 ? <li>현금 시재 기록 없음</li> : <li className={cashBad.length ? "neg" : ""}>현금 시재 {cash.length}회 기록 · 1만원 이상 차액 {cashBad.length}회 · 차액 합계 {cashNet > 0 ? "+" : ""}{won(cashNet)}원</li>}
                 {sum.feeEstimated && <li>배달 수수료 일부는 설정한 수수료율로 추정한 값입니다</li>}
                 {sum.laborEstimated && <li>인건비 일부는 근무표로 추정한 값입니다</li>}
+                {sum.nonOpCount > 0 && <li>비영업 출금 {sum.nonOpCount}건 · {won(sum.nonOpAmount)}원은 영업손익에서 제외했습니다</li>}
+                {sum.fixedSkipped > 0 && <li>장부에 실제 고정비성 지출이 있는 달의 고정비 추정 {won(sum.fixedSkipped)}원은 이중 합산을 막기 위해 더하지 않았습니다</li>}
               </ul>
             </section>
           </>

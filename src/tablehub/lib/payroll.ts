@@ -1,5 +1,5 @@
 // 근태 집계와 급여 참고 계산(순수 함수). 실제 지급 판단은 대표가 한다.
-import type { Attendance, Shift, Staff } from "./types";
+import type { Attendance, Shift, Staff, StoreId, Tx } from "./types";
 
 const H = 3600 * 1000;
 export function workedHours(a: Pick<Attendance, "inAt" | "outAt">): number {
@@ -73,6 +73,32 @@ export function estimateLabor(staff: Staff[], records: Attendance[], shifts: Shi
     if (att.length) { amount += att.reduce((a, r) => a + workedHours(r), 0) * s.wage; continue; }
     const sh = shifts.filter((x) => x.staffId === s.id && x.date >= from && x.date <= to);
     if (sh.length) { estimated = true; amount += sh.reduce((a, x) => a + shiftHours(x), 0) * s.wage; }
+  }
+  return { amount: Math.round(amount), estimated };
+}
+
+/** 그 매장·달의 장부(tx)에 실제 인건비 지출이 있는지(은행 출금의 인건비/급여 포함). */
+export const hasLedgerLaborInMonth = (txs: readonly Tx[], storeId: StoreId, month: string) =>
+  txs.some((t) => t.storeId === storeId && t.type !== "매출" && t.date.startsWith(month) && (t.category || "").includes("인건비"));
+
+/**
+ * 기간 인건비 추정 — 장부에 실제 인건비 지출이 있는 달은 그 달을 건너뛴다(급여 추정치와의 이중 합산 방지).
+ * 나머지 달은 estimateLabor 와 같은 방식으로 계산한다.
+ */
+export function estimateLaborWithLedger(
+  txs: readonly Tx[], storeId: StoreId, staff: Staff[], records: Attendance[], shifts: Shift[], from: string, to: string, daysInMonthOf: (m: string) => number,
+): { amount: number; estimated: boolean } {
+  let amount = 0, estimated = false;
+  for (let d = from; d <= to; ) {
+    const month = d.slice(0, 7), dim = daysInMonthOf(month);
+    const monthEnd = `${month}-${String(dim).padStart(2, "0")}`;
+    const segEnd = monthEnd < to ? monthEnd : to;
+    if (!hasLedgerLaborInMonth(txs, storeId, month)) {
+      const e = estimateLabor(staff, records, shifts, d, segEnd, daysInMonthOf);
+      amount += e.amount; if (e.estimated) estimated = true;
+    }
+    const next = new Date(segEnd + "T00:00:00Z"); next.setUTCDate(next.getUTCDate() + 1);
+    d = next.toISOString().slice(0, 10);
   }
   return { amount: Math.round(amount), estimated };
 }

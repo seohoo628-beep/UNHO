@@ -1,6 +1,7 @@
 // 손익·지표 계산(순수 함수).
 import type { Channel, FixedCost, StoreId, StoreSettings, Tx } from "./types";
 import { DELIVERY_CHANNELS } from "./types";
+import { isSeparatedCategory } from "./bankExpense";
 
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const addDays = (date: string, n: number) => { const d = new Date(date + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); };
@@ -32,11 +33,21 @@ export interface Summary {
   byChannel: Record<string, number>;
   deliverySales: number;
   costRate: number; laborRate: number; feeRate: number; fixedRate: number; profitRate: number;
+  // 비영업으로 분리된 출금(대출원리금/이자·계좌간/내부이체·개인/기타출금·법인카드 결제). 기본은 영업손익에서 뺀다.
+  nonOpCount: number; nonOpAmount: number;
+  // 장부에 실제 임대료·공과금 지출이 있어 더하지 않은 고정비 추정액(이중 합산 방지).
+  fixedSkipped: number;
 }
 
 const FOOD_CATS = ["식자재", "주류", "음료", "원재료"];
 export const isFood = (t: Tx) => t.type === "매입" || FOOD_CATS.some((c) => (t.category || "").includes(c));
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+
+/** 영업손익 밖의 출금(분리 4분류). */
+export const isNonOperatingTx = (t: Pick<Tx, "type" | "category">) => t.type !== "매출" && isSeparatedCategory(t.category || "");
+// 장부에 실제로 적힌 고정비성 지출 분류(은행 출금의 임대료/관리비·공과금/통신/렌탈·세금/4대보험 등).
+const FIXED_LIKE_CAT = /(임대료|월세|관리비|공과금|통신|인터넷|렌탈|리스|보험|전기|가스|수도|세금|4대보험)/;
+export const isFixedLikeExpense = (t: Pick<Tx, "type" | "category">) => t.type !== "매출" && !isNonOperatingTx(t) && FIXED_LIKE_CAT.test(t.category || "");
 
 export interface SummaryInput {
   txs: Tx[];
@@ -44,12 +55,15 @@ export interface SummaryInput {
   from: string; to: string;
   storeIds: StoreId[];
   laborByStore?: Partial<Record<StoreId, { amount: number; estimated: boolean }>>; // 기간 인건비
+  includeNonOperating?: boolean; // true 면 비영업 출금도 비용에 더한다(기본 false = 영업손익에서 제외)
 }
 
 export function summarize(i: SummaryInput): Summary {
   const inRange = i.txs.filter((t) => i.storeIds.includes(t.storeId) && t.date >= i.from && t.date <= i.to);
   const sales = inRange.filter((t) => t.type === "매출");
-  const exp = inRange.filter((t) => t.type !== "매출");
+  const nonOp = inRange.filter(isNonOperatingTx);
+  // 비영업 출금은 기본으로 영업 비용에서 뺀다(대표 확인 후 includeNonOperating 으로 더해 본다).
+  const exp = inRange.filter((t) => t.type !== "매출" && (i.includeNonOperating || !isNonOperatingTx(t)));
   const byChannel: Record<string, number> = {};
   let fee = 0, feeEstimated = false;
   for (const t of sales) {
@@ -62,12 +76,26 @@ export function summarize(i: SummaryInput): Summary {
   const food = exp.filter(isFood).reduce((a, t) => a + t.amount, 0);
   const laborTx = exp.filter((t) => !isFood(t) && (t.category || "").includes("인건비")).reduce((a, t) => a + t.amount, 0);
   const otherExpense = exp.filter((t) => !isFood(t) && !(t.category || "").includes("인건비")).reduce((a, t) => a + t.amount, 0);
-  // 고정비는 월액을 일할 계산한다.
-  let fixed = 0;
-  for (const f of i.fixed.filter((f) => i.storeIds.includes(f.storeId))) {
-    for (let d = i.from; d <= i.to; d = addDays(d, 1)) fixed += f.monthly / daysInMonth(d.slice(0, 7));
+  // 고정비는 월액을 일할 계산한다. 다만 그 매장·그 달에 실제 고정비성 지출(은행 출금의 임대료·관리비·공과금 등)이
+  // 장부에 있으면 그 달의 추정치는 더하지 않는다(같은 돈을 두 번 빼지 않도록). 기간이 그 달의 일부여도 마찬가지다.
+  const monthsInRange = new Set<string>();
+  for (let d = i.from; d <= i.to; d = addDays(d, 1)) monthsInRange.add(d.slice(0, 7));
+  const ledgerFixed = new Set<string>();
+  for (const t of i.txs) {
+    if (i.storeIds.includes(t.storeId) && isFixedLikeExpense(t) && monthsInRange.has(t.date.slice(0, 7))) ledgerFixed.add(`${t.storeId}|${t.date.slice(0, 7)}`);
   }
-  fixed = Math.round(fixed);
+  let fixed = 0, fixedSkipped = 0;
+  for (const f of i.fixed.filter((f) => i.storeIds.includes(f.storeId))) {
+    for (let d = i.from; d <= i.to; ) {
+      const month = d.slice(0, 7), dim = daysInMonth(month);
+      const monthEnd = `${month}-${String(dim).padStart(2, "0")}`;
+      const segEnd = monthEnd < i.to ? monthEnd : i.to;
+      const share = (f.monthly * rangeDays(d, segEnd)) / dim;
+      if (ledgerFixed.has(`${f.storeId}|${month}`)) fixedSkipped += share; else fixed += share;
+      d = addDays(segEnd, 1);
+    }
+  }
+  fixed = Math.round(fixed); fixedSkipped = Math.round(fixedSkipped);
   let labor = laborTx, laborEstimated = false;
   for (const s of i.storeIds) { const l = i.laborByStore?.[s]; if (l) { labor += l.amount; if (l.estimated) laborEstimated = true; } }
   const profit = salesSum - fee - food - labor - fixed - otherExpense;
@@ -75,6 +103,7 @@ export function summarize(i: SummaryInput): Summary {
   return {
     sales: salesSum, salesCount: sales.length, fee, feeEstimated, food, labor, laborEstimated, fixed, otherExpense, profit, byChannel, deliverySales,
     costRate: pct(food, salesSum), laborRate: pct(labor, salesSum), feeRate: pct(fee, deliverySales || salesSum), fixedRate: pct(fixed, salesSum), profitRate: pct(profit, salesSum),
+    nonOpCount: nonOp.length, nonOpAmount: nonOp.reduce((a, t) => a + t.amount, 0), fixedSkipped,
   };
 }
 
@@ -160,7 +189,7 @@ export function pnlRows(s: Summary): PnlRow[] {
     { label: "배달 수수료", amount: -s.fee, rate: r(s.fee), note: s.feeEstimated ? "일부 추정" : undefined },
     { label: "식자재 원가", amount: -s.food, rate: r(s.food) },
     { label: "인건비", amount: -s.labor, rate: r(s.labor), note: s.laborEstimated ? "추정" : undefined },
-    { label: "고정비", amount: -s.fixed, rate: r(s.fixed), note: "월액 일할" },
+    { label: "고정비", amount: -s.fixed, rate: r(s.fixed), note: s.fixedSkipped > 0 ? "실제 지출 있는 달 제외" : "월액 일할" },
     { label: "기타 지출", amount: -s.otherExpense, rate: r(s.otherExpense) },
     { label: "영업이익(추정)", amount: s.profit, rate: r(s.profit), strong: true, note: "세금 미반영" },
   ];

@@ -7,7 +7,7 @@ import { Empty, Field, PageHead, StoreSelect, download, useDefaultStore } from "
 import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { daysInMonth, pnlRows, storeCompare, summarize } from "@th/lib/finance";
-import { estimateLabor } from "@th/lib/payroll";
+import { estimateLaborWithLedger } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
 import type { Attendance, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
@@ -17,8 +17,10 @@ export default function Pnl() {
   const from = `${month}-01`;
   const to = month === th.today.slice(0, 7) ? th.today : `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
   const stores = STORES.filter((s) => th.storeIds.includes(s.id));
-  const labor = (s: StoreId) => estimateLabor(th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), from, to, daysInMonth);
-  const sumOf = (ids: StoreId[]) => summarize({ txs: th.all<Tx>("tx"), fixed: th.all<FixedCost>("fixed"), from, to, storeIds: ids, laborByStore: Object.fromEntries(ids.map((s) => [s, labor(s)])) });
+  const txs = th.all<Tx>("tx");
+  const labor = (s: StoreId) => estimateLaborWithLedger(txs, s, th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), from, to, daysInMonth);
+  const sumOf = (ids: StoreId[]) => summarize({ txs, fixed: th.all<FixedCost>("fixed"), from, to, storeIds: ids, laborByStore: Object.fromEntries(ids.map((s) => [s, labor(s)])) });
+  const total = sumOf(stores.map((s) => s.id));
   const cols = [...stores.map((s) => ({ name: s.name, rows: pnlRows(sumOf([s.id])) })), ...(stores.length > 1 ? [{ name: "합계", rows: pnlRows(sumOf(stores.map((s) => s.id))) }] : [])];
   const cmp = storeCompare(stores.map((s) => ({ storeId: s.id, sum: sumOf([s.id]) })));
   const cmpCols = [{ key: "sales", label: "매출", fmt: (r: (typeof cmp)[number]) => r.sales.toLocaleString("ko-KR") }, { key: "costRate", label: "원가율", fmt: (r: (typeof cmp)[number]) => `${r.costRate}%` }, { key: "laborRate", label: "인건비율", fmt: (r: (typeof cmp)[number]) => `${r.laborRate}%` }, { key: "profitRate", label: "이익률", fmt: (r: (typeof cmp)[number]) => `${r.profitRate}%` }];
@@ -109,7 +111,9 @@ export default function Pnl() {
             </tbody>
           </table>
         </div>
-        <p className="th-small th-muted" style={{ marginTop: 10 }}>인건비는 근태 기록 기준이며, 근태가 없는 시급 직원은 근무표로 추정합니다. 장부에 「인건비」로 등록한 지출도 더합니다. 세금과 등록하지 않은 비용은 빠져 있습니다.</p>
+        <p className="th-small th-muted" style={{ marginTop: 10 }}>인건비는 근태 기록 기준이며, 근태가 없는 시급 직원은 근무표로 추정합니다. 장부에 「인건비」로 등록한 지출도 더합니다(장부에 실제 인건비 지출이 있는 달은 급여 추정치를 더하지 않습니다). 세금과 등록하지 않은 비용은 빠져 있습니다.</p>
+        {total.nonOpCount > 0 && <p className="th-small th-muted" style={{ marginTop: 6 }}>비영업 출금(대출원리금·이자, 계좌간·내부이체, 개인·기타출금, 법인카드 결제) {total.nonOpCount}건 · {total.nonOpAmount.toLocaleString("ko-KR")}원은 영업손익에서 제외했습니다.</p>}
+        {total.fixedSkipped > 0 && <p className="th-small th-muted" style={{ marginTop: 6 }}>장부에 실제 임대료·관리비·공과금 지출이 있는 달은 고정비 추정치 {total.fixedSkipped.toLocaleString("ko-KR")}원을 더하지 않았습니다(이중 합산 방지).</p>}
       </div>
 
       <div className="th-card">

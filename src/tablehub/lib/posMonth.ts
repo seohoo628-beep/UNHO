@@ -2,8 +2,8 @@
 // 일별 매출(tx)과는 다른 kind 로 따로 저장한다. 매출 합계(summarize 등)는 tx 만 더하므로
 // 같은 달의 일자별 장부가 이미 있어도 두 번 합산되지 않는다.
 import type { Grid } from "./importer";
-import type { MonthPoint, Summary } from "./finance";
-import type { PosMonth, StoreId } from "./types";
+import { addDays, daysInMonth, type MonthPoint, type Summary } from "./finance";
+import type { PosMonth, StoreId, Tx } from "./types";
 
 export const POSMONTH_SOURCE = "firstpos" as const;
 export const POSMONTH_SOURCE_LABEL = "FirstPOS 월별종합";
@@ -394,6 +394,49 @@ export function posSalesSplit(t: Pick<PosMonthTotals, "net" | "channel" | "payme
     delivery: t.channel.delivery,
     pay: { 카드: t.payment.card, 현금: t.payment.cash + t.payment.cashReceipt, 배달앱: 0, 기타: t.payment.other },
   };
+}
+
+// ── «일»·«주» 기간의 일별 POS 미연동 감지 ──────────────────────────
+// posmonth 는 월 합계만 있다. 일·주 기간에 장부(tx) 매출이 POS 월 합계를 일할한 기대치에 크게 못 미치면
+// (예: 12월 4,875만 원인 매장의 한 주 장부 매출이 156만 원뿐) 일별 매출이 POS 와 아직 연동되지 않은 것으로 본다.
+export interface PosDailyCoverage {
+  months: string[]; // 기간에 걸친 달 중 POS 월별 기록이 있는 달(YYYY-MM)
+  posNet: number; // 그 달들의 POS 실매출 합(월 합계)
+  expected: number; // 기간 일수(오늘까지)만큼 일할한 기대 매출
+  actual: number; // 같은 매장의 기간 장부(tx) 매출
+  ratio: number; // actual ÷ expected (%)
+  gap: boolean; // 장부 매출이 기대치의 40% 미만 → 일별 POS 미연동
+}
+/** 장부 매출이 POS 기대치의 이 비율 미만이면 일별 POS 미연동으로 본다. */
+export const POS_DAILY_COVERAGE_GAP = 0.4;
+
+export function posDailyCoverage(
+  records: readonly PosMonth[], storeIds: readonly StoreId[], from: string, to: string, today: string, txs: readonly Tx[],
+): PosDailyCoverage | null {
+  const end = to < today ? to : today;
+  if (from > end) return null;
+  const daysByMonth = new Map<string, number>();
+  for (let d = from; d <= end; d = addDays(d, 1)) {
+    const m = d.slice(0, 7);
+    daysByMonth.set(m, (daysByMonth.get(m) ?? 0) + 1);
+  }
+  const months: string[] = [];
+  let posNet = 0, expected = 0, actual = 0;
+  for (const [month, days] of daysByMonth) {
+    const recs = records.filter((r) => storeIds.includes(r.storeId) && r.month === month && r.net > 0);
+    if (!recs.length) continue;
+    months.push(month);
+    const dim = daysInMonth(month);
+    for (const r of recs) {
+      posNet += r.net;
+      expected += (r.net * days) / dim;
+      actual += txs.filter((t) => t.type === "매출" && t.storeId === r.storeId && t.date >= from && t.date <= end).reduce((a, t) => a + t.amount, 0);
+    }
+  }
+  if (!months.length || !(expected > 0)) return null;
+  expected = Math.round(expected);
+  const ratio = Math.round((actual / expected) * 1000) / 10;
+  return { months: months.sort(), posNet, expected, actual, ratio, gap: actual < expected * POS_DAILY_COVERAGE_GAP };
 }
 
 /** 월별 매출 추이: POS 월별 원본이 있는 달은 tx 합계 대신 POS 실매출로 바꾼다(더하지 않음). diff 도 다시 계산한다. */
