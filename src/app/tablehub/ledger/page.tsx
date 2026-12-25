@@ -5,12 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
+import { PosMonthStrip } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, won, type Period } from "@th/lib/finance";
+import { posPeriodTotals, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
-import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type Ingredient, type StoreId, type Tx, type TxItem } from "@th/lib/types";
+import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type Ingredient, type PosMonth, type StoreId, type Tx, type TxItem } from "@th/lib/types";
 import { thAiText, thReadReceipt, thReadSalesReceipt, thSavePhoto } from "@th/server/actions";
 import { CLOSE_HALL, CASH_ALERT, buildCashCount, buildCloseTxs, cashCountId, closeAmountsOf, closeKey, closeTotals, isCloseTx, RECEIPT_SALES_MEMO, type CloseAmounts } from "@th/lib/close";
 import { salesAmounts, salesCheck } from "@th/lib/receiptSales";
@@ -36,6 +38,11 @@ function Ledger() {
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
   const shown = txs.filter((t) => filter === "전체" || (filter === "매출" ? t.type === "매출" : t.type !== "매출")).sort((a, b) => (b.date + (b.time ?? "")).localeCompare(a.date + (a.time ?? "")));
   const sum = summarize({ txs: th.all<Tx>("tx"), fixed: [], from, to, storeIds: th.storeIds });
+  // 월·년 기간에 POS 월별 원본(posmonth)이 있으면 「조회 매출」은 tx 에 더하지 않고 POS 실매출을 바로 쓴다.
+  const posRecords = th.of<PosMonth>("posmonth");
+  const posKind: PosPeriodKind | null = period === "월" || period === "년" ? period : null;
+  const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, th.today) : null;
+  const view = pos ? withPosSales(sum, pos.net) : sum;
   const pending = th.of<Tx>("tx").filter((t) => t.type === "매출" && t.settle && t.settleDate && t.settleDate >= th.today).reduce((a, t) => a + (t.settle ?? 0), 0);
 
   function exportCsv() {
@@ -46,6 +53,7 @@ function Ledger() {
   return (
     <>
       <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="매출은 영수증 사진 한 장, 매입·지출은 영수증·은행내역·직접 입력으로 끝냅니다." />
+      <PosMonthStrip />
       <ReceiptHero
         tab={heroTab} onTab={setHeroTab} storeLabel={storeName(heroStore)}
         onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")}
@@ -67,7 +75,7 @@ function Ledger() {
       <button className="th-fab" onClick={() => setModal("close")} aria-label="일 매출 마감 입력">일 매출 마감</button>
 
       <div className="th-grid c4">
-        <Kpi label="조회 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={`${sum.salesCount}건`} />
+        <Kpi label="조회 매출" badge={pos ? <span className="th-tag">POS 원본 반영</span> : undefined} value={view.sales.toLocaleString("ko-KR")} unit="원" sub={pos ? `${pos.count.toLocaleString("ko-KR")}건 · ${pos.label} POS 월별종합` : `${sum.salesCount}건`} />
         <Kpi label="매입·지출" value={(sum.food + sum.otherExpense + sum.labor).toLocaleString("ko-KR")} unit="원" sub={`식자재 원가율 ${sum.costRate}%`} />
         <Kpi label="배달 수수료" value={sum.fee.toLocaleString("ko-KR")} unit="원" sub={`배달 매출 ${sum.deliverySales.toLocaleString("ko-KR")}원의 ${sum.feeRate}%`} />
         <Kpi label="정산 예정액" value={pending.toLocaleString("ko-KR")} unit="원" sub="오늘 이후 입금 예정 배달앱 정산" />
@@ -113,7 +121,7 @@ function Ledger() {
           </div>
           </>
         )}
-        <p className="th-small th-muted" style={{ marginTop: 10 }}>{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
+        <p className="th-small th-muted" style={{ marginTop: 10 }}>{pos ? `${pos.label} POS 실매출은 위 「조회 매출」에 반영 · 아래 목록은 일별 장부 기록입니다 · ` : ""}{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
       </div>
 
       {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "tx-purchase", "menusale"]} />}

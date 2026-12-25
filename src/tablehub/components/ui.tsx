@@ -37,11 +37,11 @@ export function Delta({ v, bad = "down" }: { v: number | null; bad?: "up" | "dow
   return <span className={good ? "th-pos" : "th-neg"}>직전 대비 {v > 0 ? "▲ +" : v < 0 ? "▼ " : ""}{v}%</span>;
 }
 
-export function Kpi({ label, value, unit, sub, tone, icon, lead, spark }: { label: string; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg"; icon?: React.ReactNode; lead?: boolean; spark?: number[] }) {
+export function Kpi({ label, badge, value, unit, sub, tone, icon, lead, spark }: { label: string; badge?: React.ReactNode; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg"; icon?: React.ReactNode; lead?: boolean; spark?: number[] }) {
   return (
     <div className={`th-card th-kpi${lead ? " lead" : ""}`}>
       {icon && <span className="ico" aria-hidden="true">{icon}</span>}
-      <div className="lbl">{label}</div>
+      <div className="lbl">{label}{badge && <span className="th-kpibadge">{badge}</span>}</div>
       <div className={`val${tone ? ` th-${tone}` : ""}`}>{value}{unit && <small>{unit}</small>}</div>
       {sub && <div className="sub">{sub}</div>}
       {spark && <Spark data={spark} label={`${label} 최근 7일 추이`} />}

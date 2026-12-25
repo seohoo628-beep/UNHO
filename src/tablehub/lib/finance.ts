@@ -91,17 +91,36 @@ export function dailySales(txs: Tx[], storeIds: StoreId[], from: string, to: str
   return out;
 }
 
-export interface TargetStatus { target: number; actual: number; rate: number; monthTarget: number; monthActual: number; monthRate: number; forecast: number }
-/** 일 목표 달성률과 월 누적·월말 예상치. */
-export function targetStatus(txs: Tx[], storeId: StoreId, date: string, dailyTarget: number): TargetStatus {
+export interface PosMonthPace { net: number; businessDays: number }
+/**
+ * POS 월별 종합(posmonth)으로 월말 매출을 예상한다. POS 엑셀은 보통 어제까지를 담으므로
+ * 지난 (day-1)일 동안의 영업 비율(businessDays ÷ (day-1))로 남은 날의 영업일수를 구해, 영업일 평균에 곱한다.
+ * 1일에는 예상하지 않는다(null).
+ */
+export function posPaceForecast(net: number, businessDays: number, day: number, dim: number): number | null {
+  if (day <= 1 || !(net > 0)) return null;
+  const covered = day - 1;
+  const bd = businessDays > 0 ? businessDays : covered;
+  const remainBd = Math.max(0, Math.round(((dim - covered) * bd) / covered));
+  return Math.round(net + (net / bd) * remainBd);
+}
+
+export interface TargetStatus { target: number; actual: number; rate: number; monthTarget: number; monthActual: number; monthRate: number; forecast: number; source?: "tx" | "pos" }
+/** 일 목표 달성률과 월 누적·월말 예상치. posMonth 가 있으면 월 누적·월말 예상은 POS 원본 실매출 기준으로 낸다. */
+export function targetStatus(txs: Tx[], storeId: StoreId, date: string, dailyTarget: number, posMonth?: PosMonthPace | null): TargetStatus {
   const month = date.slice(0, 7);
   const dim = daysInMonth(month);
   const day = Number(date.slice(8, 10));
   const sales = txs.filter((t) => t.storeId === storeId && t.type === "매출");
   const actual = sales.filter((t) => t.date === date).reduce((a, t) => a + t.amount, 0);
-  const monthActual = sales.filter((t) => t.date.startsWith(month) && t.date <= date).reduce((a, t) => a + t.amount, 0);
   const monthTarget = dailyTarget * dim;
-  return { target: dailyTarget, actual, rate: pct(actual, dailyTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast: Math.round((monthActual / day) * dim) };
+  if (posMonth && posMonth.net > 0) {
+    const monthActual = posMonth.net;
+    const forecast = posPaceForecast(monthActual, posMonth.businessDays, day, dim) ?? 0;
+    return { target: dailyTarget, actual, rate: pct(actual, dailyTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast, source: "pos" };
+  }
+  const monthActual = sales.filter((t) => t.date.startsWith(month) && t.date <= date).reduce((a, t) => a + t.amount, 0);
+  return { target: dailyTarget, actual, rate: pct(actual, dailyTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast: Math.round((monthActual / day) * dim), source: "tx" };
 }
 
 export interface Alert { storeId: StoreId; level: "warn" | "info"; text: string }

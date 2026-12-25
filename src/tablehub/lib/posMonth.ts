@@ -2,6 +2,7 @@
 // 일별 매출(tx)과는 다른 kind 로 따로 저장한다. 매출 합계(summarize 등)는 tx 만 더하므로
 // 같은 달의 일자별 장부가 이미 있어도 두 번 합산되지 않는다.
 import type { Grid } from "./importer";
+import type { MonthPoint, Summary } from "./finance";
 import type { PosMonth, StoreId } from "./types";
 
 export const POSMONTH_SOURCE = "firstpos" as const;
@@ -293,4 +294,117 @@ export function posMonthBoard(records: readonly PosMonth[], today: string, yearP
     gapCount: [...gaps.values()].reduce((a, g) => a + g.count, 0),
     gapMonths: filled.filter((r) => r.gap).map((r) => r.month),
   };
+}
+
+// ── 대시보드·매입·매출의 기간(월·년) 매출에 POS 원본 반영 ──────────────────
+// 기간 매출 KPI 는 posmonth(원본)가 있으면 그 값을 쓰고, tx 와는 절대 더하지 않는다(이중 합산 금지).
+export type PosPeriodKind = "월" | "년";
+
+export interface PosPeriodTotals extends PosMonthTotals {
+  label: string; // '2026년 12월' · '2026년'
+  months: number; // 기록이 있는 달 수
+  prevNet: number | null; // 전월(월 모드)·전년(년 모드) POS 실매출. 없으면 null
+  diff: number | null; // 전월·전년 대비 증감률(%). 기준이 없으면 null
+}
+
+const shiftMonth = (month: string, n: number): string => {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
+};
+
+/** 직전 기간의 기준일(월 모드 → 전월 1일, 년 모드 → 전년 1월 1일). */
+export function previousPeriodBase(period: PosPeriodKind, base: string): string {
+  if (period === "월") return `${shiftMonth(base.slice(0, 7), -1)}-01`;
+  return `${Number(base.slice(0, 4)) - 1}${base.slice(4)}`;
+}
+
+/** 기간 안의 달·매장 기록을 달마다 합쳐 하나의 초안으로 만든다(여러 매장이면 같은 달을 더한다). */
+function aggregateMonths(records: readonly PosMonth[], storeIds: readonly StoreId[], fromMonth: string, toMonth: string): { totals: PosMonthTotals; months: number } | null {
+  const by = new Map<string, PosMonthDraft>();
+  for (const r of records) {
+    if (!storeIds.includes(r.storeId) || r.month < fromMonth || r.month > toMonth || !(r.net > 0)) continue;
+    const d = by.get(r.month) ?? { month: r.month, businessDays: 0, gross: 0, discount: 0, net: 0, count: 0, avgTicket: 0, supply: 0, vat: 0, payment: blankPay(), channel: blankChannel() };
+    d.businessDays += r.businessDays; d.gross += r.gross; d.discount += r.discount; d.net += r.net; d.count += r.count;
+    d.supply += r.supply; d.vat += r.vat;
+    d.payment = {
+      total: d.payment.total + r.payment.total, cash: d.payment.cash + r.payment.cash, cashReceipt: d.payment.cashReceipt + r.payment.cashReceipt,
+      card: d.payment.card + r.payment.card, other: d.payment.other + r.payment.other,
+    };
+    d.channel = { hall: d.channel.hall + r.channel.hall, takeout: d.channel.takeout + r.channel.takeout, delivery: d.channel.delivery + r.channel.delivery };
+    by.set(r.month, d);
+  }
+  if (!by.size) return null;
+  const list = [...by.values()].sort((a, b) => a.month.localeCompare(b.month));
+  return { totals: posMonthTotals(list), months: list.length };
+}
+
+/**
+ * 대시보드 «월»·«년» 기간의 POS 원본 합계. 그 기간의 posmonth 기록이 없으면 null.
+ * 월이면 그 달, 년이면 그 해 기록(오늘까지)을 모두 더한다. tx 는 보지 않는다.
+ */
+export function posPeriodTotals(records: readonly PosMonth[], storeIds: readonly StoreId[], period: PosPeriodKind, base: string): PosPeriodTotals | null {
+  const month = base.slice(0, 7), year = base.slice(0, 4);
+  const from = period === "월" ? month : `${year}-01`;
+  const to = period === "월" ? month : `${year}-12`;
+  const cur = aggregateMonths(records, storeIds, from, to);
+  if (!cur) return null;
+  const prevBase = previousPeriodBase(period, base);
+  const prevFrom = period === "월" ? prevBase.slice(0, 7) : `${prevBase.slice(0, 4)}-01`;
+  const prevTo = period === "월" ? prevFrom : `${prevBase.slice(0, 4)}-12`;
+  const prev = aggregateMonths(records, storeIds, prevFrom, prevTo);
+  const prevNet = prev ? prev.totals.net : null;
+  return {
+    ...cur.totals,
+    label: period === "월" ? `${year}년 ${Number(month.slice(5))}월` : `${year}년`,
+    months: cur.months,
+    prevNet,
+    diff: prevNet != null ? changePct(cur.totals.net, prevNet) : null,
+  };
+}
+
+/**
+ * 기간 요약(Summary)의 매출을 POS 원본 실매출로 바꾼 사본. 비용(원가·인건비·고정비·기타)은 장부 값 그대로 두고,
+ * 이익과 비율만 새 매출에 맞춰 다시 계산한다. tx 매출에 POS 를 더하지 않는다.
+ */
+export function withPosSales(s: Summary, net: number): Summary {
+  if (!(net > 0)) return s;
+  const p = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+  const profit = net - (s.sales - s.profit);
+  return {
+    ...s, sales: net, profit,
+    costRate: p(s.food, net), laborRate: p(s.labor, net), fixedRate: p(s.fixed, net),
+    feeRate: p(s.fee, s.deliverySales || net), profitRate: p(profit, net),
+  };
+}
+
+/** POS 기간 합계의 채널(일반·포장·배달)을 대시보드 «채널별 매출» 막대 모양으로 바꾼다. */
+export function posChannelList(t: Pick<PosMonthTotals, "net" | "channel">): { channel: string; amount: number; share: number }[] {
+  const rows: [string, number][] = [["홀", t.channel.hall], ["포장", t.channel.takeout], ["배달", t.channel.delivery]];
+  const total = rows.reduce((a, [, v]) => a + v, 0) || t.net;
+  return rows.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([channel, amount]) => ({ channel, amount, share: total > 0 ? Math.round((amount / total) * 1000) / 10 : 0 }));
+}
+
+export interface PosSalesSplit { total: number; hall: number; delivery: number; pay: { 카드: number; 현금: number; 배달앱: number; 기타: number } }
+/** POS 기간 합계의 채널·결제수단을 대시보드 «홀·배달, 결제수단» 카드 모양으로 바꾼다. */
+export function posSalesSplit(t: Pick<PosMonthTotals, "net" | "channel" | "payment">): PosSalesSplit {
+  return {
+    total: t.net,
+    hall: t.channel.hall + t.channel.takeout,
+    delivery: t.channel.delivery,
+    pay: { 카드: t.payment.card, 현금: t.payment.cash + t.payment.cashReceipt, 배달앱: 0, 기타: t.payment.other },
+  };
+}
+
+/** 월별 매출 추이: POS 월별 원본이 있는 달은 tx 합계 대신 POS 실매출로 바꾼다(더하지 않음). diff 도 다시 계산한다. */
+export type PosMonthPoint = MonthPoint & { pos?: boolean };
+export function monthlySalesWithPos(months: readonly MonthPoint[], records: readonly PosMonth[], storeIds: readonly StoreId[]): PosMonthPoint[] {
+  const by = new Map<string, number>();
+  for (const r of records) {
+    if (!storeIds.includes(r.storeId) || !(r.net > 0)) continue;
+    by.set(r.month, (by.get(r.month) ?? 0) + r.net);
+  }
+  const out: PosMonthPoint[] = months.map((m) => (by.has(m.month) ? { ...m, sales: by.get(m.month)!, pos: true } : { ...m, pos: false }));
+  out.forEach((o, i) => { o.diff = i > 0 && out[i - 1].sales > 0 ? changePct(o.sales, out[i - 1].sales) : null; });
+  return out;
 }
