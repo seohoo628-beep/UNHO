@@ -32,6 +32,14 @@ export default function Analysis() {
   const hourPeak = Math.max(1, ...hs.hours.map((h) => h.total));
   const top3 = [...hs.hours].sort((a, b) => b.total - a.total).slice(0, 3).filter((h) => h.total > 0);
   const perStore = stores.map((s) => ({ s, d: weekdaySales(txs, [s.id], from, to) }));
+  // 매장별 매출 구성: 기간 비중과 주별 누적(7일 단위, 최근 주가 오른쪽).
+  const salesOf = (id: string, f: string, t: string) => txs.filter((x) => x.type === "매출" && x.storeId === id && x.date >= f && x.date <= t).reduce((a, x) => a + x.amount, 0);
+  const mixTotal = stores.map((s) => ({ s, v: salesOf(s.id, from, to) }));
+  const mixSum = mixTotal.reduce((a, x) => a + x.v, 0);
+  const weeks = Array.from({ length: Math.ceil(Number(range) / 7) }, (_, i) => { const wt = addDays(to, -7 * i), wf = addDays(wt, -6); return { label: `${Number(wf.slice(5, 7))}/${Number(wf.slice(8))}`, parts: stores.map((s) => ({ s, v: salesOf(s.id, wf, wt) })) }; }).reverse()
+    .filter((w, i, all) => all.slice(0, i + 1).some((x) => x.parts.some((p) => p.v > 0)));
+  const weekPeak = Math.max(1, ...weeks.map((w) => w.parts.reduce((a, p) => a + p.v, 0)));
+  const pctOf = (v: number) => (mixSum ? Math.round((v / mixSum) * 1000) / 10 : 0);
 
   const counts = th.all<CashCount>("cashcount").filter((c) => ids.includes(c.storeId) && c.date >= from && c.date <= th.today).sort((a, b) => b.date.localeCompare(a.date));
   const byStore = cashSummary(counts, (c) => c.storeId);
@@ -46,6 +54,23 @@ export default function Analysis() {
 
       {tab === "요일·시간대" && (
         <>
+          {stores.length > 1 && mixSum > 0 && (
+            <div className="th-card th-mix">
+              <div className="th-cardhead"><div><h2>매장별 매출 구성</h2><div className="th-muted th-small">기간 합계 {man(mixSum)}원 · 막대 하나가 7일</div></div></div>
+              <div className="th-mixbar" role="img" aria-label="매장별 매출 비중">{mixTotal.filter((x) => x.v > 0).map((x) => <i key={x.s.id} className={`sc-${x.s.id}`} style={{ width: `${pctOf(x.v)}%` }} />)}</div>
+              <div className="th-mixleg">{mixTotal.map((x) => <div key={x.s.id}><span><i className={`th-sdot sc-${x.s.id}`} />{x.s.name}</span><b>{man(x.v)}원</b><em>{pctOf(x.v)}%</em></div>)}</div>
+              <div className="th-weekcols">
+                {weeks.map((w) => { const tot = w.parts.reduce((a, p) => a + p.v, 0); return (
+                  <div key={w.label} title={`${w.label}부터 7일 · ${man(tot)}원`}>
+                    <span className="v">{tot ? man(tot) : ""}</span>
+                    <span className="col" style={{ height: `${(tot / weekPeak) * 100}%` }}>{w.parts.filter((p) => p.v > 0).map((p) => <i key={p.s.id} className={`sc-${p.s.id}`} style={{ flexGrow: p.v }} />)}</span>
+                    <span className="k">{w.label}</span>
+                  </div>
+                ); })}
+              </div>
+            </div>
+          )}
+
           <div className="th-grid c2">
             <div className="th-card">
               <div className="th-cardhead"><div><h2>요일별 평균 매출</h2><div className="th-muted th-small">매출 기록이 있는 날만 평균에 넣습니다</div></div></div>
@@ -97,7 +122,7 @@ export default function Analysis() {
                     {perStore.map(({ s, d }) => {
                       const on = d.filter((x) => x.days > 0);
                       const hi = on.length ? Math.max(...on.map((x) => x.avg)) : -1, lo = on.length > 1 ? Math.min(...on.map((x) => x.avg)) : -1;
-                      return <tr key={s.id}><td className="th-strong">{s.name}</td>{d.map((x) => <td key={x.dow} className={`num ${x.days && x.avg === hi ? "th-strong" : ""} ${x.days && x.avg === lo && lo !== hi ? "th-neg" : ""}`}>{x.days ? man(x.avg) : <span className="th-muted">—</span>}</td>)}</tr>;
+                      return <tr key={s.id}><td className="th-strong"><i className={`th-sdot sc-${s.id}`} />{s.name}</td>{d.map((x) => <td key={x.dow} className={`num ${x.days && x.avg === hi ? "th-strong" : ""} ${x.days && x.avg === lo && lo !== hi ? "th-neg" : ""}`}>{x.days ? man(x.avg) : <span className="th-muted">—</span>}</td>)}</tr>;
                     })}
                   </tbody>
                 </table>
@@ -113,7 +138,7 @@ export default function Analysis() {
         ) : (
           <>
             <div className="th-grid c2">
-              {[{ title: "매장별", rows: byStore, name: (k: string) => storeName(k as never) }, { title: "기록자별", rows: byWho, name: (k: string) => k }].map((g) => (
+              {[{ title: "매장별", rows: byStore, name: (k: string) => <><i className={`th-sdot sc-${k}`} />{storeName(k as never)}</> }, { title: "기록자별", rows: byWho, name: (k: string) => <>{k}</> }].map((g) => (
                 <div className="th-card" key={g.title}>
                   <div className="th-cardhead"><h2>{g.title}</h2><span className="th-muted th-small">1만원 이상 차액이 많은 순</span></div>
                   <div className="th-tablewrap">
