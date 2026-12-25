@@ -12,6 +12,7 @@ import { RESV_TEMPLATE, STORE_IDS, storeName } from "../lib/stores";
 import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
 import { coordsFromMapUrl } from "../lib/distance";
 import { todayKst, addDays } from "../lib/finance";
+import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
@@ -217,6 +218,29 @@ export async function thReadReceipt(dataUrl: string): Promise<Res<ReceiptRead>> 
       [file,
        { type: "text", text: '형식: {"vendor":"거래처명","date":"YYYY-MM-DD","total":합계,"supply":공급가,"vat":세액,"items":[{"name":"품목","qty":수량,"unit":"단위","unitPrice":단가,"amount":금액}],"unsure":["흐리거나 추정한 필드명"]} 금액은 원 단위 정수.' }]);
     return { ok: true, data: { vendor: data.vendor || "", date: /^\d{4}-\d{2}-\d{2}$/.test(data.date || "") ? data.date : "", total: Number(data.total) || 0, supply: Number(data.supply) || 0, vat: Number(data.vat) || 0, items: Array.isArray(data.items) ? data.items.slice(0, 80) : [], unsure: Array.isArray(data.unsure) ? data.unsure : [] } };
+  } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
+}
+
+// 매출 영수증 사진 프롬프트 — 대운목장&구도로통닭 포스 영수증(실물 사진·카톡 캡처)을 기준으로 적는다.
+const SALES_RECEIPT_SYSTEM = [
+  "한국 식당의 매출 영수증(포스 영수증)·일매출 정산서·마감표 사진을 읽어 JSON만 출력한다.",
+  "대운목장&구도로통닭 포스 영수증은 이런 형식이다: [영수증]-고객용 / [매장명] 대운목장(주)주당의비결/715-87-03094 / [주소] 서울 강남구 논현로152길 7 (신사동) 1층 / [대표자] 최운호 [TEL] 02-6052-5424 / [매출일] 2026-09-28 20:39:30 / [영수증] 20260928-01-0011 / [테이블] 매장1-R12 / 상품명·단가·수량·금액 / 합계 금액 207,000 / 부가세 과세물품가액 188,181 / 부 가 세 18,819 / 받을 금액 207,000 / 받은 금액 207,000 / [현  금] 207,000 / *** 현금영수증(단순결제)[1] *** / 결제금액 : 207,000.",
+  "규칙: 1) 사진 한 장에 영수증이 여러 장 찍혀 있으면 모든 영수증의 금액을 합산하고 count에 장수를 적는다. 2) total = 실제 받은 금액(받을 금액·결제금액, 할인 후 금액). 3) discount = 할인·쿠폰·에누리·D/C 합계, 없으면 0. 4) card = 카드·신용카드 결제 금액, cash = 현금 결제 금액([현금] 줄·현금영수증 발급 건), other = 계좌이체·간편결제·상품권·포인트 등 나머지. 5) 일매출 정산서·마감표면 카드·현금·할인 칸을 그대로 읽는다. 6) date = [매출일]·[결제일] 또는 정산서 날짜(YYYY-MM-DD). 연도가 없으면 unsure에 date를 적는다. 7) 상품명·메뉴·수량·단가는 쓰지 않는다. 보이지 않는 값은 지어내지 말고 0 또는 빈 문자열로 두며 unsure에 필드명을 적는다.",
+].join(" ");
+const SALES_RECEIPT_ASK = '형식: {"date":"YYYY-MM-DD","total":0,"card":0,"cash":0,"other":0,"discount":0,"count":1,"vendor":"","unsure":["흐리거나 추정한 필드명"]} 금액은 원 단위 정수.';
+
+/** 매출 영수증·일매출 정산서 사진을 읽는다. 확실하지 않은 칸은 unsure에 필드명을 담는다. */
+export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesReceiptRead>> {
+  try {
+    await requireLive();
+    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
+    if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
+    if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 4MB 이하로 올려 주세요.");
+    const file = m[1] === "application/pdf"
+      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
+      : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+    const data = await askJson<unknown>(SALES_RECEIPT_SYSTEM, [file, { type: "text", text: SALES_RECEIPT_ASK }]);
+    return { ok: true, data: normalizeSalesReceipt(data) };
   } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
 }
 

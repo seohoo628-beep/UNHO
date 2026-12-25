@@ -5,6 +5,7 @@ export const CLOSE_HALL: Channel[] = ["홀", "포장"];
 export const CLOSE_PAYS = ["카드", "현금", "기타"] as const; // 기타 = 계좌이체·간편결제 등
 export type ClosePay = (typeof CLOSE_PAYS)[number];
 export const CLOSE_MEMO = "일 마감 입력";
+export const RECEIPT_SALES_MEMO = "영수증 사진 입력";
 
 /** 칸마다 정해진 id 를 쓰므로 같은 날짜를 다시 저장하면 덮어쓴다. */
 export const closeId = (storeId: StoreId, date: string, channel: Channel, pay: string) => `close-${storeId}-${date}-${channel}-${pay}`;
@@ -30,8 +31,9 @@ export function closeTotals(a: CloseAmounts): CloseTotals {
   return t;
 }
 
-/** 저장할 기록과, 금액이 0 이 되어 지워야 할 id 를 돌려준다. */
-export function buildCloseTxs(storeId: StoreId, date: string, a: CloseAmounts, feeRates: Partial<Record<Channel, number>>): { save: Tx[]; removeIds: string[] } {
+export interface CloseTxOptions { memo?: string; discount?: number; photo?: string }
+/** 저장할 기록과, 금액이 0 이 되어 지워야 할 id 를 돌려준다. 옵션은 영수증 사진 입력에서만 붙인다(할인·증빙·메모). */
+export function buildCloseTxs(storeId: StoreId, date: string, a: CloseAmounts, feeRates: Partial<Record<Channel, number>>, opts: CloseTxOptions = {}): { save: Tx[]; removeIds: string[] } {
   const save: Tx[] = [], removeIds: string[] = [];
   for (const { channel, pay } of closeCells()) {
     const id = closeId(storeId, date, channel, pay);
@@ -39,7 +41,12 @@ export function buildCloseTxs(storeId: StoreId, date: string, a: CloseAmounts, f
     if (!amount) { removeIds.push(id); continue; }
     const delivery = DELIVERY_CHANNELS.includes(channel);
     const fee = delivery ? Math.round((amount * (feeRates[channel] ?? 0)) / 100) : 0;
-    save.push({ id, kind: "tx", storeId, date, type: "매출", channel, pay, category: delivery ? "배달 매출" : "매장 매출", amount, fee: fee || undefined, feeEstimated: fee > 0 || undefined, settle: fee ? amount - fee : undefined, memo: CLOSE_MEMO } as Tx);
+    save.push({ id, kind: "tx", storeId, date, type: "매출", channel, pay, category: delivery ? "배달 매출" : "매장 매출", amount, fee: fee || undefined, feeEstimated: fee > 0 || undefined, settle: fee ? amount - fee : undefined, memo: opts.memo ?? CLOSE_MEMO } as Tx);
+  }
+  // 할인·증빙 사진은 첫 기록에만 남긴다(금액 합계에는 영향 없음).
+  if (save.length) {
+    if (opts.discount && opts.discount > 0) save[0].discount = Math.round(opts.discount);
+    if (opts.photo) save[0].photo = opts.photo;
   }
   return { save, removeIds };
 }
