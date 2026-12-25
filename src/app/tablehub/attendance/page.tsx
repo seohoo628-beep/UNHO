@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Modal, PageHead, Seg, StoreSelect, useDefaultStore } from "@th/components/ui";
-import { STORE_IDS, storeName } from "@th/lib/stores";
+import { storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
 import { judge, shiftHours, weekStart, workedHours } from "@th/lib/payroll";
 import type { Attendance, Shift, Staff, StoreId } from "@th/lib/types";
@@ -21,7 +21,7 @@ function AttendanceInner() {
   const qr = qs.get("qr") ?? "";
   const qsStore = qs.get("store") as StoreId | null;
   const def = useDefaultStore();
-  const [storeId, setStoreId] = useState<StoreId>(qsStore && STORE_IDS.includes(qsStore) ? qsStore : def);
+  const [storeId, setStoreId] = useState<StoreId>(qsStore && th.stores.includes(qsStore) ? qsStore : def);
   const [agree, setAgree] = useState(!!qr);
   const [busy, setBusy] = useState(false);
   const [near, setNear] = useState<{ dist: number; acc: number; ok: boolean } | null>(null);

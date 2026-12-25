@@ -415,6 +415,7 @@ export async function thPushPrefs(endpoint: string, set?: PushPrefs): Promise<Re
     const w = await requireLive();
     const row = await pushRow(String(endpoint));
     if (!row) return { ok: true, data: null };
+    if (!(row.data.stores ?? []).some((s) => w.stores.includes(s))) throw new Error("권한이 없는 기기입니다.");
     if (!set) return { ok: true, data: prefsOf(row.data) };
     const prefs = { ...prefsOf(row.data), ...Object.fromEntries((["resv", "entry", "punch"] as const).filter((k) => typeof set[k] === "boolean").map((k) => [k, set[k]])) };
     const { error } = await createSupabaseServiceClient().from("th_records").update({ data: { ...row.data, stores: w.stores, role: w.role, name: w.name, prefs }, updated_at: new Date().toISOString() }).eq("id", row.id).eq("kind", "push");
@@ -425,7 +426,9 @@ export async function thPushPrefs(endpoint: string, set?: PushPrefs): Promise<Re
 /** 이 기기의 알림 등록을 지운다. */
 export async function thPushUnsubscribe(endpoint: string): Promise<Res<string>> {
   try {
-    await requireLive();
+    const w = await requireLive();
+    const row = await pushRow(String(endpoint));
+    if (row && !(row.data.stores ?? []).some((s) => w.stores.includes(s))) throw new Error("권한이 없는 기기입니다.");
     const { error } = await createSupabaseServiceClient().from("th_records").delete().eq("id", pushId(String(endpoint))).eq("kind", "push");
     if (error) throw new Error(error.message);
     return { ok: true, data: "이 기기의 알림을 껐습니다." };
@@ -538,7 +541,8 @@ async function notifySignup(name: string, stores: StoreId[], role: MemberRole) {
   if ((count ?? 0) > 5) return;
   await pushToMasters({ title: "가입 신청", body: `${name} (${ROLE_KO[role]} · ${stores.map(storeName).join(", ")})`, link: "/tablehub/members" });
   const settings = (await loadKinds(["settings"])) as StoreSettings[];
-  const phones = [...new Set(settings.flatMap((s) => phonesOf(s.ownerPhones || s.reportPhones)))];
+  // 그 매장의 대표 번호로만 알린다(다른 매장 대표 번호에 타 매장명이 섞여 가면 안 된다).
+  const phones = [...new Set(settings.filter((s) => stores.includes(s.storeId)).flatMap((s) => phonesOf(s.ownerPhones || s.reportPhones)))];
   if (!phones.length) return;
   const c = await smsConfig().catch(() => null);
   if (!c?.key || !c.secret || !c.from) return;

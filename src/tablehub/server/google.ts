@@ -7,6 +7,8 @@ import { secret } from "./authCore";
 
 export const STATE_COOKIE = "th_gstate";
 export const SIGNUP_COOKIE = "th_gsu";
+// 구글 인증을 오가는 동안 매장별 초대 링크의 store 값을 기억한다(가입 화면이 그 매장으로 고정되게).
+export const INVITE_STORE_COOKIE = "th_istore";
 const SIGNUP_MIN = 30;
 
 export function googleConfig(): { id: string; secret: string } | null {

@@ -1,4 +1,4 @@
-import type { StoreDef, StoreId, StoreSettings } from "./types";
+import type { Role, StoreDef, StoreId, StoreSettings } from "./types";
 
 export const STORES: StoreDef[] = [
   { id: "black", name: "더블랙", en: "THE BLACK", concept: "다이닝 · 바", mark: "B" },
@@ -8,6 +8,47 @@ export const STORES: StoreDef[] = [
 ];
 export const STORE_IDS = STORES.map((s) => s.id) as StoreId[];
 export const storeName = (id: string) => STORES.find((s) => s.id === id)?.name ?? id;
+
+// 매장별 초대 링크(/tablehub/join?store=...)의 매장 값. 실제 id를 쓰고, 보내는 사람이 헷갈리기 쉬운 표기도 함께 받는다.
+const STORE_PARAM_ALIASES: Record<string, StoreId> = {
+  black: "black", theblack: "black", "the-black": "black", the_black: "black",
+  daewoon: "daewoon", daeun: "daewoon", daewoonmokjang: "daewoon", "daewoon-mokjang": "daewoon",
+  saebyeok: "saebyeok",
+  matignon: "matignon",
+};
+/** 주소의 store 값(예: daewoon · black · saebyeok · matignon)을 매장 id로 바꾼다. 모르는 값이면 null. */
+export function resolveStoreParam(value: string | null | undefined): StoreId | null {
+  const key = String(value ?? "").trim().toLowerCase().replace(/[\s_]+/g, "");
+  if (!key) return null;
+  return STORE_PARAM_ALIASES[key] ?? STORE_PARAM_ALIASES[key.replace(/-/g, "")] ?? null;
+}
+/** 그 매장 전용 가입 주소(경로). */
+export function invitePath(storeId: StoreId): string {
+  return `/tablehub/join?store=${storeId}`;
+}
+export const INVITE_STORE_KEY = "th-invite-store";
+
+/** 계정에 보여 줄 매장. 마스터(플랫폼 대표)만 전체 매장이고, 매장 대표·매니저·직원은 승인 때 배정된 매장만 본다. */
+export function scopedStores(role: Role | string, stores?: readonly string[] | null): StoreId[] {
+  if (role === "master") return [...STORE_IDS];
+  const out: StoreId[] = [];
+  for (const s of stores ?? []) if (STORE_IDS.includes(s as StoreId) && !out.includes(s as StoreId)) out.push(s as StoreId);
+  return out;
+}
+/** 이 계정이 그 매장을 볼 수 있는지. 서버 액션의 매장 검사와 같은 기준. */
+export function canSeeStore(role: Role | string, stores: readonly string[] | null | undefined, storeId: string): boolean {
+  return scopedStores(role, stores).includes(storeId as StoreId);
+}
+/** 상단 매장 선택 바에 보여 줄 것. 매장이 하나면 전환 없이 그 매장 이름만 보여 준다. */
+export interface StoreTabs { canSwitch: boolean; allLabel: string | null; stores: StoreId[] }
+export function storeTabs(role: Role | string, stores?: readonly string[] | null): StoreTabs {
+  const mine = scopedStores(role, stores);
+  return {
+    canSwitch: mine.length > 1,
+    allLabel: mine.length > 1 ? (role === "master" ? "전체 매장" : "내 매장 전체") : null,
+    stores: mine,
+  };
+}
 
 // 최저임금 기본값은 2026년 고시 시급. 연도가 바뀌면 설정에서 고친다.
 export const DEFAULT_MIN_WAGE = 10320;
