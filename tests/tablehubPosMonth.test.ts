@@ -199,8 +199,10 @@ test("소스: 대시보드에 POS 연간·월별 요약 카드가 붙고, 월별
     "posMonthBoard", "전월 대비", "연간 누적 실매출", "객단가", "영업 ", "월별 POS 엑셀 올리기 →", "th-pmbars",
   ]) assert.ok(card.includes(key), key);
   const analysis = readFileSync(new URL("../src/app/tablehub/analysis/page.tsx", import.meta.url), "utf8");
-  assert.ok(analysis.includes('get("tab") === "posmonth"'));
+  assert.ok(analysis.includes("initialAnalysisTab")); // ?tab=posmonth → 월별 종합(POS) 탭
   assert.ok(analysis.includes('setTab("월별 종합(POS)")'));
+  const analysisLib = readFileSync(new URL("../src/tablehub/lib/analysis.ts", import.meta.url), "utf8");
+  assert.ok(analysisLib.includes('s === "posmonth"'));
   const css = readFileSync(new URL("../src/app/tablehub/tablehub.css", import.meta.url), "utf8");
   assert.ok(css.includes(".th-pmbars"));
   assert.ok(css.includes(".th-pmstat"));
@@ -211,7 +213,12 @@ test("소스: 매출 분석에 '월별 종합(POS)' 탭, 업로드·API·스크�
   assert.ok(analysis.includes("월별 종합(POS)"));
   assert.ok(analysis.includes("<PosMonthPanel />"));
   const panel = readFileSync(new URL("../src/tablehub/components/PosMonthPanel.tsx", import.meta.url), "utf8");
-  for (const key of ["FirstPOS 월별종합 엑셀 올리기", "parseFirstPosMonthly", "buildPosMonthRecords", ".xlsx,.xls", "일별 매출 기록(tx)", "합산하지 않"]) assert.ok(panel.includes(key), key);
+  for (const key of ["일별 매출 기록(tx)", "합산하지 않"]) assert.ok(panel.includes(key), key);
+  // 엑셀 파싱·저장은 매출 분석 상단 「POS 엑셀 올리기」(PosExcelImport · 월별종합·일자별 자동 인식)가 한 번에 맡는다
+  const uploader = readFileSync(new URL("../src/tablehub/components/PosExcelImport.tsx", import.meta.url), "utf8");
+  for (const key of ["POS 엑셀 올리기", "parsePosExcel", "buildPosMonthRecords", "buildPosDailyRecords", ".xlsx,.xls", "일별 매출 기록(tx)"]) assert.ok(uploader.includes(key), key);
+  const posMonthLib = readFileSync(new URL("../src/tablehub/lib/posMonth.ts", import.meta.url), "utf8");
+  assert.ok(posMonthLib.includes("export function parseFirstPosMonthly"));
   const route = readFileSync(new URL("../src/app/tablehub/api/pos/route.ts", import.meta.url), "utf8");
   assert.ok(route.includes("receivePosMonthly"));
   assert.ok(route.includes("monthly"));
