@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
+import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
 import { estimateLabor } from "@th/lib/payroll";
@@ -163,6 +164,8 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      <PosMonthSummaryCard />
 
       <div className="th-sectitle"><h2>우리 매장<span>{th.storeIds.length}곳 · 기간 매출과 목표 달성</span></h2>{th.can.settings && <Link className="th-small" href="/tablehub/settings">목표 설정 →</Link>}</div>
       <div style={{ marginBottom: 16 }}>

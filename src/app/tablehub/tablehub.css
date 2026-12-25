@@ -584,3 +584,37 @@
 .th-shotsave:hover { filter:brightness(1.05); }
 .th-shotsave:disabled { opacity:.5; cursor:not-allowed; }
 @media (max-width:640px) { .th .th-shotf input { height:30px; font-size:20px; } .th .th-shotf.xl input { height:42px; font-size:30px; } }
+
+/* 대시보드 POS 연간·월별 요약 카드 — FirstPOS 월별종합(posmonth) 원본. 일별 장부(tx)와 별도 · 합산 안 함 */
+.th-posmonth-link { display:flex; flex-direction:column; gap:2px; }
+.th-posmonth-link:hover, .th-pmchart:hover { border-color:var(--hover); }
+.th-pmchart:hover { background:var(--soft); }
+.th-posmonth .th-cardhead { align-items:flex-start; }
+.th-pmstats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.th-pmstat { background:var(--soft); border-radius:12px; padding:12px 14px; min-width:0; }
+.th-pmstat .lbl { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:12px; color:var(--sub); }
+.th-pmstat .th-tag { height:20px; border:1px solid var(--line); background:var(--card); color:var(--sub); }
+.th-pmstat .val { margin-top:2px; font-size:22px; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.th-pmstat .val small { margin-left:2px; font-size:12.5px; font-weight:500; color:var(--sub); }
+.th-pmstat .sub { margin-top:3px; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+.th-pmchart { display:block; border-radius:12px; border:1px solid transparent; padding:6px 4px 2px; transition:background .15s; }
+.th-pmbars { display:flex; align-items:flex-end; gap:4px; height:112px; }
+.th-pmbars .col { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; align-items:center; gap:3px; }
+.th-pmbars .v { font-size:9.5px; color:var(--sub); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.th-pmbars .track { flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; }
+.th-pmbars .track i { display:block; width:100%; max-width:26px; background:var(--bar2); border-radius:5px 5px 2px 2px; }
+.th-pmbars .col.now .track i { background:var(--accent); }
+.th-pmbars .col.now .m { color:var(--ink); font-weight:650; }
+.th-pmbars .m { display:inline-flex; align-items:center; gap:2px; font-size:10.5px; color:var(--sub); white-space:nowrap; }
+.th-pmbars .m .dot { display:inline-block; width:5px; height:5px; border-radius:99px; background:var(--warn); flex:none; }
+.th-pmfoot { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:6px; }
+@media (max-width:640px) {
+  .th-pmstats { grid-template-columns:1fr; gap:8px; }
+  .th-pmstat { padding:10px 12px; }
+  .th-pmstat .val { font-size:20px; }
+  .th-pmchart { padding:4px 0 0; }
+  .th-pmbars { height:96px; gap:2px; }
+  .th-pmbars .v { display:none; }
+  .th-pmbars .m { gap:1px; font-size:9px; }
+  .th-pmbars .m .dot { width:4px; height:4px; }
+}

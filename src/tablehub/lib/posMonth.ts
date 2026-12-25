@@ -221,3 +221,76 @@ export function monthsOfYear(records: readonly PosMonth[], year: string): (PosMo
 export function yearsOf(records: readonly PosMonth[]): string[] {
   return [...new Set(records.map((r) => r.month.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
 }
+
+/** 대시보드 요약 카드의 한 달. 없으면 null. */
+export interface PosMonthBoardRow extends PosMonthDraft {
+  diff: number | null; // 전월(바로 앞 달) 대비 실매출 증감률(%). 앞 달 기록이 없으면 null
+  gap: boolean; // 결제합계가 실매출과 다른 달
+  gapAmount: number; // 실매출 − 결제합계
+}
+
+export interface PosMonthBoard {
+  years: string[]; // 기록에 있는 연도(최신 먼저)
+  year: string; // 지금 보고 있는 연도
+  rows: (PosMonthBoardRow | null)[]; // 1~12월
+  filled: PosMonthBoardRow[]; // 기록이 있는 달만
+  totals: PosMonthTotals; // 선택 연도 연간 합계
+  latest: PosMonthBoardRow | null; // 가장 최근 달(당월)
+  mom: number | null; // 최신 월의 전월 대비 증감률(%)
+  gapCount: number; // 결제합계가 실매출과 다른 기록(달·매장) 수
+  gapMonths: string[]; // 그 달들(YYYY-MM)
+}
+
+/** 두 값의 증감률(%). 기준이 0 이하면 null. */
+const changePct = (cur: number, prev: number) => (prev > 0 ? round(((cur - prev) / prev) * 1000) / 10 : null);
+
+/**
+ * 대시보드용 POS 월별 종합 요약. 선택 연도의 1~12월, 연간 합계, 최신 월과 전월 대비,
+ * 결제합계가 어긋난 달을 한 번에 계산한다. 같은 달 기록이 여럿(여러 매장)이면 달 단위로 더한다.
+ */
+export function posMonthBoard(records: readonly PosMonth[], today: string, yearPick?: string): PosMonthBoard {
+  const years = yearsOf(records);
+  const curYear = today.slice(0, 4);
+  const year = yearPick && (years.includes(yearPick) || yearPick === curYear) ? yearPick : (years[0] ?? curYear);
+  const byMonth = new Map<string, PosMonthDraft>();
+  const gaps = new Map<string, { count: number; amount: number }>();
+  for (const r of records) {
+    if (!r.month.startsWith(`${year}-`)) continue;
+    const d = byMonth.get(r.month) ?? {
+      month: r.month, businessDays: 0, gross: 0, discount: 0, net: 0, count: 0, avgTicket: 0, supply: 0, vat: 0,
+      payment: blankPay(), channel: blankChannel(),
+    };
+    d.businessDays += r.businessDays; d.gross += r.gross; d.discount += r.discount; d.net += r.net; d.count += r.count;
+    d.supply += r.supply; d.vat += r.vat;
+    d.payment = {
+      total: d.payment.total + r.payment.total, cash: d.payment.cash + r.payment.cash,
+      cashReceipt: d.payment.cashReceipt + r.payment.cashReceipt, card: d.payment.card + r.payment.card, other: d.payment.other + r.payment.other,
+    };
+    d.channel = { hall: d.channel.hall + r.channel.hall, takeout: d.channel.takeout + r.channel.takeout, delivery: d.channel.delivery + r.channel.delivery };
+    byMonth.set(r.month, d);
+    const g = payGap(r);
+    const prev = gaps.get(r.month) ?? { count: 0, amount: 0 };
+    if (g !== 0) prev.count += 1;
+    prev.amount += g;
+    gaps.set(r.month, prev);
+  }
+  const rows: (PosMonthBoardRow | null)[] = [];
+  let prevNet: number | null = null;
+  for (let i = 0; i < 12; i++) {
+    const month = `${year}-${pad(i + 1)}`;
+    const d = byMonth.get(month);
+    if (!d) { rows.push(null); prevNet = null; continue; }
+    d.avgTicket = d.count > 0 ? round(d.net / d.count) : 0;
+    const g = gaps.get(month);
+    rows.push({ ...d, diff: prevNet == null ? null : changePct(d.net, prevNet), gap: (g?.count ?? 0) > 0, gapAmount: g?.amount ?? 0 });
+    prevNet = d.net;
+  }
+  const filled = rows.filter((r): r is PosMonthBoardRow => !!r);
+  const latest = filled.length ? filled[filled.length - 1] : null;
+  return {
+    years, year, rows, filled, totals: posMonthTotals(filled), latest,
+    mom: latest?.diff ?? null,
+    gapCount: [...gaps.values()].reduce((a, g) => a + g.count, 0),
+    gapMonths: filled.filter((r) => r.gap).map((r) => r.month),
+  };
+}
