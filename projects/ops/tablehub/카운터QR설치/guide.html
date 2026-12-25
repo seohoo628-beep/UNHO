@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>
+@font-face{font-family:P;src:url(../../../../.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Regular.otf);font-weight:400}
+@font-face{font-family:P;src:url(../../../../.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Medium.otf);font-weight:500}
+@font-face{font-family:P;src:url(../../../../.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-SemiBold.otf);font-weight:600}
+@font-face{font-family:P;src:url(../../../../.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-Bold.otf);font-weight:700}
+@font-face{font-family:P;src:url(../../../../.claude/skills/ppt-master/assets/fonts/Pretendard/Pretendard-ExtraBold.otf);font-weight:800}
+@page{size:A4;margin:0}
+*{box-sizing:border-box} body{margin:0;font-family:P,sans-serif;color:#1d1b18;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{width:210mm;height:297mm;padding:15mm 13mm 12mm;background:#f6f3ee;display:flex;flex-direction:column}
+.hd{border-bottom:2px solid #1d1b18;padding-bottom:5mm;margin-bottom:6mm}
+.eb{font-size:8.5pt;letter-spacing:.22em;color:#8a6a3b;font-weight:600}
+h1{font-size:25pt;font-weight:800;letter-spacing:-.03em;margin:1.5mm 0 1mm}
+.hd p{margin:0;font-size:10.5pt;color:#6f6a62}
+.top{display:grid;grid-template-columns:72mm 1fr;gap:7mm;margin-bottom:6mm}
+.dev{background:#1d1b18;border-radius:7mm;padding:5mm;display:flex;flex-direction:column}
+.scr{background:#fff;border-radius:3mm;padding:5mm 4mm;text-align:center;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5mm}
+.scr .nm{font-weight:700;font-size:11pt}
+.scr img{width:46mm;border:1px solid #e6e0d6;border-radius:2mm;padding:1.5mm}
+.scr .s{font-size:7.5pt;color:#6f6a62}
+.tag{font-size:7.5pt;background:#e4f0e8;color:#2f6b4f;border-radius:99px;padding:1mm 3mm;font-weight:600}
+.stand{height:6mm;width:30mm;margin:0 auto;background:#c9bfae;border-radius:0 0 3mm 3mm}
+.cap{font-size:7.5pt;color:#8f877a;text-align:center;margin-top:2mm}
+.steps{display:flex;flex-direction:column;gap:3.2mm}
+.st{background:#fffdfa;border:1px solid #e6e0d6;border-radius:4mm;padding:3.6mm 4.5mm;display:grid;grid-template-columns:8mm 1fr;gap:3mm}
+.st b.n{width:8mm;height:8mm;border-radius:99px;background:#1d1b18;color:#fff;display:grid;place-items:center;font-size:11pt;font-weight:700}
+.st h2{font-size:12.5pt;margin:.6mm 0 1.2mm;letter-spacing:-.02em}
+.st p{margin:0;font-size:9.5pt;line-height:1.55;color:#3b3731} .st p b{color:#1d1b18}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5mm;flex:1}
+.box{background:#fffdfa;border:1px solid #e6e0d6;border-radius:4mm;padding:6mm 5.5mm}
+.box h3{font-size:13.5pt;margin:0 0 3.5mm;letter-spacing:-.02em}
+.box .os{font-size:8.8pt;letter-spacing:.12em;color:#8a6a3b;font-weight:600;margin:4mm 0 1.8mm}
+.box p,.box li{font-size:10.6pt;line-height:1.6;margin:0;color:#3b3731}
+.box ul{margin:0;padding-left:5mm} .box li{margin-bottom:3mm}
+.note{font-size:9pt!important;color:#8f877a!important;margin-top:4mm!important}
+.warn{margin-top:6mm;background:#fbeedd;color:#7a3f12;border-radius:3mm;padding:4mm 4.5mm;font-size:10.2pt;line-height:1.55}
+</style></head><body><div class="pg">
+<div class="hd"><div class="eb">TABLEHUB · COUNTER SETUP</div><h1>카운터 출근 QR 기기 설치</h1><p>남는 휴대폰이나 태블릿 한 대를 카운터에 세워 두면, 직원은 자기 휴대폰으로 QR을 찍어 출퇴근합니다.</p></div>
+<div class="top">
+<div><div class="dev"><div class="scr"><div class="nm">대운목장&amp;구도로통닭</div><img src="qr.png"><div class="s">27초 뒤 새 QR로 바뀝니다</div><span class="tag">화면 꺼짐 방지 켜짐</span></div></div><div class="stand"></div><div class="cap">예시 화면 · 실제 QR은 30초마다 바뀝니다</div></div>
+<div class="steps">
+<div class="st"><b class="n">1</b><div><h2>준비물</h2><p>남는 휴대폰 또는 태블릿 1대, <b>충전기와 긴 케이블</b>, 거치대, 매장 와이파이. 카메라는 쓰지 않습니다.</p></div></div>
+<div class="st"><b class="n">2</b><div><h2>카운터 전용 계정 만들기</h2><p>매장 초대 링크로 가입 신청합니다(이름 예: 「대운목장 카운터」). 대표가 <b>가입 승인·권한</b>에서 <b>직원</b> 권한으로 승인합니다. 직원 권한이라 급여·직원 정보는 이 기기에서 보이지 않습니다.</p></div></div>
+<div class="st"><b class="n">3</b><div><h2>QR 화면 띄우기</h2><p>그 계정으로 로그인하고 「앱 설치」로 홈 화면에 추가합니다. 아래 메뉴 <b>근태</b> → <b>「매장용 출근 QR 화면」</b> → 매장 선택 → <b>「전체 화면」</b>. 「화면 꺼짐 방지 켜짐」이 보이면 끝입니다.</p></div></div>
+</div></div>
+<div class="grid2">
+<div class="box"><h3>「꺼짐 방지」가 안 켜질 때 · 기기 설정</h3>
+<div class="os">아이폰 · 아이패드</div><ul><li>설정 → 디스플레이 및 밝기 → 자동 잠금 → <b>안 함</b></li><li>다른 앱으로 못 나가게: 설정 → 손쉬운 사용 → <b>사용법 유도</b> 켜기, QR 화면에서 측면(홈) 버튼 세 번</li></ul>
+<div class="os">갤럭시 · 안드로이드</div><ul><li>설정 → 디스플레이 → <b>화면 자동 꺼짐 시간</b>을 가장 길게</li><li>다른 앱으로 못 나가게: 설정 → 보안 → <b>앱 고정</b> 켜기</li></ul>
+<p class="note">기종·버전마다 메뉴 이름이 조금 다를 수 있습니다. 설정에서 「자동 잠금」, 「앱 고정」으로 검색하면 빠릅니다.</p></div>
+<div class="box"><h3>매일 오픈 때 10초 점검</h3><ul>
+<li><b>충전 케이블</b>이 꽂혀 있는지</li>
+<li>QR 아래 <b>초 숫자가 줄어드는지</b>(멈춰 있으면 인터넷 끊김)</li>
+<li>빨간 오류 문구가 보이면 앱을 껐다 켭니다</li>
+<li>로그인 화면으로 바뀌어 있으면 카운터 계정으로 다시 로그인</li></ul>
+<div class="warn">QR은 30초마다 바뀌어 사진이나 캡처로는 출근할 수 없습니다. 설정에서 매장 위치를 등록해 두면 직원 휴대폰 위치도 함께 확인해, 매장 밖에서는 기록되지 않습니다.</div></div>
+</div>
+</div></body></html>
