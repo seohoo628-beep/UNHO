@@ -26,7 +26,8 @@ function Ledger() {
   const qs = useSearchParams();
   const [period, setPeriod] = useState<Period>("월");
   const [filter, setFilter] = useState<Filter>("전체");
-  const [modal, setModal] = useState<null | "import" | "purchase" | "add" | "receipt" | "paste" | "batches" | "close">(null);
+  const [heroTab, setHeroTab] = useState<HeroTab>("매출");
+  const [modal, setModal] = useState<null | "import" | "bank" | "purchase" | "add" | "receipt" | "paste" | "batches" | "close">(null);
   const [more, setMore] = useState(false);
   const [sales, setSales] = useState<{ file: File; key: number } | null>(null);
   const heroStore = useDefaultStore();
@@ -44,8 +45,12 @@ function Ledger() {
 
   return (
     <>
-      <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="영수증 사진 한 장이면 오늘 매출 입력이 끝납니다." />
-      <ReceiptHero storeLabel={storeName(heroStore)} onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")} />
+      <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="매출은 영수증 사진 한 장, 매입·지출은 영수증·은행내역·직접 입력으로 끝냅니다." />
+      <ReceiptHero
+        tab={heroTab} onTab={setHeroTab} storeLabel={storeName(heroStore)}
+        onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")}
+        onReceipt={() => setModal("receipt")} onBank={() => setModal("bank")} onManual={() => setModal("add")}
+      />
       <div className="th-more">
         <button className="th-morebtn" aria-expanded={more} aria-controls="th-more-tools" onClick={() => setMore((v) => !v)}>
           <b>관리자·기타 도구</b><span>더보기 {more ? "▴" : "▾"}</span>
@@ -56,9 +61,6 @@ function Ledger() {
             <button className="th-btn" onClick={() => setModal("batches")}>가져오기 이력</button>
             <button className="th-btn" onClick={() => setModal("paste")}>문자 붙여넣기</button>
             <button className="th-btn" onClick={() => setModal("purchase")}>품목 매입 엑셀</button>
-            <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
-            <button className="th-btn" onClick={() => setModal("receipt")}>매입 영수증 사진·PDF</button>
-            <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
           </div>
         )}
       </div>
@@ -115,9 +117,10 @@ function Ledger() {
       </div>
 
       {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "tx-purchase", "menusale"]} />}
+      {modal === "bank" && <ImportWizard onClose={() => setModal(null)} only={["tx-expense", "tx-purchase"]} initialSource="은행 거래내역(지출)" title="은행 CSV·엑셀 등록" />}
       {modal === "purchase" && <ImportWizard onClose={() => setModal(null)} only={["tx-purchase"]} />}
       {modal === "close" && <DailyClose onClose={() => setModal(null)} initDate={/^\d{4}-\d{2}-\d{2}$/.test(qs.get("close") ?? "") ? qs.get("close")! : undefined} initStore={STORES.find((x) => x.id === qs.get("store"))?.id} />}
-      {modal === "add" && <AddTx onClose={() => setModal(null)} />}
+      {modal === "add" && <AddTx onClose={() => setModal(null)} initType="매입" />}
       {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
       {modal === "paste" && <PasteTx onClose={() => setModal(null)} />}
       {modal === "batches" && <Batches onClose={() => setModal(null)} />}
@@ -134,29 +137,67 @@ function CameraIcon() {
 function AlbumIcon() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.7-4.4 3.3 3 2.6-2.2 4.4 3.8" /></svg>;
 }
+function ReceiptIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z" /><path d="M9 8h6M9 11.5h6M9 15h3.5" /></svg>;
+}
+function BankIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5" /><path d="M5.5 10v8M9.8 10v8M14.2 10v8M18.5 10v8" /><path d="M3.5 20.5h17" /></svg>;
+}
+function PenIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0 0-3L17.5 5.5a2.1 2.1 0 0 0-3 0L4 16z" /><path d="m13.5 6.5 4 4" /></svg>;
+}
 
-/** 맨 위 히어로 카드 — 영수증 사진을 찍거나 고르면 바로 매출 인식 화면이 열린다. */
-function ReceiptHero({ storeLabel, onFile, onClose }: { storeLabel: string; onFile: (f: File) => void; onClose: () => void }) {
+type HeroTab = "매출" | "매입·지출";
+type HeroProps = {
+  tab: HeroTab; onTab: (t: HeroTab) => void; storeLabel: string;
+  onFile: (f: File) => void; onClose: () => void;
+  onReceipt: () => void; onBank: () => void; onManual: () => void;
+};
+
+/** 맨 위 히어로 카드 — 상단 [ 매출 | 매입·지출 ] 스위치로 입력 방법을 고른다. */
+function ReceiptHero({ tab, onTab, storeLabel, onFile, onClose, onReceipt, onBank, onManual }: HeroProps) {
   const pick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); };
   return (
-    <section className="th-shot" aria-label="영수증 사진으로 매출 입력">
-      <div className="eyebrow">원탭 매출 입력</div>
-      <h2>영수증 사진 찍어서 매출 입력</h2>
-      <p>마감 영수증이나 일매출 정산서를 찍으면 날짜·총매출·카드·현금·할인이 자동으로 채워집니다. 숫자만 확인하고 저장하세요.</p>
-      <div className="th-shotbtns">
-        <label className="th-shotbtn pri">
-          <input type="file" accept="image/*" capture="environment" onChange={pick} aria-label="카메라로 영수증 촬영" />
-          <CameraIcon />카메라로 촬영
-        </label>
-        <label className="th-shotbtn">
-          <input type="file" accept="image/*,application/pdf" onChange={pick} aria-label="앨범에서 영수증 선택" />
-          <AlbumIcon />앨범에서 선택
-        </label>
+    <section className="th-shot" aria-label="매출·매입 지출 입력">
+      <div className="th-shotseg" role="tablist" aria-label="입력 종류 선택">
+        <button type="button" role="tab" aria-selected={tab === "매출"} className={tab === "매출" ? "on" : ""} onClick={() => onTab("매출")}>매출</button>
+        <button type="button" role="tab" aria-selected={tab === "매입·지출"} className={tab === "매입·지출" ? "on" : ""} onClick={() => onTab("매입·지출")}>매입·지출</button>
       </div>
-      <div className="th-shotfoot">
-        <span>{storeLabel} · 저장 전 숫자 한 번만 확인</span>
-        <button className="th-btn sm" onClick={onClose}>영수증 없이 일 매출 마감</button>
-      </div>
+      {tab === "매출" ? (
+        <div role="tabpanel" aria-label="매출 입력">
+          <div className="eyebrow">원탭 매출 입력</div>
+          <h2>영수증 사진 찍어서 매출 입력</h2>
+          <p>마감 영수증이나 일매출 정산서를 찍으면 날짜·총매출·카드·현금·할인이 자동으로 채워집니다. 숫자만 확인하고 저장하세요.</p>
+          <div className="th-shotbtns">
+            <label className="th-shotbtn pri">
+              <input type="file" accept="image/*" capture="environment" onChange={pick} aria-label="카메라로 영수증 촬영" />
+              <CameraIcon />카메라로 촬영
+            </label>
+            <label className="th-shotbtn">
+              <input type="file" accept="image/*,application/pdf" onChange={pick} aria-label="앨범에서 영수증 선택" />
+              <AlbumIcon />앨범에서 선택
+            </label>
+          </div>
+          <div className="th-shotfoot">
+            <span>{storeLabel} · 저장 전 숫자 한 번만 확인</span>
+            <button className="th-btn sm" onClick={onClose}>영수증 없이 일 매출 마감</button>
+          </div>
+        </div>
+      ) : (
+        <div role="tabpanel" aria-label="매입·지출 입력">
+          <div className="eyebrow">매입·지출 입력</div>
+          <h2>영수증·은행내역·직접 입력</h2>
+          <p>영수증 사진·PDF는 거래처·품목을 자동으로 읽고, 은행 CSV·엑셀은 올린 뒤 미리보기로 확인해 저장합니다.</p>
+          <div className="th-shotbtns three">
+            <button type="button" className="th-shotbtn pri" onClick={onReceipt}><ReceiptIcon />영수증 사진·PDF</button>
+            <button type="button" className="th-shotbtn" onClick={onBank}><BankIcon />은행 CSV·엑셀 등록</button>
+            <button type="button" className="th-shotbtn" onClick={onManual}><PenIcon />직접 입력</button>
+          </div>
+          <div className="th-shotfoot">
+            <span>{storeLabel} · 저장 전 미리보기에서 한 번만 확인</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -300,9 +341,9 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
   );
 }
 
-function AddTx({ onClose }: { onClose: () => void }) {
+function AddTx({ onClose, initType = "매출" }: { onClose: () => void; initType?: Tx["type"] }) {
   const th = useTh();
-  const [f, setF] = useState({ storeId: useDefaultStore(), date: th.today, type: "매출" as Tx["type"], channel: "홀" as Channel, category: "식자재", amount: "", fee: "", vendor: "", memo: "" });
+  const [f, setF] = useState({ storeId: useDefaultStore(), date: th.today, type: initType, channel: "홀" as Channel, category: "식자재", amount: "", fee: "", vendor: "", memo: "" });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   async function submit() {
     const amount = Number(f.amount.replace(/[^\d]/g, ""));

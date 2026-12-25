@@ -42,10 +42,10 @@ async function downloadPurchaseTemplate() {
   XLSX.writeFile(wb, "테이블허브_품목형매입_양식.xlsx");
 }
 
-export function ImportWizard({ onClose, only }: { onClose: () => void; only?: ImportTarget[] }) {
+export function ImportWizard({ onClose, only, initialSource, title }: { onClose: () => void; only?: ImportTarget[]; initialSource?: string; title?: string }) {
   const th = useTh();
   const sources = only ? SOURCES.filter((s) => only.includes(s.target)) : SOURCES;
-  const [src, setSrc] = useState(0);
+  const [src, setSrc] = useState(() => { const i = initialSource ? sources.findIndex((s) => s.label === initialSource) : 0; return i > 0 ? i : 0; });
   const [storeId, setStoreId] = useState<StoreId>(useDefaultStore());
   const [file, setFile] = useState<{ name: string; grid: Grid; headerRow: number } | null>(null);
   const [mapping, setMapping] = useState<Partial<Record<FieldKey, string>>>({});
@@ -128,7 +128,7 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
 
   const fields = [...TARGET_FIELDS[target].required, ...TARGET_FIELDS[target].optional];
   return (
-    <Modal title="파일 가져오기" onClose={onClose}>
+    <Modal title={title ?? "파일 가져오기"} onClose={onClose}>
       <div className="th-steps"><span className={step === 1 ? "on" : ""}>1 파일 선택</span><span className={step === 2 ? "on" : ""}>2 열 확인</span><span className={step === 3 ? "on" : ""}>3 미리보기·저장</span></div>
       {step === 1 && (
         <>
@@ -138,9 +138,10 @@ export function ImportWizard({ onClose, only }: { onClose: () => void; only?: Im
           </div>
           <label className="th-drop">
             <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => pick(e.target.files?.[0])} />
-            <b>엑셀·CSV 파일 선택</b><br />각 채널 관리화면에서 내려받은 파일을 그대로 올립니다. 한 번 맞춘 열 구성은 양식으로 저장되어 다음부터 자동으로 인식합니다.
+            <b>엑셀·CSV 파일 선택</b><br />{source.label.includes("은행") ? "은행 앱·인터넷뱅킹에서 내려받은 거래내역 CSV·엑셀을 그대로 올립니다. " : "각 채널 관리화면에서 내려받은 파일을 그대로 올립니다. "}한 번 맞춘 열 구성은 양식으로 저장되어 다음부터 자동으로 인식합니다.
           </label>
           {target === "tx-purchase" && <p className="th-small" style={{ marginTop: 10 }}>거래처 거래명세서를 엑셀로 받거나 양식에 옮겨 올립니다. 같은 날·같은 거래처(명세서 번호가 있으면 번호별) 줄은 매입 한 건으로 묶이고, 품목·수량·단가는 그 건의 품목으로 저장됩니다. <button type="button" className="th-btn sm" onClick={downloadPurchaseTemplate}>양식 내려받기(.xlsx)</button></p>}
+          {source.label.includes("은행") && <p className="th-small th-muted" style={{ marginTop: 10 }}>날짜·거래처·금액·메모 열은 자동으로 맞춰 드립니다. 미리보기에서 저장할 건과 중복을 확인한 뒤 저장하세요.</p>}
           {source.label.includes("포스") || /토스플레이스|티오더|페이히어/.test(source.label) ? <p className="th-small th-muted" style={{ marginTop: 10 }}>포스 관리 화면(백오피스)의 매출·영수증별 내역이나 일마감 자료를 엑셀·CSV로 내려받아 올립니다. 영수증 번호 열이 있으면 같은 영수증은 다시 올려도 한 번만 잡힙니다. 포스 연동(설정 → 포스 연동)으로 자동 수신 중인 날짜는 파일로 다시 올리지 마세요.</p> : null}
           <p className="th-small th-muted" style={{ marginTop: 10 }}>같은 파일을 다시 올려도 이미 들어온 거래는 중복으로 걸러집니다. 저장 뒤에는 가져오기 이력에서 그 파일만 되돌릴 수 있습니다.</p>
         </>
