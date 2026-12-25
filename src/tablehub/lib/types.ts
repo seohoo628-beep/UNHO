@@ -136,7 +136,7 @@ export interface Staff extends Base {
   contractEnd?: string;
   active: boolean;
 }
-export interface Shift extends Base { kind: "shift"; staffId: string; date: string; start: string; end: string }
+export interface Shift extends Base { kind: "shift"; staffId: string; date: string; start: string; end: string; breakMin?: number }
 export interface Attendance extends Base {
   kind: "attendance";
   staffId: string;

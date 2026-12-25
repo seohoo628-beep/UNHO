@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
+import { IngredientPhotoModal, PhotoHero } from "@th/components/PhotoCapture";
 import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
@@ -16,6 +17,7 @@ export default function Inventory() {
   const th = useTh();
   const [tab, setTab] = useState<Tab>("재고");
   const [modal, setModal] = useState<null | "ing" | "recipe" | "import">(null);
+  const [photo, setPhoto] = useState<{ file: File; key: number } | null>(null);
   const [edit, setEdit] = useState<Ingredient | null>(null);
   const [editRecipe, setEditRecipe] = useState<Recipe | null>(null);
   const ings = th.of<Ingredient>("ingredient");
@@ -50,11 +52,12 @@ export default function Inventory() {
 
   return (
     <>
-      <PageHead eyebrow="FRESH INGREDIENTS, BETTER MARGIN" title="식자재·원가" lead="매입을 등록하면 재고와 단가가 바뀌고, 판매 수량으로 사용량과 메뉴 원가율을 계산합니다.">
+      <PageHead eyebrow="FRESH INGREDIENTS, BETTER MARGIN" title="식자재·원가" lead="사진·캡처로 식자재를 올리면 재고와 단가가 반영되고, 판매 수량으로 사용량과 메뉴 원가율을 계산합니다.">
         <button className="th-btn" onClick={() => setModal("import")}>메뉴 판매 파일</button>
         <button className="th-btn" onClick={() => { setEditRecipe(null); setModal("recipe"); }}>레시피 등록</button>
         <button className="th-btn pri" onClick={() => { setEdit(null); setModal("ing"); }}>식자재 등록</button>
       </PageHead>
+      <PhotoHero kind="ingredient" onFile={(file) => setPhoto({ file, key: Date.now() })} />
       {tab !== "재고 실사" && <button className="th-fab" onClick={() => { setEdit(null); setModal("ing"); }} aria-label="식자재 등록">+ 식자재</button>}
       <div className="th-grid c4">
         <Kpi label="안전재고 미만" value={String(low.length)} unit="개" tone={low.length ? "neg" : undefined} sub={low.slice(0, 3).map((i) => i.name).join(", ") || "부족 품목 없음"} />
@@ -177,6 +180,7 @@ export default function Inventory() {
       {modal === "ing" && <IngForm item={edit} onClose={() => setModal(null)} />}
       {modal === "recipe" && <RecipeForm item={editRecipe} onClose={() => setModal(null)} />}
       {modal === "import" && <ImportWizard only={["menusale"]} onClose={() => setModal(null)} />}
+      {photo && <IngredientPhotoModal key={photo.key} initialFile={photo.file} onClose={() => setPhoto(null)} />}
     </>
   );
 }
