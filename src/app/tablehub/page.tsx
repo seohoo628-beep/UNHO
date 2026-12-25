@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
-import { Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
+import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
@@ -36,6 +36,15 @@ export default function Dashboard() {
   const span = rangeDays(from, to);
   const prev = summarize({ txs, fixed: [], from: addDays(from, -span), to: addDays(from, -1), storeIds: th.storeIds });
   const diff = prev.sales > 0 ? Math.round(((sum.sales - prev.sales) / prev.sales) * 1000) / 10 : null;
+  // 비용·이익 비교는 직전 기간도 인건비·고정비를 똑같이 넣어 계산한다.
+  const pFrom = addDays(from, -span), pTo = addDays(from, -1);
+  const prevFull = summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: pFrom, to: pTo, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, pFrom, pTo) });
+  const pct = (a: number, b: number) => (prevFull.sales > 0 && b !== 0 ? Math.round(((a - b) / Math.abs(b)) * 1000) / 10 : null);
+  const costDiff = pct(sum.sales - sum.profit, prevFull.sales - prevFull.profit);
+  const profitDiff = pct(sum.profit, prevFull.profit);
+  const days7 = Array.from({ length: 7 }, (_, i) => addDays(th.today, i - 6));
+  const daily = days7.map((d) => summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: d, to: d, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, d, d) }));
+  const resvDaily = days7.map((d) => th.of<Reservation>("reservation").filter((r) => r.date === d && r.status === "확정").length);
 
   const yesterday = addDays(th.today, -1);
   const alerts = [...detectAlerts(txs, th.storeIds.map(th.settings), yesterday, names),
@@ -47,7 +56,17 @@ export default function Dashboard() {
   const cashBad = th.of<CashCount>("cashcount").filter((c) => c.date >= addDays(th.today, -7) && cashOff(c)).sort((a, b) => b.date.localeCompare(a.date));
   const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   const paceBad = Number(th.today.slice(8, 10)) >= 8 ? th.storeIds.map((s) => ({ s, p: targetPace(txs, s, th.today, th.settings(s).dailyTarget) })).filter((x) => x.p.behind && (x.p.forecast ?? 0) < x.p.monthTarget * 0.9) : [];
-  const extra = missing.length + cashBad.length + paceBad.length;
+  // 급한 것(빨강)을 먼저: 매출 급감·재고 부족·현금 부족. 나머지(노랑)는 소비기한·미입력·목표·원가율.
+  const items: { key: string; lv: "bad" | "warn"; body: React.ReactNode }[] = [
+    ...alerts.filter((a) => a.text.includes("낮음")).map((a, i) => ({ key: `drop-${i}`, lv: "bad" as const, body: <span>{a.text}</span> })),
+    ...(low.length ? [{ key: "low", lv: "bad" as const, body: <><span>안전재고 미만 {low.length}개 품목: {low.slice(0, 4).map((i) => i.name).join(", ")}</span> <Link href="/tablehub/inventory" className="th-strong">발주 제안 보기</Link></> }] : []),
+    ...cashBad.map((c) => ({ key: c.id, lv: (c.diff < 0 ? "bad" : "warn") as "bad" | "warn", body: <><span>{names[c.storeId]} {md(c.date)} 현금 {c.diff > 0 ? "남음" : "부족"} {Math.abs(c.diff).toLocaleString("ko-KR")}원{c.memo ? ` · ${c.memo}` : " · 사유 없음"}</span> <Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} className="th-strong">확인</Link></> })),
+    ...(expiring.length ? [{ key: "exp", lv: "warn" as const, body: <span>소비기한 3일 이내 {expiring.length}개 품목: {expiring.slice(0, 4).map((i) => i.name).join(", ")}</span> }] : []),
+    ...missing.map((m) => ({ key: `miss-${m.storeId}`, lv: "warn" as const, body: <><span>{names[m.storeId]} 매출 미입력 {m.dates.length}일: {m.dates.map(md).join(", ")}</span> <Link href={`/tablehub/ledger?close=${m.dates[m.dates.length - 1]}&store=${m.storeId}`} className="th-strong">마감 입력</Link></> })),
+    ...paceBad.map(({ s, p }) => ({ key: `pace-${s}`, lv: "warn" as const, body: <><span>{names[s]} 월 목표 미달 예상: 월말 {man(p.forecast ?? 0)}원 / 목표 {man(p.monthTarget)}원 · 남은 {p.left}일 하루 {man(p.needPerDay)}원 필요</span> <Link href="/tablehub/analysis" className="th-strong">분석</Link></> })),
+    ...alerts.filter((a) => !a.text.includes("낮음")).map((a, i) => ({ key: `al-${i}`, lv: "warn" as const, body: <span>{a.text}</span> })),
+  ];
+  const badN = items.filter((x) => x.lv === "bad").length;
 
   const chart = dailySales(txs, th.storeIds, addDays(th.today, -6), th.today);
   const peak = Math.max(1, ...chart.map((c) => Math.max(c.sales, c.expense)));
@@ -82,20 +101,11 @@ export default function Dashboard() {
         <div className="th-heroline"><b>{th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
       </div>
 
-      {(alerts.length > 0 || expiring.length > 0 || low.length > 0 || extra > 0) && (
+      {items.length > 0 && (
         <div className="th-card" style={{ marginBottom: 16 }}>
-          <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-tag warn">{alerts.length + extra + (expiring.length ? 1 : 0) + (low.length ? 1 : 0)}건</span></div>
+          <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-actions">{badN > 0 && <span className="th-tag bad">긴급 {badN}</span>}<span className="th-tag warn">{items.length}건</span></span></div>
           <div className="th-alerts">
-            {missing.map((m) => (
-              <div key={`miss-${m.storeId}`} className="th-alert"><span>{names[m.storeId]} 매출 미입력 {m.dates.length}일: {m.dates.map(md).join(", ")}</span> <Link href={`/tablehub/ledger?close=${m.dates[m.dates.length - 1]}&store=${m.storeId}`} className="th-strong">마감 입력</Link></div>
-            ))}
-            {cashBad.map((c) => (
-              <div key={c.id} className="th-alert"><span>{names[c.storeId]} {md(c.date)} 현금 {c.diff > 0 ? "남음" : "부족"} {Math.abs(c.diff).toLocaleString("ko-KR")}원{c.memo ? ` · ${c.memo}` : " · 사유 없음"}</span> <Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} className="th-strong">확인</Link></div>
-            ))}
-            {paceBad.map(({ s, p }) => <div key={`pace-${s}`} className="th-alert"><span>{names[s]} 월 목표 미달 예상: 월말 {man(p.forecast ?? 0)}원 / 목표 {man(p.monthTarget)}원 · 남은 {p.left}일 하루 {man(p.needPerDay)}원 필요</span> <Link href="/tablehub/analysis" className="th-strong">분석</Link></div>)}
-            {alerts.map((a, i) => <div key={i} className="th-alert">{a.text}</div>)}
-            {low.length > 0 && <div className="th-alert">안전재고 미만 {low.length}개 품목: {low.slice(0, 4).map((i) => i.name).join(", ")} <Link href="/tablehub/inventory" className="th-strong">발주 제안 보기</Link></div>}
-            {expiring.length > 0 && <div className="th-alert">소비기한 3일 이내 {expiring.length}개 품목: {expiring.slice(0, 4).map((i) => i.name).join(", ")}</div>}
+            {items.map((x) => <div key={x.key} className={`th-alert ${x.lv}`}>{x.body}</div>)}
           </div>
         </div>
       )}
@@ -107,10 +117,10 @@ export default function Dashboard() {
         </div>
       )}
       <div className="th-grid c4">
-        <Kpi lead icon={ICON.wallet} label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={diff == null ? "직전 기간 자료 없음" : <span className={diff >= 0 ? "th-pos" : "th-neg"}>직전 기간 대비 {diff >= 0 ? "+" : ""}{diff}%</span>} />
-        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원" sub={`매입·수수료·인건비·고정비 · 원가율 ${sum.costRate.toFixed(1)}%`} />
-        <Kpi icon={ICON.trend} label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={`이익률 ${sum.profitRate}% · 세금 미반영`} />
-        <Kpi icon={ICON.calendar} label="오늘의 예약" value={String(resv.length)} unit="건" sub={`예약 인원 ${resv.reduce((a, r) => a + r.party, 0)}명 · 확정 기준`} />
+        <Kpi lead icon={ICON.wallet} label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={<Delta v={diff} />} spark={daily.map((d) => d.sales)} />
+        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원" sub={<><Delta v={costDiff} bad="up" /> · 원가율 {sum.costRate.toFixed(1)}%</>} spark={daily.map((d) => d.sales - d.profit)} />
+        <Kpi icon={ICON.trend} label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={<><Delta v={profitDiff} /> · 이익률 {sum.profitRate}%</>} spark={daily.map((d) => d.profit)} />
+        <Kpi icon={ICON.calendar} label="오늘의 예약" value={String(resv.length)} unit="건" sub={`예약 인원 ${resv.reduce((a, r) => a + r.party, 0)}명 · 확정 기준`} spark={resvDaily} />
       </div>
 
       <div className="th-grid c2">
@@ -163,7 +173,7 @@ export default function Dashboard() {
             const pace = targetPace(txs, s.id, th.today, st.dailyTarget);
             const ps = summarize({ txs, fixed: [], from, to, storeIds: [s.id] });
             return (
-              <div key={s.id} className="th-card th-store">
+              <div key={s.id} className={`th-card th-store sc-${s.id}`}>
                 <div className="top"><div className={`th-mark m-${s.id}`}>{s.mark}</div><span className="arrow" aria-hidden="true">↗</span></div>
                 <div className="en">{s.en}</div>
                 <div className="nm">{s.name}</div>
