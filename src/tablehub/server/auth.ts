@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type { Member, MemberRole, MemberStatus, Mode, Role, StoreId } from "../lib/types";
-import { STORE_IDS } from "../lib/stores";
+import { STORE_IDS, scopedStores } from "../lib/stores";
 
 import { SESSION_DAYS, makeSession, readSession } from "./authCore";
 
@@ -30,18 +30,17 @@ export async function getMemberRow(id: string): Promise<{ id: string; data: Memb
 }
 
 /** 지금 요청을 보낸 사람. 가입 계정은 요청마다 승인 상태·권한·매장을 다시 읽어 회수가 바로 반영되게 한다. */
+// 전체 매장은 플랫폼 대표(owner → master)만 본다. 가입 계정은 승인 때 배정된 매장만,
+// 매장 배정이 없는 플랫폼 직원 계정·매장 접근코드는 테이블허브 데이터를 하나도 보지 못한다(체험 모드와 같은 빈 매장).
 export async function who(): Promise<Who> {
   const user = await getAppUserOrNull().catch(() => null);
-  if (user && user.role === "owner") return { mode: "live", role: "master", name: user.name ?? "대표", stores: STORE_IDS };
+  if (user && user.role === "owner") return { mode: "live", role: "master", name: user.name ?? "대표", stores: scopedStores("master") };
   let sid: string | null = null;
   try { sid = readSession(cookies().get(SESSION_COOKIE)?.value); } catch { sid = null; }
   if (sid) {
     const row = await getMemberRow(sid).catch(() => null);
-    const stores = (row?.data.stores ?? []).filter((s) => STORE_IDS.includes(s));
+    const stores = scopedStores(row?.data.role ?? "", (row?.data.stores ?? []).filter((s) => STORE_IDS.includes(s)));
     if (row && row.data.status === "approved" && stores.length) return { mode: "live", role: row.data.role, name: row.data.name, stores, memberId: row.id };
   }
-  if (user && user.role === "staff") return { mode: "live", role: "staff", name: user.name ?? "직원", stores: STORE_IDS };
-  const code = process.env.STORE_ACCESS_CODE;
-  if (code && cookies().get("store_ac")?.value === code) return { mode: "live", role: "staff", name: "매장 계정", stores: STORE_IDS };
-  return { mode: "demo", role: "guest", name: "게스트", stores: STORE_IDS };
+  return { mode: "demo", role: "guest", name: "게스트", stores: [] };
 }

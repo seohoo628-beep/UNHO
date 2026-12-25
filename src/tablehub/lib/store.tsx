@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { canOf, type AnyRecord, type Can, type Kind, type Mode, type Role, type StoreId, type StoreSettings } from "./types";
-import { STORE_IDS, mergeSettings } from "./stores";
+import { INVITE_STORE_KEY, STORE_IDS, mergeSettings, resolveStoreParam } from "./stores";
 import { buildSeed } from "./seed";
 import { todayKst } from "./finance";
 import { thBootstrap, thImport, thRemove, thSave, thUndoBatch } from "../server/actions";
@@ -28,9 +28,20 @@ interface Ctx {
 const C = createContext<Ctx | null>(null);
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+/** 매장별 초대 링크의 ?store= 값을 이 탭에 기억한다. 체험(로그인 전) 화면은 이 매장 하나만 보여 준다. */
+function readInviteStore(): StoreId | null {
+  try {
+    const path = window.location.pathname;
+    const fromQuery = resolveStoreParam(new URLSearchParams(window.location.search).get("store"));
+    if (fromQuery) { sessionStorage.setItem(INVITE_STORE_KEY, fromQuery); return fromQuery; }
+    if (path === "/tablehub/join" || path === "/tablehub/join/") { sessionStorage.removeItem(INVITE_STORE_KEY); return null; }
+    return resolveStoreParam(sessionStorage.getItem(INVITE_STORE_KEY));
+  } catch { return null; }
+}
+
 export function ThProvider({ children }: { children: React.ReactNode }) {
   const [records, setRecords] = useState<AnyRecord[]>([]);
-  const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false, stores: STORE_IDS, member: false, pending: 0 });
+  const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false, stores: [] as StoreId[], member: false, pending: 0 });
   const [scope, setScopeState] = useState<Scope>("all");
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   // 화면은 배포 때 미리 만들어지므로 오늘 날짜를 그때 계산하면 하루가 지나 하이드레이션이 어긋난다.
@@ -45,12 +56,26 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    const invite = readInviteStore();
     const today = todayKst();
     thBootstrap().then((b) => {
       if (!alive) return;
-      setRecords(b.mode === "demo" ? buildSeed(today) : b.records);
+      if (b.mode === "demo") {
+        // 로그인 전 체험 화면: 매장별 초대 링크로 들어온 매장 하나만 보여 준다. 링크가 없으면 매장명을 하나도 보여 주지 않는다.
+        const stores: StoreId[] = invite ? [invite] : [];
+        setRecords(invite ? buildSeed(today).filter((r) => r.storeId === invite) : []);
+        setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: true, ai: false, sms: false, stores, member: false, pending: 0 });
+        return;
+      }
+      setRecords(b.records);
       setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: b.dbReady, ai: b.ai, sms: b.sms, stores: b.stores, member: b.member, pending: b.pending });
-    }).catch(() => { if (alive) { setRecords(buildSeed(today)); setMeta((m) => ({ ...m, ready: true })); } });
+    }).catch(() => {
+      if (alive) {
+        const stores: StoreId[] = invite ? [invite] : [];
+        setRecords(invite ? buildSeed(today).filter((r) => r.storeId === invite) : []);
+        setMeta((m) => ({ ...m, ready: true, stores }));
+      }
+    });
     try { const s = localStorage.getItem("th-scope") as Scope | null; if (s && (s === "all" || STORE_IDS.includes(s))) setScopeState(s); } catch { /* 무시 */ }
     return () => { alive = false; };
   }, []);

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Empty, PageHead, Seg } from "@th/components/ui";
-import { STORES } from "@th/lib/stores";
+import { STORES, invitePath } from "@th/lib/stores";
 import { ROLE_LABEL, type Member, type MemberRole, type StoreId } from "@th/lib/types";
 import { thMemberUpdate, thMembers, type MemberPatch } from "@th/server/actions";
 import { reviewAccounts } from "@th/lib/validate";
@@ -33,12 +33,13 @@ export default function Members() {
     <>
       <PageHead eyebrow="ACCESS" title="가입 승인·권한" lead="직원이 각자 이메일로 가입 신청하면 여기서 승인합니다. 권한과 매장은 언제든 바꿀 수 있고 바로 적용됩니다. 신청이 들어오면 설정의 대표 번호로 알림 문자가 갑니다." />
       <div className="th-card">
-        <div className="th-cardhead"><Seg value={tab} options={(["승인 대기", "승인됨", "반려"] as Tab[]).map((t) => ({ v: t, l: `${t} ${count(t)}` }))} onChange={setTab} /><span className="th-small th-muted">가입 주소: /tablehub/join</span></div>
+        <div className="th-cardhead"><Seg value={tab} options={(["승인 대기", "승인됨", "반려"] as Tab[]).map((t) => ({ v: t, l: `${t} ${count(t)}` }))} onChange={setTab} /><span className="th-small th-muted">가입은 매장별 초대 링크로</span></div>
         {list == null ? <Empty>불러오는 중입니다…</Empty> : rows.length === 0 ? <Empty>{tab === "승인 대기" ? "승인을 기다리는 신청이 없습니다" : "해당하는 계정이 없습니다"}</Empty> : (
           <div className="th-list">{rows.map((m) => <MemberRow key={m.id} m={m} onPatch={patch} />)}</div>
         )}
       </div>
       <AccountReview list={list ?? []} />
+      <InviteLinks />
       <div className="th-card">
         <h2>권한 구분</h2>
         <p className="th-muted" style={{ margin: "8px 0 0" }}>직원: 매출·매입, 식자재, 예약, 체크리스트 입력과 본인 출퇴근. 매니저: 직원 권한에 직원·급여, 근무표, 근태 수정 추가. 대표: 매니저 권한에 매장 설정·위치·알림 추가. 가입 승인과 계정 관리는 마스터만 합니다. 모든 계정은 승인받은 매장의 기록만 봅니다.</p>
@@ -69,6 +70,29 @@ function MemberRow({ m, onPatch }: { m: Member; onPatch: (m: Member, p: MemberPa
         {m.status === "approved" && <button className="th-btn sm" onClick={() => { if (confirm(`${m.name}님의 접속을 막을까요? 다시 승인할 수 있습니다.`)) onPatch(m, { status: "rejected" }, "접속을 막았습니다."); }}>접속 차단</button>}
         {m.status === "approved" && <button className="th-btn sm ghost" onClick={() => { const pw = prompt(`${m.name}님의 새 비밀번호(8자 이상)`); if (pw) onPatch(m, { password: pw }, "비밀번호를 재설정했습니다. 본인에게 전달해 주세요."); }}>비밀번호 재설정</button>}
         {m.status !== "pending" && <button className="th-btn sm ghost danger" onClick={() => { if (confirm(`${m.name}님의 계정을 삭제할까요? 되돌릴 수 없습니다.`)) onPatch(m, { remove: true }, "계정을 삭제했습니다."); }}>삭제</button>}
+      </div>
+    </div>
+  );
+}
+
+/** 매장별 초대 링크(마스터 전용). 그 매장 직원에게는 그 매장 링크만 보낸다. */
+function InviteLinks() {
+  const th = useTh();
+  const [origin, setOrigin] = useState("https://unho.vercel.app");
+  useEffect(() => { if (typeof window !== "undefined") setOrigin(window.location.origin); }, []);
+  return (
+    <div className="th-card">
+      <div className="th-cardhead"><h2>매장별 초대 링크</h2><span className="th-small th-muted">링크 미리보기와 가입 화면에는 그 매장 이름만 표시됩니다</span></div>
+      <div className="th-list">
+        {STORES.map((s) => {
+          const url = `${origin}${invitePath(s.id)}`;
+          return (
+            <div className="th-row" key={s.id}>
+              <div className="grow"><b>{s.name}</b><div className="th-muted th-small" style={{ wordBreak: "break-all" }}>{url}</div></div>
+              <button className="th-btn sm" onClick={() => navigator.clipboard.writeText(url).then(() => th.toast(`${s.name} 초대 링크를 복사했습니다.`)).catch(() => th.toast("복사하지 못했습니다.", true))}>복사</button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

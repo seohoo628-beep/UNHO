@@ -226,7 +226,7 @@ function RecipeForm({ item, onClose }: { item: Recipe | null; onClose: () => voi
   return (
     <Modal title={item ? "레시피 수정" : "레시피 등록"} onClose={onClose}>
       <div className="th-form">
-        <Field label="매장"><select value={storeId} onChange={(e) => { setStoreId(e.target.value as StoreId); setLines([]); }}>{STORES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="매장"><select value={storeId} onChange={(e) => { setStoreId(e.target.value as StoreId); setLines([]); }}>{STORES.filter((s) => th.stores.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="메뉴 이름(판매 파일의 이름과 같게)"><input className="th-input" value={menu} onChange={(e) => setMenu(e.target.value)} /></Field>
         <Field label="판매가(원)"><input className="th-input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
       </div>

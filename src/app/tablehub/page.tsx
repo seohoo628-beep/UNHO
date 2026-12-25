@@ -98,7 +98,7 @@ export default function Dashboard() {
           <CaptureShare name="대시보드" />
           <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
         </div>
-        <div className="th-heroline"><b>{th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
+        <div className="th-heroline"><b>{th.storeIds.length === 1 ? storeName(th.storeIds[0]) : th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
       </div>
 
       {items.length > 0 && (

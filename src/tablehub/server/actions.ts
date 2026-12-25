@@ -297,11 +297,17 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
 export async function thSendReportTest(): Promise<Res<string>> {
   try {
     await requireLive("members");
-    const { text, phones } = await buildMorningReport();
+    const { phones, batches } = await buildMorningReport();
     if (!phones.length) throw new Error("설정에 아침 리포트 수신 번호를 먼저 입력해 주세요.");
-    const r = await sendSmsCore(phones, text);
-    if (!r.ok) throw new Error(r.error ?? "발송 실패");
-    return { ok: true, data: `${r.sent ?? phones.length}건 발송 접수` };
+    // 번호가 등록된 매장만 담은 문자를 묶음별로 보낸다(매일 08:00 발송과 같은 방식).
+    let sent = 0; const errors: string[] = [];
+    for (const b of batches) {
+      const r = await sendSmsCore(b.phones, b.text);
+      if (!r.ok) { errors.push(r.error ?? "발송 실패"); continue; }
+      sent += r.sent ?? b.phones.length;
+    }
+    if (!sent && errors.length) throw new Error(errors.join(" / "));
+    return { ok: true, data: `${sent}건 발송 접수${errors.length ? ` · 실패 ${errors.join(" / ")}` : ""}` };
   } catch (e) { return fail(e); }
 }
 
@@ -415,6 +421,7 @@ export async function thPushPrefs(endpoint: string, set?: PushPrefs): Promise<Re
     const w = await requireLive();
     const row = await pushRow(String(endpoint));
     if (!row) return { ok: true, data: null };
+    if (!(row.data.stores ?? []).some((s) => w.stores.includes(s))) throw new Error("권한이 없는 기기입니다.");
     if (!set) return { ok: true, data: prefsOf(row.data) };
     const prefs = { ...prefsOf(row.data), ...Object.fromEntries((["resv", "entry", "punch"] as const).filter((k) => typeof set[k] === "boolean").map((k) => [k, set[k]])) };
     const { error } = await createSupabaseServiceClient().from("th_records").update({ data: { ...row.data, stores: w.stores, role: w.role, name: w.name, prefs }, updated_at: new Date().toISOString() }).eq("id", row.id).eq("kind", "push");
@@ -425,7 +432,9 @@ export async function thPushPrefs(endpoint: string, set?: PushPrefs): Promise<Re
 /** 이 기기의 알림 등록을 지운다. */
 export async function thPushUnsubscribe(endpoint: string): Promise<Res<string>> {
   try {
-    await requireLive();
+    const w = await requireLive();
+    const row = await pushRow(String(endpoint));
+    if (row && !(row.data.stores ?? []).some((s) => w.stores.includes(s))) throw new Error("권한이 없는 기기입니다.");
     const { error } = await createSupabaseServiceClient().from("th_records").delete().eq("id", pushId(String(endpoint))).eq("kind", "push");
     if (error) throw new Error(error.message);
     return { ok: true, data: "이 기기의 알림을 껐습니다." };
@@ -538,7 +547,8 @@ async function notifySignup(name: string, stores: StoreId[], role: MemberRole) {
   if ((count ?? 0) > 5) return;
   await pushToMasters({ title: "가입 신청", body: `${name} (${ROLE_KO[role]} · ${stores.map(storeName).join(", ")})`, link: "/tablehub/members" });
   const settings = (await loadKinds(["settings"])) as StoreSettings[];
-  const phones = [...new Set(settings.flatMap((s) => phonesOf(s.ownerPhones || s.reportPhones)))];
+  // 그 매장의 대표 번호로만 알린다(다른 매장 대표 번호에 타 매장명이 섞여 가면 안 된다).
+  const phones = [...new Set(settings.filter((s) => stores.includes(s.storeId)).flatMap((s) => phonesOf(s.ownerPhones || s.reportPhones)))];
   if (!phones.length) return;
   const c = await smsConfig().catch(() => null);
   if (!c?.key || !c.secret || !c.from) return;

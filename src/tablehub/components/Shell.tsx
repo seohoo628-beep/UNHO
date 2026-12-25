@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV as ALL_NAV } from "../lib/nav";
-import { STORES } from "../lib/stores";
+import { STORES, invitePath, storeTabs } from "../lib/stores";
 import { useTh } from "../lib/store";
 import { ROLE_LABEL, type CheckItem } from "../lib/types";
 import { thLogout } from "../server/actions";
@@ -47,6 +47,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const todo = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today && !c.done).length;
   const NAV = ALL_NAV.filter((n) => !n.need || th.can[n.need]);
   const groups = [...new Set(NAV.map((n) => n.group))];
+  // 매장별 초대 링크로 들어온 체험(로그인 전) 화면은 그 매장 하나만 쓴다.
+  const invite = th.mode === "demo" && th.stores.length === 1 ? th.stores[0] : null;
+  const joinHref = invite ? invitePath(invite) : "/tablehub/join";
+  // 로그인 전에 매장 맥락(초대 링크)도, 로그인도 없으면 매장명을 하나도 보여 주지 않고 안내만 띄운다.
+  const onJoin = path.startsWith("/tablehub/join");
+  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin;
+  // 상단 매장 바: 마스터(플랫폼 대표)만 전체 매장 + 4개 매장 전환. 그 외 계정은 배정된 매장만 보인다.
+  const tabs = storeTabs(th.role, th.stores);
+  const myStores = STORES.filter((s) => tabs.stores.includes(s.id));
   useScrollHints(`${path}|${th.ready}|${th.stores.join()}|${th.scope}`);
   return (
     <div className="th-shell">
@@ -71,25 +80,40 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <InstallApp />
         <header className="th-top">
           <div className="th-seg" role="tablist" aria-label="매장 선택">
-            {th.stores.length > 1 && <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{th.stores.length === STORES.length ? "전체 매장" : "내 매장 전체"}</button>}
-            {STORES.filter((s) => th.stores.includes(s.id)).map((s) => <button key={s.id} className={th.scope === s.id || th.stores.length === 1 ? "on" : ""} onClick={() => th.setScope(s.id)}><i className={`th-sdot sc-${s.id}`} />{s.name}</button>)}
+            {th.ready && tabs.canSwitch && (
+              <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{tabs.allLabel}</button>
+            )}
+            {th.ready && myStores.length > 1 && myStores.map((s) => (
+              <button key={s.id} className={th.scope === s.id ? "on" : ""} onClick={() => th.setScope(s.id)}><i className={`th-sdot sc-${s.id}`} />{s.name}</button>
+            ))}
+            {th.ready && myStores.length === 1 && (
+              <span className="th-onestore" style={{ padding: "6px 12px", borderRadius: 8, background: "var(--card)", color: "var(--ink)", fontWeight: 600, fontSize: 13 }}><i className={`th-sdot sc-${myStores[0].id}`} />{myStores[0].name}</span>
+            )}
           </div>
           <div className="who">
             {th.today && <span className="th-date">{th.today.replace(/-/g, ".")}</span>}
             <HeaderTools />
             {th.ready && (th.mode === "live"
               ? <><Link href="/tablehub/join" className="th-tag dark" title="내 계정·비밀번호 변경">{ROLE_LABEL[th.role]} · {th.userName}</Link>{th.member && <button className="th-btn sm ghost" onClick={async () => { await thLogout(); location.href = "/tablehub/join"; }}>로그아웃</button>}</>
-              : <Link className="th-btn sm pri" href="/tablehub/join">로그인·가입</Link>)}
+              : <Link className="th-btn sm pri" href={joinHref}>로그인·가입</Link>)}
           </div>
         </header>
         <main className="th-content">
-          {th.ready && th.mode === "demo" && (
-            <div className="th-banner"><b>체험 모드</b> <span className="long">예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. <Link href="/tablehub/join" style={{ textDecoration: "underline" }}>가입 후 대표 승인</Link>을 받으면 실제 데이터로 저장됩니다.</span><span className="short">예시 데이터 · 저장되지 않습니다 <Link href="/tablehub/join" style={{ textDecoration: "underline" }}>가입하기</Link></span></div>
+          {th.ready && th.mode === "demo" && !neutral && (
+            <div className="th-banner"><b>체험 모드</b> <span className="long">예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. <Link href={joinHref} style={{ textDecoration: "underline" }}>가입 후 대표 승인</Link>을 받으면 실제 데이터로 저장됩니다.</span><span className="short">예시 데이터 · 저장되지 않습니다 <Link href={joinHref} style={{ textDecoration: "underline" }}>가입하기</Link></span></div>
           )}
           {th.ready && th.mode === "live" && !th.dbReady && (
             <div className="th-banner bad"><b>저장소 준비 필요</b> 데이터베이스에 테이블허브 테이블이 아직 없습니다. 운영 플랫폼 설정의 DB 설정에서 0113 마이그레이션을 실행해 주세요. 그 전에는 저장되지 않습니다.</div>
           )}
-          {th.ready ? children : <div className="th-empty">불러오는 중입니다…</div>}
+          {neutral
+            ? (
+              <div className="th-card">
+                <h2>매장 초대 링크로 들어와 주세요</h2>
+                <p className="th-muted" style={{ marginTop: 8 }}>테이블허브는 매장별 초대 링크로 가입·이용합니다. 매장에서 받은 링크로 접속하거나 로그인해 주세요.</p>
+                <div className="th-actions" style={{ marginTop: 14 }}><Link className="th-btn pri" href="/tablehub/join">로그인</Link></div>
+              </div>
+            )
+            : (th.ready ? children : <div className="th-empty">불러오는 중입니다…</div>)}
         </main>
       </div>
       <div className="th-mnavw">
