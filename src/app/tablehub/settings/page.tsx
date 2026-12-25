@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { RESV_TEMPLATE } from "@th/lib/stores";
 import { Seg } from "@th/components/ui";
@@ -213,6 +214,7 @@ function PosPanel({ locked }: { locked: boolean }) {
   const [busy, setBusy] = useState(false);
   const live = th.mode === "live";
   const url = typeof window === "undefined" ? "/tablehub/api/pos" : `${window.location.origin}/tablehub/api/pos`;
+  const syncUrl = typeof window === "undefined" ? "/tablehub/api/pos/sync" : `${window.location.origin}/tablehub/api/pos/sync`;
   async function load() { const r = await thPosInfo(); if (r.ok) setInfo(r.data); }
   useEffect(() => { if (live && !locked) void load(); }, [live, locked]);
   const copy = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => th.toast(`${what} 복사했습니다.`), () => th.toast("복사하지 못했습니다.", true));
@@ -262,6 +264,17 @@ function PosPanel({ locked }: { locked: boolean }) {
             <span className="th-actions"><button className="th-btn sm" onClick={() => copy(shown.key, "연동 키를")}>키 복사</button><button className="th-btn sm ghost" onClick={() => setShown(null)}>가리기</button></span>
           </div>
         )}
+      </div>
+      <div className="th-card" id="pos-auto">
+        <div className="th-cardhead"><h2>POS 자동 연동 안내 (실시간 API 수신)</h2><button className="th-btn sm" onClick={() => copy(syncUrl, "자동 동기화 주소를")}>주소 복사</button></div>
+        <div className="th-list">
+          <div className="th-row"><div className="grow"><span className="th-strong">자동 동기화 주소</span><div className="th-muted th-small" style={{ wordBreak: "break-all" }}>POST {syncUrl}</div></div></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">인증</span><div className="th-muted th-small">Authorization: Bearer &lt;매장 연동 키&gt; · 서버 환경변수 <code>TABLEHUB_POS_SYNC_TOKEN_&lt;매장&gt;</code> 도 쓸 수 있습니다(토큰은 코드·저장소에 적지 않음)</div></div></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">보내는 형식</span><div className="th-muted th-small"><code>{`{ "mode": "daily" | "monthly" | "menu", "records": [ ... ] }`}</code> — daily: date·netSales·grossSales·discount·receipts·card·cash·other·channel / monthly: year·month·netSales… / menu: date·menuName·qty·sales</div></div></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">같은 날 다시 보내기</span><div className="th-muted th-small">daily 는 <code>firstpos-daily-YYYY-MM-DD</code>, monthly 는 <code>posmonth-&lt;매장&gt;-YYYY-MM</code>, menu 는 날짜·메뉴마다 고정 키로 덮어써 중복이 생기지 않습니다.</div></div></div>
+          <div className="th-row"><div className="grow"><span className="th-strong">PC 예약 작업 (설치 3단계)</span><div className="th-muted th-small">저장소 <code>scripts/firstpos-sync</code> 폴더를 매장·사무실 PC에 복사 → <code>.env</code> 에 FirstPOS 비밀번호와 이 매장 연동 키를 입력 → <code>install_windows_task.bat</code> 더블클릭(매일 23:30·02:00 자동 실행)</div></div></div>
+        </div>
+        <p className="th-small th-muted" style={{ margin: "10px 0 0" }}>자동으로 들어온 매출은 <Link href="/tablehub/analysis?tab=posmonth" className="th-strong">매출 분석 → 월별 종합(POS)</Link> 에서 확인합니다. 일별 매출(daily)은 장부 「매출」의 그 날 기록으로 들어가므로 같은 날 수기 마감 입력을 함께 쓰지 마세요.</p>
       </div>
       <div className="th-card">
         <div className="th-cardhead"><h2>포스 업체 전달용 연동 규격</h2><button className="th-btn sm" onClick={() => copy(`[테이블허브 포스 매출 수신 규격]\n주소: POST ${url}\n인증: Authorization: Bearer <연동 키>\n형식: Content-Type: application/json\n한 번에 최대 500건, 같은 receiptNo 는 덮어씀, 취소는 canceled: true\n\n${POS_SAMPLE}`, "규격을")}>규격 복사</button></div>

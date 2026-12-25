@@ -4,6 +4,8 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { STORE_IDS } from "../lib/stores";
 import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
 import { normalizePosMonths } from "../lib/posMonth";
+import { normalizePosSyncDaily, normalizePosSyncMenu, posSyncMenuPrefix } from "../lib/posSync";
+import { matchSyncToken } from "../lib/posSyncAuth";
 import { toRow } from "./db";
 import type { StoreId } from "../lib/types";
 
@@ -84,4 +86,53 @@ export async function receivePosMonthly(storeId: StoreId, list: unknown[], meta:
     await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: records.length, total: (row.total ?? 0) + records.length, vendor: meta.vendor ?? row.vendor, lastFormat: "json", lastErrors: errors.slice(0, 5) }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
   }
   return { saved: records.length, errors };
+}
+
+/** 자동 동기화 토큰 확인: 환경변수 토큰(매장별) → 없으면 설정 화면에서 발급한 매장 연동 키(thp_...). */
+export async function storeOfSyncToken(token: string): Promise<{ storeId: StoreId; via: "env" | "poskey" } | null> {
+  const envHit = matchSyncToken(token);
+  if (envHit) return { storeId: envHit.storeId, via: "env" };
+  const storeId = await storeOfPosKey(token).catch(() => null);
+  return storeId ? { storeId, via: "poskey" } : null;
+}
+
+/** 연결 키의 최근 수신 기록을 갱신한다(키가 없는 환경변수 토큰이면 조용히 넘어간다). */
+async function touchPosKey(storeId: StoreId, meta: { count: number; vendor: string; errors: string[] }): Promise<void> {
+  const row = await posKeyRow(storeId);
+  if (!row) return;
+  const now = new Date().toISOString();
+  const svc = createSupabaseServiceClient();
+  await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: meta.count, total: (row.total ?? 0) + meta.count, vendor: meta.vendor, lastFormat: "json", lastErrors: meta.errors.slice(0, 5) }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
+}
+
+/** POS 일별 매출(FirstPOS 자동 동기화 mode: daily) 수신. 날짜·매장마다 id 가 고정이라 다시 보내면 그 날을 덮어쓴다. */
+export async function receivePosSyncDaily(storeId: StoreId, list: unknown[]): Promise<{ saved: number; failed: number; errors: string[]; warnings: string[] }> {
+  const n = normalizePosSyncDaily(storeId, list);
+  if (!n.txs.length) return { saved: 0, failed: n.errors.length, errors: n.errors, warnings: n.warnings };
+  const svc = createSupabaseServiceClient();
+  const rows = n.txs.map((r) => toRow(r, "FirstPOS 자동연동"));
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await svc.from("th_records").upsert(rows.slice(i, i + 500), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  await touchPosKey(storeId, { count: n.txs.length, vendor: "firstpos", errors: n.errors });
+  return { saved: n.txs.length, failed: n.errors.length, errors: n.errors, warnings: n.warnings };
+}
+
+/** POS 메뉴별 판매(FirstPOS 자동 동기화 mode: menu) 수신. 보낸 날짜들의 기존 메뉴 줄을 지우고 새로 쓴다. */
+export async function receivePosSyncMenu(storeId: StoreId, list: unknown[]): Promise<{ saved: number; failed: number; errors: string[] }> {
+  const n = normalizePosSyncMenu(storeId, list);
+  if (!n.menus.length) return { saved: 0, failed: n.errors.length, errors: n.errors };
+  const svc = createSupabaseServiceClient();
+  for (const date of n.dates) {
+    const { error } = await svc.from("th_records").delete().eq("kind", "menusale").eq("store_id", storeId).like("id", `${posSyncMenuPrefix(storeId, date)}%`);
+    if (error) throw new Error(error.message);
+  }
+  const rows = n.menus.map((r) => toRow(r, "FirstPOS 자동연동"));
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await svc.from("th_records").upsert(rows.slice(i, i + 500), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  await touchPosKey(storeId, { count: n.menus.length, vendor: "firstpos", errors: n.errors });
+  return { saved: n.menus.length, failed: n.errors.length, errors: n.errors };
 }

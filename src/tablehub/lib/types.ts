@@ -31,6 +31,7 @@ export interface Base {
   dedupKey?: string | null;
   createdAt?: string;
   createdBy?: string | null;
+  posSource?: string; // POS 자동 동기화 출처(예: firstpos)
 }
 
 // 거래(매출·매입·지출)
@@ -53,6 +54,11 @@ export interface Tx extends Base {
   items?: TxItem[];
   photo?: string; // 증빙 이미지 경로
   discount?: number; // 영수증에 적힌 할인 금액(매출에서 이미 뺀 금액). 참고용 표시
+  // POS 일별 자동 동기화(mode: daily)가 함께 남기는 값
+  grossSales?: number; // 총매출(할인 전)
+  receipts?: number; // 영수건수
+  payBreakdown?: { card: number; cash: number; other: number }; // 결제수단별 금액
+  channelBreakdown?: { hall: number; takeout: number; delivery: number }; // 채널별 금액
 }
 export interface TxItem { name: string; qty: number; unit?: string; unitPrice: number; amount: number; ingredientId?: string }
 
