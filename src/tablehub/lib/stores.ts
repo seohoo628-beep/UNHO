@@ -1,8 +1,8 @@
 import type { StoreDef, StoreId, StoreSettings } from "./types";
 
 export const STORES: StoreDef[] = [
-  { id: "black", name: "더블랙", en: "THE BLACK", concept: "다이닝 · 바", mark: "B" },
   { id: "daewoon", name: "대운목장&구도로통닭", en: "DAEWOON & GUDORO", concept: "고기 · 치킨", mark: "D" },
+  { id: "black", name: "더블랙", en: "THE BLACK", concept: "다이닝 · 바", mark: "B" },
   { id: "saebyeok", name: "새벽국밥", en: "SAEBYEOK", concept: "한식 · 국밥", mark: "S" },
   { id: "matignon", name: "마티뇽서울", en: "MATIGNON SEOUL", concept: "다이닝", mark: "M" },
 ];

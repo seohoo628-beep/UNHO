@@ -7,7 +7,7 @@ export function GET() {
   const manifest = {
     name: "TABLEHUB 외식 통합 운영",
     short_name: "테이블허브",
-    description: "더블랙 · 대운목장&구도로통닭 · 새벽국밥 · 마티뇽서울 매출·예약·식자재·근태",
+    description: "대운목장&구도로통닭 · 더블랙 · 새벽국밥 · 마티뇽서울 매출·예약·식자재·근태",
     id: "unho-tablehub-app",
     start_url: "/tablehub",
     scope: "/tablehub",
