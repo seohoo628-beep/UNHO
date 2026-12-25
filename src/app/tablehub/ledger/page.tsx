@@ -38,7 +38,8 @@ function Ledger() {
   const { from, to } = periodRange(period, th.today);
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
   const shown = txs.filter((t) => filter === "전체" || (filter === "매출" ? t.type === "매출" : t.type !== "매출")).sort((a, b) => (b.date + (b.time ?? "")).localeCompare(a.date + (a.time ?? "")));
-  const sum = summarize({ txs: th.all<Tx>("tx"), fixed: [], from, to, storeIds: th.storeIds });
+  // 장부 목록은 비영업 분리 항목까지 그대로 보여 주므로 합계도 전부 포함한다(영업손익은 대시보드·손익 화면 기준).
+  const sum = summarize({ txs: th.all<Tx>("tx"), fixed: [], from, to, storeIds: th.storeIds, includeNonOperating: true });
   // 월·년 기간에 POS 월별 원본(posmonth)이 있으면 「조회 매출」은 tx 에 더하지 않고 POS 실매출을 바로 쓴다.
   const posRecords = th.of<PosMonth>("posmonth");
   const posKind: PosPeriodKind | null = period === "월" || period === "년" ? period : null;
