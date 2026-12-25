@@ -15,13 +15,36 @@ export function PageHead({ eyebrow, title, lead, children }: { eyebrow: string; 
   );
 }
 
-export function Kpi({ label, value, unit, sub, tone, icon, lead }: { label: string; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg"; icon?: React.ReactNode; lead?: boolean }) {
+/** 카드 안의 작은 추이선. 값이 모두 0이면 그리지 않는다. */
+export function Spark({ data, label }: { data: number[]; label: string }) {
+  if (data.length < 2 || data.every((v) => v === 0)) return null;
+  const min = Math.min(...data), max = Math.max(...data), rng = max - min || 1;
+  const W = 100, H = 28;
+  const pts = data.map((v, i) => [i * (W / (data.length - 1)), H - 3 - ((v - min) / rng) * (H - 6)]);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+  return (
+    <div className="th-spark">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}><path className="a" d={`${d} L${W} ${H} L0 ${H} Z`} /><path className="l" d={d} vectorEffect="non-scaling-stroke" /></svg>
+      <span>최근 7일</span>
+    </div>
+  );
+}
+
+/** 직전 기간 대비 증감. up 이 나쁜 지표(비용)는 bad="up". */
+export function Delta({ v, bad = "down" }: { v: number | null; bad?: "up" | "down" }) {
+  if (v == null) return <span>직전 기간 자료 없음</span>;
+  const good = bad === "down" ? v >= 0 : v <= 0;
+  return <span className={good ? "th-pos" : "th-neg"}>직전 대비 {v > 0 ? "▲ +" : v < 0 ? "▼ " : ""}{v}%</span>;
+}
+
+export function Kpi({ label, value, unit, sub, tone, icon, lead, spark }: { label: string; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg"; icon?: React.ReactNode; lead?: boolean; spark?: number[] }) {
   return (
     <div className={`th-card th-kpi${lead ? " lead" : ""}`}>
       {icon && <span className="ico" aria-hidden="true">{icon}</span>}
       <div className="lbl">{label}</div>
       <div className={`val${tone ? ` th-${tone}` : ""}`}>{value}{unit && <small>{unit}</small>}</div>
       {sub && <div className="sub">{sub}</div>}
+      {spark && <Spark data={spark} label={`${label} 최근 7일 추이`} />}
     </div>
   );
 }

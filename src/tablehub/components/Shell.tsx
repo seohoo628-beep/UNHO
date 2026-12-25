@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV as ALL_NAV } from "../lib/nav";
@@ -9,6 +10,35 @@ import { ROLE_LABEL, type CheckItem } from "../lib/types";
 import { thLogout } from "../server/actions";
 import { InstallApp } from "./InstallApp";
 import { HeaderTools } from "./HeaderTools";
+
+/**
+ * 옆으로 밀리는 줄(매장 탭·하단 메뉴 등)에 「더 있음」 흐림을 표시하고, 선택된 항목을 가운데로 가져온다.
+ * 흐림은 data-more="l|r|lr" 로 CSS가 그린다. 하단 메뉴는 감싼 상자에 표시한다.
+ */
+function useScrollHints(key: string) {
+  useEffect(() => {
+    const SEL = ".th-seg, .th-mnav";
+    const mark = (el: HTMLElement) => {
+      const max = el.scrollWidth - el.clientWidth;
+      const v = (max > 2 && el.scrollLeft > 2 ? "l" : "") + (max > 2 && el.scrollLeft < max - 2 ? "r" : "");
+      const t = el.classList.contains("th-mnav") ? el.parentElement : el;
+      if (t && t.dataset.more !== v) t.dataset.more = v;
+    };
+    const center = (el: HTMLElement) => {
+      const a = el.querySelector<HTMLElement>("a.on, button.on");
+      if (!a || el.scrollWidth <= el.clientWidth) return;
+      const pr = el.getBoundingClientRect(), ar = a.getBoundingClientRect();
+      if (ar.left >= pr.left && ar.right <= pr.right) return;
+      el.scrollLeft += ar.left - pr.left - (pr.width - ar.width) / 2;
+    };
+    const all = () => document.querySelectorAll<HTMLElement>(SEL).forEach(mark);
+    const id = requestAnimationFrame(() => { document.querySelectorAll<HTMLElement>(".th-mnav, .th-top .th-seg").forEach(center); all(); });
+    const onScroll = (e: Event) => { const el = e.target; if (el instanceof HTMLElement && el.matches(SEL)) mark(el); };
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", all);
+    return () => { cancelAnimationFrame(id); document.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", all); };
+  }, [key]);
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -26,6 +56,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // 상단 매장 바: 마스터(플랫폼 대표)만 전체 매장 + 4개 매장 전환. 그 외 계정은 배정된 매장만 보인다.
   const tabs = storeTabs(th.role, th.stores);
   const myStores = STORES.filter((s) => tabs.stores.includes(s.id));
+  useScrollHints(`${path}|${th.ready}|${th.stores.join()}|${th.scope}`);
   return (
     <div className="th-shell">
       <aside className="th-side">
@@ -53,10 +84,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{tabs.allLabel}</button>
             )}
             {th.ready && myStores.length > 1 && myStores.map((s) => (
-              <button key={s.id} className={th.scope === s.id ? "on" : ""} onClick={() => th.setScope(s.id)}>{s.name}</button>
+              <button key={s.id} className={th.scope === s.id ? "on" : ""} onClick={() => th.setScope(s.id)}><i className={`th-sdot sc-${s.id}`} />{s.name}</button>
             ))}
             {th.ready && myStores.length === 1 && (
-              <span className="th-onestore" style={{ padding: "6px 12px", borderRadius: 8, background: "var(--card)", color: "var(--ink)", fontWeight: 600, fontSize: 13 }}>{myStores[0].name}</span>
+              <span className="th-onestore" style={{ padding: "6px 12px", borderRadius: 8, background: "var(--card)", color: "var(--ink)", fontWeight: 600, fontSize: 13 }}><i className={`th-sdot sc-${myStores[0].id}`} />{myStores[0].name}</span>
             )}
           </div>
           <div className="who">
@@ -69,7 +100,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="th-content">
           {th.ready && th.mode === "demo" && !neutral && (
-            <div className="th-banner"><b>체험 모드</b> 예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. <Link href={joinHref} style={{ textDecoration: "underline" }}>가입 후 대표 승인</Link>을 받으면 실제 데이터로 저장됩니다.</div>
+            <div className="th-banner"><b>체험 모드</b> <span className="long">예시 데이터입니다. 실제 매장 현황이 아니며, 입력한 내용은 새로고침하면 사라집니다. <Link href={joinHref} style={{ textDecoration: "underline" }}>가입 후 대표 승인</Link>을 받으면 실제 데이터로 저장됩니다.</span><span className="short">예시 데이터 · 저장되지 않습니다 <Link href={joinHref} style={{ textDecoration: "underline" }}>가입하기</Link></span></div>
           )}
           {th.ready && th.mode === "live" && !th.dbReady && (
             <div className="th-banner bad"><b>저장소 준비 필요</b> 데이터베이스에 테이블허브 테이블이 아직 없습니다. 운영 플랫폼 설정의 DB 설정에서 0113 마이그레이션을 실행해 주세요. 그 전에는 저장되지 않습니다.</div>
@@ -85,9 +116,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             : (th.ready ? children : <div className="th-empty">불러오는 중입니다…</div>)}
         </main>
       </div>
-      <nav className="th-mnav" aria-label="메뉴">
-        {NAV.map((n) => <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>{n.short ?? n.label}</Link>)}
-      </nav>
+      <div className="th-mnavw">
+        <nav className="th-mnav" aria-label="메뉴">
+          {NAV.map((n) => <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>{n.short ?? n.label}</Link>)}
+        </nav>
+      </div>
     </div>
   );
 }

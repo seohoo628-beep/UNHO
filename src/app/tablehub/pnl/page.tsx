@@ -55,7 +55,7 @@ export default function Pnl() {
                   <tbody>
                     {cmp.map((r) => (
                       <tr key={r.storeId}>
-                        <td className="th-strong">{storeName(r.storeId)}</td>
+                        <td className="th-strong"><i className={`th-sdot sc-${r.storeId}`} />{storeName(r.storeId)}</td>
                         {r.sales === 0 ? <td colSpan={5} className="th-muted">매출 기록 없음</td> : <>{cmpCols.map((c) => <td key={c.key} className={`num ${mark(r, c.key)}`}>{c.fmt(r)}</td>)}<td className={`num ${r.profit >= 0 ? "" : "th-neg"}`}>{r.profit.toLocaleString("ko-KR")}</td></>}
                       </tr>
                     ))}
@@ -65,7 +65,7 @@ export default function Pnl() {
               <div className="th-mcards">
                 {cmp.map((r) => (
                   <div className="th-mcard th-cmpcard" key={r.storeId}>
-                    <div className="th-strong">{storeName(r.storeId)}</div>
+                    <div className="th-strong"><i className={`th-sdot sc-${r.storeId}`} />{storeName(r.storeId)}</div>
                     {r.sales === 0 ? <div className="th-muted th-small">매출 기록 없음</div> : (
                       <div className="th-cmpgrid">
                         {cmpCols.map((c) => <div key={c.key}><span>{c.label}</span><b className={mark(r, c.key)}>{c.fmt(r)}</b></div>)}
