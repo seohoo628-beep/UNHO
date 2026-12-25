@@ -699,6 +699,14 @@
 .th-menufilter { padding:12px 16px; margin-bottom:16px; }
 .th-menufilter-row { display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; }
 .th-menufilter-g { display:flex; align-items:center; gap:8px; min-width:0; max-width:100%; }
+.th-menufilter-g > .th-small { flex:none; white-space:nowrap; }
+/* 기간 선택: 시작일 ~ 종료일 직접 입력 */
+.th-menudates { display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap; margin-top:10px; }
+.th-menudate { display:flex; align-items:center; gap:6px; flex:1 1 150px; min-width:0; max-width:260px; }
+.th-menudate > span { flex:none; font-size:12px; color:var(--sub); }
+.th-menudate input { flex:1 1 auto; min-width:0; width:100%; padding:0 8px; font-variant-numeric:tabular-nums; }
+.th-menudate-sep { flex:none; color:var(--sub); }
+.th-menuhint { margin-top:6px; font-size:12px; color:var(--warn); }
 .th-menuperiod { display:block; margin-top:8px; }
 .th-menukpis { margin-bottom:16px; }
 .th .th-menu-top .val { font-size:18px; line-height:1.35; letter-spacing:-.02em; overflow-wrap:anywhere; }
@@ -724,8 +732,13 @@
 .th-menusales-empty .th-empty { line-height:1.7; }
 @media (max-width:640px) {
   .th-menufilter { padding:12px; }
-  .th-menufilter-g { flex:1 1 100%; justify-content:space-between; }
-  .th-menufilter-g .th-seg { flex:1 1 auto; justify-content:flex-end; }
+  .th-menufilter-g { flex:1 1 100%; justify-content:space-between; align-items:flex-start; }
+  .th-menufilter-g > .th-small { padding-top:9px; }
+  .th-menufilter-g .th-seg { flex:0 1 auto; justify-content:flex-start; }
+  .th-menufilter-g .th-menurange { flex:1 1 auto; min-width:0; flex-wrap:wrap; overflow-x:visible; }
+  .th-menudates { gap:8px; }
+  .th-menudate { flex:1 1 100%; max-width:none; }
+  .th-menudate-sep { display:none; }
   .th-menulist { max-height:none; overflow:visible; }
   .th-menurank-head { display:none; }
   .th-menurank .line { grid-template-columns:minmax(0,1fr) auto; row-gap:1px; }

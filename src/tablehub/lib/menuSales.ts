@@ -1,11 +1,13 @@
 // 매출 분석 「메뉴별 판매량」 탭 — menusale(메뉴·날짜별 판매 수량·매출) 집계·정렬·비중 (순수 함수).
 // FirstPOS 상품별(000029) 동기화·엑셀 가져오기로 들어온 menusale 기록을 메뉴 이름으로 묶는다.
-import { addDays } from "./finance";
+import { addDays, daysInMonth } from "./finance";
 import type { MenuSale, StoreId } from "./types";
 
-export type MenuRangeKey = "전체" | "최근 7일" | "최근 30일";
-export const MENU_SALES_RANGES: readonly MenuRangeKey[] = ["전체", "최근 7일", "최근 30일"];
+export type MenuRangeKey = "전체" | "오늘" | "최근 7일" | "최근 30일" | "이번 달" | "지난달" | "기간 선택";
+export const MENU_SALES_RANGES: readonly MenuRangeKey[] = ["전체", "오늘", "최근 7일", "최근 30일", "이번 달", "지난달", "기간 선택"];
 export const MENU_SALES_DEFAULT_RANGE: MenuRangeKey = "전체";
+/** 직접 시작일~종료일을 고르는 기간 키. */
+export const MENU_SALES_CUSTOM_RANGE: MenuRangeKey = "기간 선택";
 
 export type MenuSortKey = "매출순" | "수량순";
 export const MENU_SALES_SORTS: readonly MenuSortKey[] = ["매출순", "수량순"];
@@ -30,11 +32,82 @@ export interface MenuSalesSummary {
   to: string | null;
 }
 
-/** 기간 키 → 시작일(YYYY-MM-DD). 「전체」는 제한 없음(null). 오늘을 포함해 최근 7일/30일. */
+/** YYYY-MM 의 바로 앞 달(YYYY-MM). 1월이면 전년 12월. */
+export function prevMonthOf(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** 그 달 전체 범위: 1일 ~ 말일. */
+export function menuSalesMonthRange(month: string): { from: string; to: string } {
+  const last = String(daysInMonth(month)).padStart(2, "0");
+  return { from: `${month}-01`, to: `${month}-${last}` };
+}
+
+/** 기간 키 → 시작일(YYYY-MM-DD). 「전체」「기간 선택」은 제한 없음(null). 오늘을 포함해 최근 7일/30일. */
 export function menuSalesRangeFrom(range: MenuRangeKey, today: string): string | null {
+  if (range === "오늘") return today;
   if (range === "최근 7일") return addDays(today, -6);
   if (range === "최근 30일") return addDays(today, -29);
+  if (range === "이번 달") return `${today.slice(0, 7)}-01`;
+  if (range === "지난달") return menuSalesMonthRange(prevMonthOf(today.slice(0, 7))).from;
   return null;
+}
+
+/** 기간 키 → 종료일(YYYY-MM-DD). 「전체」「기간 선택」은 제한 없음(null). 지난달은 그 달 말일, 나머지는 오늘. */
+export function menuSalesRangeTo(range: MenuRangeKey, today: string): string | null {
+  if (range === "전체" || range === "기간 선택") return null;
+  if (range === "지난달") return menuSalesMonthRange(prevMonthOf(today.slice(0, 7))).to;
+  return today;
+}
+
+/** 프리셋(오늘·최근 7일·최근 30일·이번 달·지난달) → { from, to }. 전체·기간 선택은 null. */
+export function menuSalesPresetRange(range: MenuRangeKey, today: string): { from: string; to: string } | null {
+  const from = menuSalesRangeFrom(range, today);
+  const to = menuSalesRangeTo(range, today);
+  return from && to ? { from, to } : null;
+}
+
+export interface MenuSalesSelection {
+  from: string;
+  to: string;
+  swapped: boolean; // 시작일이 종료일보다 늦어 서로 바꿔 보정했는지
+}
+
+/**
+ * 직접 고른 시작일·종료일 보정.
+ *  · 한쪽만 비면 다른 쪽으로 채우고, 둘 다 비면 오늘 하루로 본다.
+ *  · 시작일 > 종료일이면 서로 바꿔 [from, to] 로 만든다(swapped = true).
+ */
+export function normalizeMenuSalesRange(from?: string | null, to?: string | null, today = ""): MenuSalesSelection {
+  let a = String(from ?? "").trim(), b = String(to ?? "").trim();
+  if (!a && !b) return { from: today, to: today, swapped: false };
+  if (!a) a = b;
+  if (!b) b = a;
+  if (a > b) return { from: b, to: a, swapped: true };
+  return { from: a, to: b, swapped: false };
+}
+
+/**
+ * 화면이 실제로 집계하는 [from, to].
+ *  · 전체: 기록이 있는 범위(bounds). 기록이 없으면 오늘 하루.
+ *  · 기간 선택: 직접 고른 시작일·종료일(역순이면 보정).
+ *  · 프리셋: 오늘 기준 이번 달·지난달·최근 7일/30일·오늘.
+ */
+export function menuSalesEffectiveRange(
+  range: MenuRangeKey,
+  today: string,
+  custom: { from?: string | null; to?: string | null } = {},
+  bounds: { first: string; last: string } | null = null,
+): MenuSalesSelection {
+  if (range === "전체") {
+    const b = bounds ?? { first: today, last: today };
+    return { from: b.first, to: b.last, swapped: false };
+  }
+  if (range === "기간 선택") return normalizeMenuSalesRange(custom.from, custom.to, today);
+  const p = menuSalesPresetRange(range, today);
+  return p ? { from: p.from, to: p.to, swapped: false } : { from: today, to: today, swapped: false };
 }
 
 /** 매장 범위 안 menusale 기록의 가장 이른 날·가장 늦은 날. 기록이 없으면 null. */

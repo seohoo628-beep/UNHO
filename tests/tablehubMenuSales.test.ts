@@ -8,7 +8,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import {
-  MENU_SALES_RANGES, MENU_SALES_SORTS, filterMenuSales, menuSalesDateBounds, menuSalesRangeFrom, summarizeMenuSales,
+  MENU_SALES_RANGES, MENU_SALES_SORTS, filterMenuSales, menuSalesDateBounds, menuSalesEffectiveRange, menuSalesPresetRange,
+  menuSalesRangeFrom, menuSalesRangeTo, normalizeMenuSalesRange, summarizeMenuSales,
 } from "../src/tablehub/lib/menuSales";
 import { ANALYSIS_MENU_TAB, ANALYSIS_TABS, analysisTabFromQuery, initialAnalysisTab } from "../src/tablehub/lib/analysis";
 import {
@@ -78,7 +79,7 @@ test("수량순 정렬: 판매 수량 많은 메뉴가 1위 — Top 1 도 정렬
 });
 
 test("기간 필터: 전체 / 최근 7일(오늘 포함 7일) / 최근 30일 — 기간 밖 데이터는 빠진다", () => {
-  assert.deepEqual(MENU_SALES_RANGES, ["전체", "최근 7일", "최근 30일"]);
+  assert.deepEqual([...MENU_SALES_RANGES], ["전체", "오늘", "최근 7일", "최근 30일", "이번 달", "지난달", "기간 선택"]);
   assert.deepEqual(MENU_SALES_SORTS, ["매출순", "수량순"]);
   assert.equal(menuSalesRangeFrom("전체", "2026-12-25"), null);
   assert.equal(menuSalesRangeFrom("최근 7일", "2026-12-25"), "2026-12-19");
@@ -129,6 +130,130 @@ test("화면: 메뉴별 판매량 탭 — KPI 4개·정렬 토글·기간 필터
   assert.ok(panel.includes("scripts/firstpos-sync") && panel.includes("/tablehub/ledger?import=1"));
   assert.ok(panel.includes('href="/tablehub/settings?tab=pos"'));
   for (const key of [".th-menufilter", ".th-menulist", ".th-menurank", ".th-menu-top", ".th-menusales-empty"]) assert.ok(css.includes(key), key);
+});
+
+test("기간 프리셋 확대: 전체·오늘·최근 7일·최근 30일·이번 달·지난달·기간 선택", () => {
+  assert.equal(menuSalesRangeFrom("전체", "2026-12-25"), null);
+  assert.equal(menuSalesRangeTo("전체", "2026-12-25"), null);
+  assert.equal(menuSalesRangeFrom("오늘", "2026-12-25"), "2026-12-25");
+  assert.equal(menuSalesRangeTo("오늘", "2026-12-25"), "2026-12-25");
+  assert.deepEqual(menuSalesPresetRange("오늘", "2026-12-25"), { from: "2026-12-25", to: "2026-12-25" });
+  assert.deepEqual(menuSalesPresetRange("최근 7일", "2026-12-25"), { from: "2026-12-19", to: "2026-12-25" });
+  assert.deepEqual(menuSalesPresetRange("최근 30일", "2026-12-25"), { from: "2026-11-26", to: "2026-12-25" });
+  // 이번 달: 1일 ~ 오늘. 지난달: 그 달 1일 ~ 말일
+  assert.deepEqual(menuSalesPresetRange("이번 달", "2026-12-25"), { from: "2026-12-01", to: "2026-12-25" });
+  assert.deepEqual(menuSalesPresetRange("지난달", "2026-12-25"), { from: "2026-11-01", to: "2026-11-30" });
+  // 1월이면 지난달은 전년 12월, 윤년 2월은 29일까지
+  assert.deepEqual(menuSalesPresetRange("지난달", "2027-01-15"), { from: "2026-12-01", to: "2026-12-31" });
+  assert.deepEqual(menuSalesPresetRange("지난달", "2028-03-10"), { from: "2028-02-01", to: "2028-02-29" });
+  assert.deepEqual(menuSalesPresetRange("이번 달", "2028-02-10"), { from: "2028-02-01", to: "2028-02-10" });
+  // 전체·기간 선택은 프리셋 범위가 없다
+  assert.equal(menuSalesPresetRange("전체", "2026-12-25"), null);
+  assert.equal(menuSalesPresetRange("기간 선택", "2026-12-25"), null);
+  assert.equal(menuSalesRangeFrom("기간 선택", "2026-12-25"), null);
+  assert.equal(menuSalesRangeTo("기간 선택", "2026-12-25"), null);
+});
+
+test("이번 달·지난달 프리셋 집계: 그 달 안의 기록만 합산하고 오늘 이후·지난달 기록은 뺀다", () => {
+  const NOVDEC: MenuSale[] = [
+    ms("2026-11-30", "지난달 메뉴", 2, 20_000),
+    ms("2026-12-01", "이번달 메뉴", 3, 30_000),
+    ms("2026-12-10", "이번달 메뉴", 1, 10_000),
+    ms("2026-12-20", "이번달 메뉴", 4, 40_000),
+  ];
+  const b = menuSalesDateBounds(NOVDEC)!;
+  assert.deepEqual(b, { first: "2026-11-30", last: "2026-12-20" });
+  // 12/15 기준 이번 달 = 12/01 ~ 12/15 → 12/20 기록은 빠진다
+  const thisMonth = menuSalesEffectiveRange("이번 달", "2026-12-15", {}, b);
+  assert.deepEqual(thisMonth, { from: "2026-12-01", to: "2026-12-15", swapped: false });
+  const tm = summarizeMenuSales(NOVDEC, { from: thisMonth.from, to: thisMonth.to });
+  assert.equal(tm.menuCount, 1);
+  assert.equal(tm.totalQty, 4);
+  assert.equal(tm.totalAmount, 40_000);
+  assert.equal(tm.from, "2026-12-01");
+  assert.equal(tm.to, "2026-12-10");
+  // 지난달 = 11/01 ~ 11/30 → 11/30 기록만
+  const lastMonth = menuSalesEffectiveRange("지난달", "2026-12-15", {}, b);
+  assert.deepEqual(lastMonth, { from: "2026-11-01", to: "2026-11-30", swapped: false });
+  const lm = summarizeMenuSales(NOVDEC, { from: lastMonth.from, to: lastMonth.to });
+  assert.equal(lm.menuCount, 1);
+  assert.equal(lm.items[0].menu, "지난달 메뉴");
+  assert.equal(lm.totalAmount, 20_000);
+  // 전체는 기록 범위 전체
+  const all = menuSalesEffectiveRange("전체", "2026-12-15", {}, b);
+  assert.deepEqual(all, { from: "2026-11-30", to: "2026-12-20", swapped: false });
+  assert.equal(summarizeMenuSales(NOVDEC, { from: all.from, to: all.to }).totalAmount, 100_000);
+});
+
+test("직접 기간 선택: 시작일~종료일 집계 · 시작일>종료일이면 자동 보정 · 기간 밖(기록 없음) 안내", () => {
+  const b = menuSalesDateBounds(SALES, ["daewoon"])!;
+  // 12/22 ~ 12/23: 구도로 통닭(30개·690,000) + 생맥주(80개·400,000)
+  const sel = menuSalesEffectiveRange("기간 선택", "2026-12-25", { from: "2026-12-22", to: "2026-12-23" }, b);
+  assert.deepEqual(sel, { from: "2026-12-22", to: "2026-12-23", swapped: false });
+  const s = summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: sel.from, to: sel.to });
+  assert.deepEqual(s.items.map((x) => x.menu), ["구도로 통닭", "생맥주"]);
+  assert.equal(s.totalQty, 110);
+  assert.equal(s.totalAmount, 1_090_000);
+  assert.equal(s.menuCount, 2);
+  assert.equal(s.top?.menu, "구도로 통닭");
+  assert.equal(s.items[0].share, 63.3); // 690000 / 1090000 = 63.30%
+  assert.equal(s.from, "2026-12-22");
+  assert.equal(s.to, "2026-12-23");
+  // 시작일 > 종료일: 서로 바꿔 보정하고 swapped 로 알린다
+  assert.deepEqual(normalizeMenuSalesRange("2026-12-24", "2026-12-20", "2026-12-25"), { from: "2026-12-20", to: "2026-12-24", swapped: true });
+  assert.deepEqual(menuSalesEffectiveRange("기간 선택", "2026-12-25", { from: "2026-12-24", to: "2026-12-20" }, b), { from: "2026-12-20", to: "2026-12-24", swapped: true });
+  const fixed = summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: "2026-12-20", to: "2026-12-24" });
+  assert.equal(fixed.menuCount, 4); // 보정된 기간은 전체와 같은 5일
+  // 하루만 고른 경우
+  assert.deepEqual(normalizeMenuSalesRange("2026-12-24", "2026-12-24", "2026-12-25"), { from: "2026-12-24", to: "2026-12-24", swapped: false });
+  assert.equal(summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: "2026-12-24", to: "2026-12-24" }).items[0].menu, "된장술밥");
+  // 한쪽이 비면 다른 쪽으로 채우고, 둘 다 비면 오늘 하루
+  assert.deepEqual(normalizeMenuSalesRange("", "2026-12-22", "2026-12-25"), { from: "2026-12-22", to: "2026-12-22", swapped: false });
+  assert.deepEqual(normalizeMenuSalesRange("2026-12-22", "", "2026-12-25"), { from: "2026-12-22", to: "2026-12-22", swapped: false });
+  assert.deepEqual(normalizeMenuSalesRange("", "", "2026-12-25"), { from: "2026-12-25", to: "2026-12-25", swapped: false });
+  assert.deepEqual(menuSalesEffectiveRange("기간 선택", "2026-12-25", {}, b), { from: "2026-12-25", to: "2026-12-25", swapped: false });
+  // 전체: 기록 범위. 기록이 하나도 없으면 오늘 하루
+  assert.deepEqual(menuSalesEffectiveRange("전체", "2026-12-25", {}, b), { from: "2026-12-20", to: "2026-12-24", swapped: false });
+  assert.deepEqual(menuSalesEffectiveRange("전체", "2026-12-25", {}, null), { from: "2026-12-25", to: "2026-12-25", swapped: false });
+  // 기록 범위 밖을 고르면 빈 결과(화면은 안내 + 「기록 있는 기간 보기」 버튼을 보여 준다)
+  const out = summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: "2026-11-01", to: "2026-11-30" });
+  assert.equal(out.menuCount, 0);
+  assert.equal(out.top, null);
+  assert.equal(out.totalQty, 0);
+  assert.equal(out.totalAmount, 0);
+  assert.equal(out.from, null);
+  assert.equal(out.to, null);
+  // 범위 끝 날을 포함한다(경계값)
+  assert.equal(summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: "2026-12-20", to: "2026-12-20" }).totalAmount, 520_000);
+  assert.equal(summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: "2026-12-24", to: "2026-12-24" }).totalAmount, 260_000);
+  assert.equal(summarizeMenuSales(SALES, { storeIds: ["daewoon"], from: "2026-12-25", to: "2026-12-30" }).menuCount, 0);
+});
+
+test("화면: 기간 프리셋 7종·직접 기간 선택(시작일~종료일)·역순 안내·빈 기간 안내와 원탭 버튼", () => {
+  const panel = src("../src/tablehub/components/MenuSalesPanel.tsx");
+  const css = src("../src/app/tablehub/tablehub.css");
+  // 프리셋 7종이 세그먼트에 그대로 나온다
+  assert.ok(panel.includes("MENU_SALES_RANGES.map("));
+  // 직접 기간 선택 입력: type=date 두 개(시작일·종료일)
+  assert.equal((panel.match(/type="date"/g) ?? []).length, 2);
+  assert.ok(panel.includes('aria-label="시작일"') && panel.includes('aria-label="종료일"'));
+  assert.ok(panel.includes("MENU_SALES_CUSTOM_RANGE"));
+  assert.ok(panel.includes("<span>시작일</span>") && panel.includes("<span>종료일</span>"));
+  // 역순 보정 안내
+  assert.ok(panel.includes("sel.swapped") && panel.includes("자동 보정했습니다"));
+  // 기간 요약 문구: 매장 · from — to · 전체 기록 min — max
+  assert.ok(panel.includes("{storeLabel} · {from} — {to} · 전체 기록 {bounds.first} — {bounds.last}"));
+  // 빈 기간 안내 문구 + 기록 있는 기간 보기 원탭 버튼
+  assert.ok(panel.includes("선택한 기간에 메뉴별 판매 기록이 없습니다. (현재 기록: {bounds.first} ~ {bounds.last})"));
+  assert.ok(panel.includes("기록 있는 기간 보기"));
+  assert.ok(panel.includes('onClick={() => setRange("전체")}'));
+  // 기존 KPI·순위·정렬은 그대로
+  for (const k of ["총 판매 수량", "메뉴별 매출 합계", "판매 메뉴 종류", "Top 1 메뉴", "th-menurank"]) assert.ok(panel.includes(k), k);
+  // 스타일: 기간 세그먼트·날짜 입력·역순 안내
+  for (const key of [".th-menurange", ".th-menudates", ".th-menudate", ".th-menudate-sep", ".th-menuhint"]) assert.ok(css.includes(key), key);
+  // 모바일(390px)에서 기간 세그먼트가 줄바꿈되고 왼쪽 정렬된다(좌측 빈 공백 제거)
+  assert.ok(/\.th-menufilter-g \.th-menurange \{[^}]*flex-wrap:wrap/.test(css));
+  assert.ok(/\.th-menufilter-g \.th-menurange \{[^}]*overflow-x:visible/.test(css));
 });
 
 // ── 대시보드 「확인이 필요한 항목」: POS 월별 반영 달의 미입력 오탐 · 중복 경고 제거 ──
