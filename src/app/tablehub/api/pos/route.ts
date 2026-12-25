@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { posSalesFromGrid, posSalesOf, posVendorOf, parseCsv, POS_MAX } from "@th/lib/pos";
-import { receivePosMonthly, receivePosSales, storeOfPosKey } from "@th/server/pos";
+import { receivePosMonthly, receivePosSales, storeOfSyncToken } from "@th/server/pos";
+import { handlePosSyncBody } from "@th/server/posApi";
 
 // 포스(POS) 매출 수신 창구. 매장별 연동 키(Authorization: Bearer thp_...)로 인증한다.
 // 보낸 판매는 장부의 「매출」로 저장되고, 같은 영수증 번호를 다시 보내면 덮어쓴다(중복 없음).
@@ -10,11 +11,12 @@ export const runtime = "nodejs";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: Request) {
-  const auth = req.headers.get("authorization") ?? "";
-  const key = auth.startsWith("Bearer ") ? auth.slice(7).trim() : (req.headers.get("x-api-key") ?? "").trim();
+  const hdr = req.headers.get("authorization") ?? "";
+  const key = hdr.toLowerCase().startsWith("bearer ") ? hdr.slice(7).trim() : (req.headers.get("x-api-key") ?? "").trim();
   if (!key) return json({ ok: false, error: "연동 키가 없습니다. Authorization: Bearer <키> 로 보내 주세요." }, 401);
-  const storeId = await storeOfPosKey(key);
-  if (!storeId) return json({ ok: false, error: "연동 키가 올바르지 않습니다." }, 401);
+  const auth = await storeOfSyncToken(key);
+  if (!auth) return json({ ok: false, error: "연동 키가 올바르지 않습니다." }, 401);
+  const storeId = auth.storeId;
   const type = req.headers.get("content-type") ?? "";
   const url = new URL(req.url);
   let vendor = posVendorOf(req.headers.get("x-pos-vendor") ?? url.searchParams.get("vendor"));
@@ -32,6 +34,10 @@ export async function POST(req: Request) {
   } else {
     let body: unknown;
     try { body = await req.json(); } catch { return json({ ok: false, error: "본문이 JSON 형식이 아닙니다." }, 400); }
+    // mode(daily·monthly·menu) 자동 동기화 본문은 /tablehub/api/pos/sync 와 같은 처리기로 넘긴다.
+    if (body && typeof body === "object" && !Array.isArray(body) && typeof (body as { mode?: unknown }).mode === "string") {
+      return handlePosSyncBody(storeId, body, auth.via);
+    }
     if (body && typeof body === "object" && Array.isArray((body as { monthly?: unknown }).monthly)) monthly = (body as { monthly: unknown[] }).monthly;
     if (!monthly) sales = posSalesOf(body);
     if (body && typeof body === "object" && "vendor" in (body as object)) vendor = posVendorOf((body as { vendor?: unknown }).vendor);
@@ -57,8 +63,8 @@ export async function POST(req: Request) {
 
 /** 연결 확인용. 키가 맞으면 매장만 알려 준다. */
 export async function GET(req: Request) {
-  const auth = req.headers.get("authorization") ?? "";
-  const key = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const storeId = key ? await storeOfPosKey(key) : null;
-  return storeId ? json({ ok: true, store: storeId }) : json({ ok: false, error: "연동 키가 올바르지 않습니다." }, 401);
+  const hdr = req.headers.get("authorization") ?? "";
+  const key = hdr.toLowerCase().startsWith("bearer ") ? hdr.slice(7).trim() : (req.headers.get("x-api-key") ?? "").trim();
+  const auth = key ? await storeOfSyncToken(key) : null;
+  return auth ? json({ ok: true, store: auth.storeId }) : json({ ok: false, error: "연동 키가 올바르지 않습니다." }, 401);
 }

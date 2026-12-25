@@ -1,0 +1,5 @@
+# 엑셀 읽기 (필수)
+openpyxl>=3.1
+# API 전송에 requests 를 쓰면 편합니다(없으면 파이썬 기본 urllib 으로 보냄)
+requests>=2.31
+# 브라우저 자동 다운로드(FIRSTPOS_USE_BROWSER=1)를 쓸 때만: pip install playwright && python -m playwright install chromium

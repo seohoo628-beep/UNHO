@@ -56,7 +56,20 @@ export default function Analysis() {
       </PageHead>
       <div style={{ marginBottom: 14 }}><Seg value={tab} options={TABS} onChange={setTab} /></div>
 
-      {tab === "월별 종합(POS)" && <PosMonthPanel />}
+      {tab === "월별 종합(POS)" && (
+        <>
+          <div className="th-card" style={{ marginBottom: 12, padding: "12px 16px" }}>
+            <div className="th-row" style={{ border: 0, padding: 0 }}>
+              <div className="grow">
+                <span className="th-strong">POS 자동 연동 안내(실시간 API 수신)</span>
+                <div className="th-muted th-small">PC 예약 작업(<code>scripts/firstpos-sync</code>)이 매일 일별·월별·메뉴별 매출을 보내면 이 탭과 장부에 자동으로 반영됩니다.</div>
+              </div>
+              <Link href="/tablehub/settings?tab=pos" className="th-btn sm">연동 설정·주소</Link>
+            </div>
+          </div>
+          <PosMonthPanel />
+        </>
+      )}
 
       {tab === "요일·시간대" && (
         <>

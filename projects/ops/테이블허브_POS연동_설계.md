@@ -33,7 +33,18 @@
 - 월 목표 미달 예상(`targetPace`·`targetStatus`)은 그 달 `posmonth` 가 있으면 tx 대신 POS 실매출·영업일수로 월말을 예상한다(`posPaceForecast`: 영업일 평균 × 남은 영업일수).
 - 매입·매출(`/tablehub/ledger`) 상단에 `PosMonthStrip` 한 줄 요약(연간·최신월·전월 대비 → 월별 종합(POS) 탭). 월·년 모드의 `조회 매출` KPI 도 POS 원본 우선.
 
+## FirstPOS 자동 동기화 API·PC 예약 작업 (2026-12-25 추가)
+- **수신 창구**: `POST /tablehub/api/pos/sync` (별칭 `POST /api/tablehub/pos/sync`) · 연결 확인 `GET` 같은 주소. `Authorization: Bearer <토큰>`.
+  - 토큰: 설정 → 포스 연동에서 발급한 매장 연동 키(`thp_<매장>_...`, 해시만 저장) 또는 서버 환경변수 `TABLEHUB_POS_SYNC_TOKEN_<매장>`(예: `TABLEHUB_POS_SYNC_TOKEN_DAEWOON`, 16자 이상) · `TABLEHUB_POS_SYNC_TOKENS=daewoon=...,black=...` · `TABLEHUB_POS_SYNC_TOKEN` + `TABLEHUB_POS_SYNC_STORE`. 토큰 원문은 코드·저장소에 넣지 않는다.
+  - 본문 `{ "mode": "daily" | "monthly" | "menu", "records": [ ... ] }` (body 의 `store` 가 토큰 매장과 다르면 403, 모드별 상한 daily 500 · monthly 36 · menu 3000).
+- **daily** — `{ date, netSales, grossSales?, discount?, receipts?, card?, cash?, other?, channel? }` → 장부 `tx` 1건(그 날짜 매출). id `firstpos-daily-<매장>-YYYY-MM-DD`, dedupKey `firstpos-daily-YYYY-MM-DD`. `card/cash/other` 는 `payBreakdown`, 채널 객체는 `channelBreakdown` 에 함께 남는다. 결제 합계가 실매출과 다르면 경고만 남기고 원본 그대로 저장한다.
+- **monthly** — `{ year, month, netSales, grossSales?, discount?, receipts?, businessDays?, supply?, vat?, card?, cash?, cashReceipt?, other?, hall?, takeout?, delivery? }` → `posmonth`(id `posmonth-<매장>-YYYY-MM`). 예전 `{ monthly: [...] }` 형식(`month: "YYYY-MM"` + `payment`·`channel` 객체)도 그대로 받는다. `POST /tablehub/api/pos` 로 `mode` 본문을 보내도 같은 처리기로 들어간다.
+- **menu** — `{ date, menuName, qty, sales }` → `menusale`(id `firstpos-menu-<매장>-YYYY-MM-DD-<메뉴해시>`). 같은 날짜의 기존 메뉴 줄을 지우고 새로 쓴다(식자재 소요·원가 분석용). 같은 날·같은 메뉴가 두 번 오면 수량·매출을 합친다.
+- **매장·사무실 Windows PC 패키지** `scripts/firstpos-sync/`: `sync_firstpos.py`(엑셀 판별 → daily/monthly/menu 전송, 계정·비번·토큰은 로컬 `.env` 에서만 읽음) · `install_windows_task.bat`(매일 23:30 · 02:00 작업 스케줄러 등록) · `run_now.bat` · `.env.example` · `README.md`. `FIRSTPOS_USE_BROWSER=1` 이면 Playwright 로 asp.firstpos.co.kr 에 로그인해 보고서를 내려받고, 기본(0)은 `inbox` 폴더의 엑셀만 전송한다. `--probe` 로 로그인 후 링크를 확인해 `FIRSTPOS_DAILY_URL`·`FIRSTPOS_MONTHLY_URL`·`FIRSTPOS_MENU_URL` 을 채운다.
+- **화면**: 설정 → 포스 연동 상단 `POS 자동 연동 안내 (실시간 API 수신)` 카드, 매출 분석 → 월별 종합(POS) 탭 상단 안내 줄.
+- **배포 후 남은 것**: Vercel 환경변수에 매장 토큰(`TABLEHUB_POS_SYNC_TOKEN_DAEWOON`) 등록(또는 설정에서 연동 키 발급 후 PC `.env` 에 입력), 실제 매장 PC에서 `run_now.bat` 1회 확인, ASP 보고서 주소(`--probe`) 확정.
+
 ## 남은 일
 1. 업체별 외부 연동 제공 여부 문의(오케이포스·포스뱅크·토스플레이스·티오더·페이히어). 확인된 업체부터 1순위로 전환.
 2. 매장별 실제 백오피스 CSV 샘플 1개씩 받아 열 이름 확인 → 동의어 보강(현재는 일반 열 이름 기준).
-3. 매장 PC 예약 작업 스크립트(curl 한 줄) 배포.
+3. 매장 PC 예약 작업 스크립트(curl 한 줄) 배포. — FirstPOS 는 `scripts/firstpos-sync/` 패키지로 대체(2026-12-25).
