@@ -89,7 +89,7 @@ function Report() {
                   <thead><tr><th>매장</th><th className="num">매출</th><th className="num">원가율</th><th className="num">인건비율</th><th className="num">이익률</th></tr></thead>
                   <tbody>
                     {cmp.map((r) => (
-                      <tr key={r.storeId}><td>{storeName(r.storeId)}</td>
+                      <tr key={r.storeId}><td><i className={`th-sdot sc-${r.storeId}`} />{storeName(r.storeId)}</td>
                         {r.sales === 0 ? <td colSpan={4} className="sub">기록 없음</td> : <><td className="num">{won(r.sales)}</td><td className={`num ${r.worst.includes("costRate") ? "neg" : ""}`}>{r.costRate}%</td><td className={`num ${r.worst.includes("laborRate") ? "neg" : ""}`}>{r.laborRate}%</td><td className={`num ${r.worst.includes("profitRate") ? "neg" : ""}`}>{r.profitRate}%</td></>}
                       </tr>
                     ))}

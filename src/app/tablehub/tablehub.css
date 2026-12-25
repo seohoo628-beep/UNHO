@@ -488,3 +488,20 @@
   .th-head .th-actions, .th-heroline.th-actions { flex-wrap:wrap; overflow:visible; margin:0; padding:0; width:100%; }
   .th-head .th-actions > *, .th-heroline.th-actions > * { flex:0 0 auto; }
 }
+
+/* 매출 분석: 매장별 매출 구성 */
+.th-mix { margin-bottom:16px; }
+.th-mixbar { display:flex; height:14px; border-radius:99px; overflow:hidden; background:var(--soft); gap:2px; }
+.th-mixbar i { display:block; background:var(--sc); min-width:3px; }
+.th-mixleg { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 14px; margin:12px 0 4px; }
+.th-mixleg > div { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.th-mixleg span { font-size:12px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.th-mixleg b { font-size:15px; font-variant-numeric:tabular-nums; } .th-mixleg em { font-style:normal; font-size:11.5px; color:var(--sub); }
+.th-weekcols { display:flex; align-items:stretch; gap:6px; height:150px; margin-top:14px; }
+.th-weekcols > div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:0; }
+.th-weekcols .col { width:100%; max-width:44px; display:flex; flex-direction:column-reverse; border-radius:6px 6px 2px 2px; overflow:hidden; gap:1px; min-height:2px; }
+.th-weekcols .col i { display:block; background:var(--sc); flex-basis:0; }
+.th-weekcols .v { font-size:10.5px; color:var(--sub); margin-bottom:3px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.th-weekcols .k { font-size:10.5px; color:var(--sub); margin-top:5px; white-space:nowrap; }
+@media (max-width: 640px) { .th-mixleg { grid-template-columns:repeat(2,minmax(0,1fr)); } .th-weekcols { gap:3px; height:130px; } .th-weekcols .v { font-size:9px; } .th-weekcols .k { font-size:9.5px; } }
+@media print { .th-sdot, .th-mixbar i, .th-weekcols .col i { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
