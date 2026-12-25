@@ -45,9 +45,9 @@ export interface Pace { monthTarget: number; actual: number; forecast: number | 
  * 1일에는 예상치를 내지 않는다. behind = 예상치가 목표의 95% 미만.
  * posMonth(그 달 POS 월별 종합)가 있으면 일별 장부(tx) 대신 POS 원본 실매출·영업일수로 누적과 월말을 예상한다.
  */
-export function targetPace(txs: Tx[], storeId: StoreId, today: string, dailyTarget: number, posMonth?: PosMonthPace | null): Pace {
+export function targetPace(txs: Tx[], storeId: StoreId, today: string, dailyTarget: number, posMonth?: PosMonthPace | null, monthlyTarget?: number | null): Pace {
   const month = today.slice(0, 7), dim = daysInMonth(month), day = Number(today.slice(8, 10));
-  const monthTarget = dailyTarget * dim;
+  const monthTarget = monthlyTarget && monthlyTarget > 0 ? monthlyTarget : dailyTarget * dim;
   const left = dim - day + 1; // 오늘 포함 남은 날
   if (posMonth && posMonth.net > 0) {
     const actual = posMonth.net;

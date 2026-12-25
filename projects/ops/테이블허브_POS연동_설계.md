@@ -52,6 +52,16 @@
 - 「요일·시간대」 탭 상단 빈 상태 안내 배너: `월별 종합(POS) 엑셀만 등록되어 있어 …` + `월별 종합(POS) 보기 →` · `엑셀 올리기` 버튼.
 - 파서·판단: `src/tablehub/lib/posDaily.ts` · `posExcel.ts` · `analysis.ts`. 업로더: `src/tablehub/components/PosExcelImport.tsx`.
 
+### 매출 분석 → 「메뉴별 판매량」 탭 · FirstPOS 완성판 스크립트 · 대시보드 경고 정리 (2026-12-25 추가)
+- 매출 분석 탭에 **「메뉴별 판매량」**(`?tab=menu` 딥링크) 추가. 기존 `menusale`(FirstPOS 상품별 동기화·엑셀 가져오기)을 그대로 읽어 메뉴 이름으로 묶는다.
+  - KPI 4개: 총 판매 수량 · 메뉴별 매출 합계 · 판매 메뉴 종류 · Top 1 메뉴(이름·수량·매출).
+  - 기간 필터 **전체 / 최근 7일 / 최근 30일**(기본 전체), 정렬 토글 **매출순 / 수량순**, 매장 범위는 상단 매장 선택(`th.storeIds`)을 따른다.
+  - 순위 리스트: 순위 배지 · 메뉴명 · 수량 · 매출액 · 매출 비중(%) 가로 막대(막대 길이 = 매출 비중). 기록이 없으면 포스 연동 설정·엑셀 업로드 안내.
+  - 순수 함수: `src/tablehub/lib/menuSales.ts` · 화면: `src/tablehub/components/MenuSalesPanel.tsx`.
+- **FirstPOS 완성판 동기화 스크립트**(IBSheet `mySheet1` 직접 추출): `daily` 000199/`day_total010`, `monthly` 000213/`month_total010`, `menu` 000029/`prod011` (`fnSearch()` 후 최근 7일·최대 페이지) → `scripts/firstpos-sync/sync_firstpos.py` 에 반영. `install_windows_task.bat`·`run_now.bat` 는 한글 윈도우 cmd 깨짐 방지를 위해 순수 ASCII + CRLF 로 교체.
+- **대시보드 「확인이 필요한 항목」**: POS 월별 종합(`posmonth`, 실매출>0)이 있는 달은 일별 매출 미입력 경고에서 뺐다(`posMonthCovers` · `missingCloses`·`detectAlerts`). 같은 날짜 미입력이 두 줄로 겹치지 않게 `detectAlerts` 의 미입력 문구는 대시보드에서 빼고 `missingCloses` 한 줄로만 알린다.
+- **대운목장 월 매출 목표 1억 원**(2026-12-25 대표 확정): `StoreSettings.monthlyTarget = 100,000,000`(기본값). 월 목표는 이 값, 일 목표는 월 목표 ÷ 그 달 일수(`monthTargetOf`·`dayTargetOf`). 설정 → 매장 설정의 「월 매출 목표(원)」에서 바꿀 수 있고, 저장된 설정에 월 목표가 없으면 기본값(1억)이 적용된다.
+
 ## 남은 일
 1. 업체별 외부 연동 제공 여부 문의(오케이포스·포스뱅크·토스플레이스·티오더·페이히어). 확인된 업체부터 1순위로 전환.
 2. 매장별 실제 백오피스 CSV 샘플 1개씩 받아 열 이름 확인 → 동의어 보강(현재는 일반 열 이름 기준).

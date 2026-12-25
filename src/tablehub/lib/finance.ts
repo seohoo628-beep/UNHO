@@ -135,26 +135,50 @@ export function posPaceForecast(net: number, businessDays: number, day: number, 
 }
 
 export interface TargetStatus { target: number; actual: number; rate: number; monthTarget: number; monthActual: number; monthRate: number; forecast: number; source?: "tx" | "pos" }
-/** 일 목표 달성률과 월 누적·월말 예상치. posMonth 가 있으면 월 누적·월말 예상은 POS 원본 실매출 기준으로 낸다. */
-export function targetStatus(txs: Tx[], storeId: StoreId, date: string, dailyTarget: number, posMonth?: PosMonthPace | null): TargetStatus {
+
+/** 그 달의 월 매출 목표(원). monthlyTarget(사장님이 정한 월 목표)이 있으면 그 값, 없으면 일 매출 목표 × 그 달 일수. */
+export const monthTargetOf = (month: string, s: { dailyTarget: number; monthlyTarget?: number | null }) =>
+  s.monthlyTarget && s.monthlyTarget > 0 ? s.monthlyTarget : s.dailyTarget * daysInMonth(month);
+
+/** 그 달 기준 하루 목표(원). 월 목표가 있으면 월 목표 ÷ 그 달 일수(반올림), 없으면 일 매출 목표. */
+export const dayTargetOf = (month: string, s: { dailyTarget: number; monthlyTarget?: number | null }) =>
+  s.monthlyTarget && s.monthlyTarget > 0 ? Math.round(s.monthlyTarget / daysInMonth(month)) : s.dailyTarget;
+
+/** 일 목표 달성률과 월 누적·월말 예상치. posMonth 가 있으면 월 누적·월말 예상은 POS 원본 실매출 기준으로 낸다.
+ *  monthlyTarget 이 있으면 월 목표는 그 값(예: 대운목장 1억), 일 목표는 월 목표 ÷ 그 달 일수. */
+export function targetStatus(txs: Tx[], storeId: StoreId, date: string, dailyTarget: number, posMonth?: PosMonthPace | null, monthlyTarget?: number | null): TargetStatus {
   const month = date.slice(0, 7);
   const dim = daysInMonth(month);
   const day = Number(date.slice(8, 10));
   const sales = txs.filter((t) => t.storeId === storeId && t.type === "매출");
   const actual = sales.filter((t) => t.date === date).reduce((a, t) => a + t.amount, 0);
-  const monthTarget = dailyTarget * dim;
+  const monthly = monthlyTarget && monthlyTarget > 0 ? monthlyTarget : 0;
+  const dayTarget = monthly ? Math.round(monthly / dim) : dailyTarget;
+  const monthTarget = monthly || dailyTarget * dim;
   if (posMonth && posMonth.net > 0) {
     const monthActual = posMonth.net;
     const forecast = posPaceForecast(monthActual, posMonth.businessDays, day, dim) ?? 0;
-    return { target: dailyTarget, actual, rate: pct(actual, dailyTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast, source: "pos" };
+    return { target: dayTarget, actual, rate: pct(actual, dayTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast, source: "pos" };
   }
   const monthActual = sales.filter((t) => t.date.startsWith(month) && t.date <= date).reduce((a, t) => a + t.amount, 0);
-  return { target: dailyTarget, actual, rate: pct(actual, dailyTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast: Math.round((monthActual / day) * dim), source: "tx" };
+  return { target: dayTarget, actual, rate: pct(actual, dayTarget), monthTarget, monthActual, monthRate: pct(monthActual, monthTarget), forecast: Math.round((monthActual / day) * dim), source: "tx" };
 }
 
 export interface Alert { storeId: StoreId; level: "warn" | "info"; text: string }
-/** 이상 징후: 미입력 매장, 같은 요일 평균 대비 하락, 원가율 상한 초과. date는 점검 기준일(보통 어제). */
-export function detectAlerts(txs: Tx[], settings: StoreSettings[], date: string, names: Record<string, string>): Alert[] {
+
+/**
+ * 그 매장·그 날(또는 달 YYYY-MM)이 POS 월별 종합(posmonth, 실매출>0)에 들어 있는지.
+ * 월별 POS만 있고 일별 장부(tx)가 없는 달은 「매출 미입력」 경고를 띄우지 않는다(이중 경고·오탐 방지).
+ */
+export function posMonthCovers(records: readonly { storeId: StoreId; month: string; net: number }[] | null | undefined, storeId: StoreId, dateOrMonth: string): boolean {
+  if (!records?.length) return false;
+  const month = dateOrMonth.slice(0, 7);
+  return records.some((r) => r.storeId === storeId && r.month === month && r.net > 0);
+}
+
+/** 이상 징후: 미입력 매장, 같은 요일 평균 대비 하락, 원가율 상한 초과. date는 점검 기준일(보통 어제).
+ *  posMonths 를 주면 그 달이 POS 월별 종합에 있는 매장은 미입력 경고에서 뺀다. */
+export function detectAlerts(txs: Tx[], settings: StoreSettings[], date: string, names: Record<string, string>, posMonths?: readonly { storeId: StoreId; month: string; net: number }[] | null): Alert[] {
   const out: Alert[] = [];
   for (const st of settings) {
     const s = st.storeId;
@@ -163,7 +187,7 @@ export function detectAlerts(txs: Tx[], settings: StoreSettings[], date: string,
     const today = dayOf(date);
     const prev = [7, 14, 21, 28].map((n) => dayOf(addDays(date, -n))).filter((v) => v > 0);
     if (today === 0) {
-      if (sales.length) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: ${date.slice(5)} 매출이 입력되지 않았습니다` });
+      if (sales.length && !posMonthCovers(posMonths, s, date)) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: ${date.slice(5)} 매출이 입력되지 않았습니다` });
       continue;
     }
     if (prev.length >= 2) {
