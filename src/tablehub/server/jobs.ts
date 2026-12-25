@@ -4,20 +4,22 @@ import { sendSmsCore } from "@/lib/sms";
 import type { CashCount, Reservation, StoreSettings, Tx } from "../lib/types";
 import { storeName } from "../lib/stores";
 import { todayKst, addDays } from "../lib/finance";
-import { morningReport } from "../lib/report";
+import { morningReport, morningReportBatches, reportPhoneList, type MorningReportBatch } from "../lib/report";
 import { monthlyReportText, weeklyReportText } from "../lib/insight";
 import { loadKinds, toRow } from "./db";
 
-export async function buildMorningReport(): Promise<{ text: string; phones: string[] }> {
+export async function buildMorningReport(): Promise<{ text: string; phones: string[]; batches: MorningReportBatch[] }> {
   const today = todayKst();
   const recs = await loadKinds(["tx", "settings", "reservation"], addDays(today, -40));
   const settings = recs.filter((r) => r.kind === "settings") as StoreSettings[];
-  const text = morningReport({ txs: recs.filter((r) => r.kind === "tx") as Tx[], settings, reservations: recs.filter((r) => r.kind === "reservation") as Reservation[], yesterday: addDays(today, -1), today });
-  const phones = [...new Set(settings.flatMap((s) => (s.reportPhones ?? "").split(/[,\s]+/)).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 9))];
-  return { text, phones };
+  const base = { txs: recs.filter((r) => r.kind === "tx") as Tx[], settings, reservations: recs.filter((r) => r.kind === "reservation") as Reservation[], yesterday: addDays(today, -1), today };
+  // text는 4매장 전체(슬랙 웹후크용), 문자는 batches대로 번호가 등록된 매장만 담아 보낸다.
+  const batches = morningReportBatches(base);
+  const phones = [...new Set(batches.flatMap((b) => b.phones))];
+  return { text: morningReport(base), phones, batches };
 }
 
-const phonesOf = (settings: StoreSettings[]) => [...new Set(settings.flatMap((s) => (s.reportPhones ?? "").split(/[,\s]+/)).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 9))];
+const phonesOf = (settings: StoreSettings[]) => [...new Set(settings.flatMap((s) => reportPhoneList(s.reportPhones)))];
 
 /** 매월 1일: 지난달 마감 요약. 1일이 아니면 null. 수신 번호는 아침 리포트와 같다. */
 export async function buildMonthlyReport(today = todayKst()): Promise<{ text: string; phones: string[]; month: string } | null> {

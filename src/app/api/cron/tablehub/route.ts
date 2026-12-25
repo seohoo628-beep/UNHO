@@ -15,8 +15,11 @@ export async function GET(req: Request) {
   }
   const out: Record<string, unknown> = {};
   try {
-    const { text, phones } = await buildMorningReport();
-    out.report = phones.length ? await sendSmsCore(phones, text) : { skipped: "수신 번호 없음" };
+    const { text, batches } = await buildMorningReport();
+    // 번호별로 그 번호가 등록된 매장만 담은 문자를 따로 보낸다.
+    const reports: { stores: string[]; phones: number; sms: Awaited<ReturnType<typeof sendSmsCore>> }[] = [];
+    for (const b of batches) reports.push({ stores: b.stores, phones: b.phones.length, sms: await sendSmsCore(b.phones, b.text) });
+    out.report = reports.length ? reports : { skipped: "수신 번호 없음" };
     const hook = process.env.SLACK_WEBHOOK_TABLEHUB;
     if (hook) {
       const url = `https://${hook.split("https://").pop()}`;

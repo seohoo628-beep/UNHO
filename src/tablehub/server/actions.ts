@@ -297,11 +297,17 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
 export async function thSendReportTest(): Promise<Res<string>> {
   try {
     await requireLive("members");
-    const { text, phones } = await buildMorningReport();
+    const { phones, batches } = await buildMorningReport();
     if (!phones.length) throw new Error("설정에 아침 리포트 수신 번호를 먼저 입력해 주세요.");
-    const r = await sendSmsCore(phones, text);
-    if (!r.ok) throw new Error(r.error ?? "발송 실패");
-    return { ok: true, data: `${r.sent ?? phones.length}건 발송 접수` };
+    // 번호가 등록된 매장만 담은 문자를 묶음별로 보낸다(매일 08:00 발송과 같은 방식).
+    let sent = 0; const errors: string[] = [];
+    for (const b of batches) {
+      const r = await sendSmsCore(b.phones, b.text);
+      if (!r.ok) { errors.push(r.error ?? "발송 실패"); continue; }
+      sent += r.sent ?? b.phones.length;
+    }
+    if (!sent && errors.length) throw new Error(errors.join(" / "));
+    return { ok: true, data: `${sent}건 발송 접수${errors.length ? ` · 실패 ${errors.join(" / ")}` : ""}` };
   } catch (e) { return fail(e); }
 }
 
