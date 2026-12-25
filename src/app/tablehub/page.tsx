@@ -8,12 +8,13 @@ import { CaptureShare } from "@th/components/Capture";
 import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
+import { monthlySalesWithPos, posChannelList, posPeriodTotals, posSalesSplit, previousPeriodBase, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
 import { estimateLabor } from "@th/lib/payroll";
 import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
 import { cashOff, missingCloses } from "@th/lib/close";
 import { daySplit, targetPace } from "@th/lib/insight";
-import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
+import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, PosMonth, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const svg = (d: React.ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -33,16 +34,30 @@ export default function Dashboard() {
   const names = useMemo(() => Object.fromEntries(STORES.map((s) => [s.id, s.name])), []);
 
   const laborOf = (ids: StoreId[], f: string, t: string) => Object.fromEntries(ids.map((s) => [s, estimateLabor(th.all<Staff>("staff").filter((x) => x.storeId === s), th.all<Attendance>("attendance"), th.all<Shift>("shift"), f, t, daysInMonth)]));
-  const sum = summarize({ txs, fixed: th.all<FixedCost>("fixed"), from, to, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, from, to) });
+  const posRecords = th.of<PosMonth>("posmonth");
+  const posKind: PosPeriodKind | null = period === "월" || period === "년" ? period : null;
+  // 월·년 기간에 POS 월별 원본(posmonth)이 있으면 매출 KPI 는 tx 에 더하지 않고 POS 실매출을 그대로 쓴다(이중 합산 금지).
+  const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, th.today) : null;
+  const raw = summarize({ txs, fixed: th.all<FixedCost>("fixed"), from, to, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, from, to) });
+  const sum = pos ? withPosSales(raw, pos.net) : raw;
   const span = rangeDays(from, to);
   const prev = summarize({ txs, fixed: [], from: addDays(from, -span), to: addDays(from, -1), storeIds: th.storeIds });
-  const diff = prev.sales > 0 ? Math.round(((sum.sales - prev.sales) / prev.sales) * 1000) / 10 : null;
   // 비용·이익 비교는 직전 기간도 인건비·고정비를 똑같이 넣어 계산한다.
   const pFrom = addDays(from, -span), pTo = addDays(from, -1);
-  const prevFull = summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: pFrom, to: pTo, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, pFrom, pTo) });
+  let prevFull = summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: pFrom, to: pTo, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, pFrom, pTo) });
+  let prevPos: ReturnType<typeof posPeriodTotals> = null;
+  if (posKind) {
+    const pb = previousPeriodBase(posKind, th.today);
+    prevPos = posPeriodTotals(posRecords, th.storeIds, posKind, pb);
+    if (prevPos) {
+      const pr = periodRange(period, pb);
+      prevFull = withPosSales(summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: pr.from, to: pr.to, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, pr.from, pr.to) }), prevPos.net);
+    }
+  }
+  const diff = pos ? pos.diff : (prev.sales > 0 ? Math.round(((sum.sales - prev.sales) / prev.sales) * 1000) / 10 : null);
   const pct = (a: number, b: number) => (prevFull.sales > 0 && b !== 0 ? Math.round(((a - b) / Math.abs(b)) * 1000) / 10 : null);
   const costDiff = pct(sum.sales - sum.profit, prevFull.sales - prevFull.profit);
-  const profitDiff = pct(sum.profit, prevFull.profit);
+  const profitDiff = pos && !prevPos ? null : pct(sum.profit, prevFull.profit);
   const days7 = Array.from({ length: 7 }, (_, i) => addDays(th.today, i - 6));
   const daily = days7.map((d) => summarize({ txs, fixed: th.all<FixedCost>("fixed"), from: d, to: d, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, d, d) }));
   const resvDaily = days7.map((d) => th.of<Reservation>("reservation").filter((r) => r.date === d && r.status === "확정").length);
@@ -56,7 +71,10 @@ export default function Dashboard() {
   const missing = missingCloses(txs, th.storeIds, th.today, 7);
   const cashBad = th.of<CashCount>("cashcount").filter((c) => c.date >= addDays(th.today, -7) && cashOff(c)).sort((a, b) => b.date.localeCompare(a.date));
   const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-  const paceBad = Number(th.today.slice(8, 10)) >= 8 ? th.storeIds.map((s) => ({ s, p: targetPace(txs, s, th.today, th.settings(s).dailyTarget) })).filter((x) => x.p.behind && (x.p.forecast ?? 0) < x.p.monthTarget * 0.9) : [];
+  // 그 매장의 이번 달 POS 월별 종합(원본). 있으면 목표 진행·월말 예상을 tx 대신 POS 실매출·영업일수로 계산한다.
+  const posMonthOf = (s: StoreId) => posRecords.find((r) => r.storeId === s && r.month === th.today.slice(0, 7)) ?? null;
+  const paceOf = (s: StoreId) => { const pm = posMonthOf(s); return targetPace(txs, s, th.today, th.settings(s).dailyTarget, pm ? { net: pm.net, businessDays: pm.businessDays } : null); };
+  const paceBad = Number(th.today.slice(8, 10)) >= 8 ? th.storeIds.map((s) => ({ s, p: paceOf(s) })).filter((x) => x.p.behind && (x.p.forecast ?? 0) < x.p.monthTarget * 0.9) : [];
   // 급한 것(빨강)을 먼저: 매출 급감·재고 부족·현금 부족. 나머지(노랑)는 소비기한·미입력·목표·원가율.
   const items: { key: string; lv: "bad" | "warn"; body: React.ReactNode }[] = [
     ...alerts.filter((a) => a.text.includes("낮음")).map((a, i) => ({ key: `drop-${i}`, lv: "bad" as const, body: <span>{a.text}</span> })),
@@ -64,7 +82,7 @@ export default function Dashboard() {
     ...cashBad.map((c) => ({ key: c.id, lv: (c.diff < 0 ? "bad" : "warn") as "bad" | "warn", body: <><span>{names[c.storeId]} {md(c.date)} 현금 {c.diff > 0 ? "남음" : "부족"} {Math.abs(c.diff).toLocaleString("ko-KR")}원{c.memo ? ` · ${c.memo}` : " · 사유 없음"}</span> <Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} className="th-strong">확인</Link></> })),
     ...(expiring.length ? [{ key: "exp", lv: "warn" as const, body: <span>소비기한 3일 이내 {expiring.length}개 품목: {expiring.slice(0, 4).map((i) => i.name).join(", ")}</span> }] : []),
     ...missing.map((m) => ({ key: `miss-${m.storeId}`, lv: "warn" as const, body: <><span>{names[m.storeId]} 매출 미입력 {m.dates.length}일: {m.dates.map(md).join(", ")}</span> <Link href={`/tablehub/ledger?close=${m.dates[m.dates.length - 1]}&store=${m.storeId}`} className="th-strong">마감 입력</Link></> })),
-    ...paceBad.map(({ s, p }) => ({ key: `pace-${s}`, lv: "warn" as const, body: <><span>{names[s]} 월 목표 미달 예상: 월말 {man(p.forecast ?? 0)}원 / 목표 {man(p.monthTarget)}원 · 남은 {p.left}일 하루 {man(p.needPerDay)}원 필요</span> <Link href="/tablehub/analysis" className="th-strong">분석</Link></> })),
+    ...paceBad.map(({ s, p }) => ({ key: `pace-${s}`, lv: "warn" as const, body: <><span>{names[s]} 월 목표 미달 예상: 월말 {man(p.forecast ?? 0)}원 / 목표 {man(p.monthTarget)}원 · 남은 {p.left}일 하루 {man(p.needPerDay)}원 필요{p.source === "pos" ? " (POS 원본 기준)" : ""}</span> <Link href="/tablehub/analysis" className="th-strong">분석</Link></> })),
     ...alerts.filter((a) => !a.text.includes("낮음")).map((a, i) => ({ key: `al-${i}`, lv: "warn" as const, body: <span>{a.text}</span> })),
   ];
   const badN = items.filter((x) => x.lv === "bad").length;
@@ -74,10 +92,10 @@ export default function Dashboard() {
   const resv = th.of<Reservation>("reservation").filter((r) => r.date === th.today && r.status === "확정").sort((a, b) => a.time.localeCompare(b.time));
   const checks = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today);
   const comp = completion(checks);
-  const mix = channelMix(sum.byChannel);
-  const months = monthlySales(txs, th.storeIds, th.today.slice(0, 7), 12);
+  const mix = pos ? posChannelList(pos) : channelMix(sum.byChannel);
+  const months = monthlySalesWithPos(monthlySales(txs, th.storeIds, th.today.slice(0, 7), 12), posRecords, th.storeIds);
   const monthsShown = months.slice(Math.max(0, months.findIndex((m) => m.sales > 0 || m.expense > 0)));
-  const split = salesSplit(txs, th.storeIds, from, to);
+  const split = pos ? posSalesSplit(pos) : salesSplit(txs, th.storeIds, from, to);
   const share = (v: number) => (split.total > 0 ? Math.round((v / split.total) * 1000) / 10 : 0);
 
   const noLoc = th.storeIds.filter((s) => th.settings(s).lat == null);
@@ -111,6 +129,9 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* POS 월별 원본(FirstPOS 월별종합) 요약 — 일 주간일 때도 첫 화면에서 연간·당월 매출이 바로 보이게 확인 항목 바로 아래에 둡니다. */}
+      <PosMonthSummaryCard />
+
       {setup.length > 0 && (
         <div className="th-card th-setup" data-nocapture="">
           <div className="th-cardhead"><h2>먼저 끝낼 설정 {setup.length}건</h2><span className="th-muted th-small">끝내면 이 안내는 사라집니다</span></div>
@@ -118,9 +139,11 @@ export default function Dashboard() {
         </div>
       )}
       <div className="th-grid c4">
-        <Kpi lead icon={ICON.wallet} label="총 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={<Delta v={diff} />} spark={daily.map((d) => d.sales)} />
-        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원" sub={<><Delta v={costDiff} bad="up" /> · 원가율 {sum.costRate.toFixed(1)}%</>} spark={daily.map((d) => d.sales - d.profit)} />
-        <Kpi icon={ICON.trend} label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={<><Delta v={profitDiff} /> · 이익률 {sum.profitRate}%</>} spark={daily.map((d) => d.profit)} />
+        <Kpi lead icon={ICON.wallet} label="총 매출" badge={pos ? <span className="th-tag">POS 원본 반영</span> : undefined} value={sum.sales.toLocaleString("ko-KR")} unit="원"
+          sub={pos ? <><Delta v={diff} /> · {pos.label} POS 월별종합</> : <Delta v={diff} />}
+          spark={pos ? undefined : daily.map((d) => d.sales)} />
+        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원" sub={<><Delta v={costDiff} bad="up" /> · 원가율 {sum.costRate.toFixed(1)}%{pos ? " · 지출은 장부 기준" : ""}</>} spark={pos ? undefined : daily.map((d) => d.sales - d.profit)} />
+        <Kpi icon={ICON.trend} label="영업이익(추정)" value={sum.profit.toLocaleString("ko-KR")} unit="원" tone={sum.profit >= 0 ? "pos" : "neg"} sub={<><Delta v={profitDiff} /> · 이익률 {sum.profitRate}%</>} spark={pos ? undefined : daily.map((d) => d.profit)} />
         <Kpi icon={ICON.calendar} label="오늘의 예약" value={String(resv.length)} unit="건" sub={`예약 인원 ${resv.reduce((a, r) => a + r.party, 0)}명 · 확정 기준`} spark={resvDaily} />
       </div>
 
@@ -131,7 +154,7 @@ export default function Dashboard() {
           <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between", marginTop: 10, gap: 10, flexWrap: "wrap" }}><span>입력·가져오기 한 장부 기준</span><Link href="/tablehub/ledger" style={{ color: "var(--ink)" }}>장부 자세히 보기 →</Link></div>
         </div>
         <div className="th-card">
-          <div className="th-cardhead"><h2>채널별 매출</h2><span className="th-muted th-small">기간 합계</span></div>
+          <div className="th-cardhead"><h2>채널별 매출</h2><span className="th-muted th-small">{pos ? "POS 원본 · 기간 합계" : "기간 합계"}</span></div>
           {mix.length === 0 ? <div className="th-empty">기간 내 매출이 없습니다</div> : mix.map((m) => (
             <div key={m.channel} style={{ marginBottom: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>{m.channel}</span><span className="th-muted">{m.amount.toLocaleString("ko-KR")}원 · {m.share}%</span></div>
@@ -143,12 +166,12 @@ export default function Dashboard() {
 
       <div className="th-grid c2">
         <div className="th-card">
-          <div className="th-cardhead"><div><h2>월별 매출 추이</h2><div className="th-muted th-small">최근 {monthsShown.length}개월 · 아래 숫자는 전월 대비</div></div><Link className="th-small" href="/tablehub/pnl" style={{ color: "var(--ink)" }}>손익 보기 →</Link></div>
+          <div className="th-cardhead"><div><h2>월별 매출 추이</h2><div className="th-muted th-small">최근 {monthsShown.length}개월 · 아래 숫자는 전월 대비{monthsShown.some((m) => m.pos) ? " · POS 원본이 있는 달은 POS 실매출" : ""}</div></div><Link className="th-small" href="/tablehub/pnl" style={{ color: "var(--ink)" }}>손익 보기 →</Link></div>
           {monthsShown.every((m) => m.sales === 0) ? <div className="th-empty">아직 매출 기록이 없습니다</div> : <MonthBars data={monthsShown} current={th.today.slice(0, 7)} />}
           <div className="th-small th-muted" style={{ marginTop: 8 }}>이번 달은 오늘까지의 누적이라 전월 대비를 표시하지 않습니다.</div>
         </div>
         <div className="th-card">
-          <div className="th-cardhead"><h2>홀·배달, 결제수단</h2><span className="th-muted th-small">기간 합계</span></div>
+          <div className="th-cardhead"><h2>홀·배달, 결제수단</h2><span className="th-muted th-small">{pos ? "POS 원본 · 기간 합계" : "기간 합계"}</span></div>
           {split.total === 0 ? <div className="th-empty">기간 내 매출이 없습니다</div> : (
             <>
               <div className="th-split"><i style={{ width: `${share(split.hall)}%` }} /><i className="b" style={{ width: `${share(split.delivery)}%` }} /></div>
@@ -159,29 +182,30 @@ export default function Dashboard() {
               <div className="th-paygrid">
                 {(["카드", "현금", "배달앱", "기타"] as const).map((k) => <div key={k}><span>{k}</span><b>{split.pay[k].toLocaleString("ko-KR")}</b><em>{share(split.pay[k])}%</em></div>)}
               </div>
-              <div className="th-small th-muted" style={{ marginTop: 8 }}>결제수단은 입력·가져온 자료에 적힌 값 기준입니다. 「일 매출 마감」으로 적으면 카드·현금이 정확히 나뉩니다.</div>
+              <div className="th-small th-muted" style={{ marginTop: 8 }}>{pos ? "POS 월별종합의 채널·결제수단 구분 기준입니다." : "결제수단은 입력·가져온 자료에 적힌 값 기준입니다. 「일 매출 마감」으로 적으면 카드·현금이 정확히 나뉩니다."}</div>
             </>
           )}
         </div>
       </div>
-
-      <PosMonthSummaryCard />
 
       <div className="th-sectitle"><h2>우리 매장<span>{th.storeIds.length}곳 · 기간 매출과 목표 달성</span></h2>{th.can.settings && <Link className="th-small" href="/tablehub/settings">목표 설정 →</Link>}</div>
       <div style={{ marginBottom: 16 }}>
         <div className="th-grid c4">
           {STORES.filter((s) => th.storeIds.includes(s.id)).map((s) => {
             const st = th.settings(s.id);
-            const t = targetStatus(txs, s.id, th.today, st.dailyTarget);
-            const pace = targetPace(txs, s.id, th.today, st.dailyTarget);
+            const pm = posMonthOf(s.id);
+            const t = targetStatus(txs, s.id, th.today, st.dailyTarget, pm ? { net: pm.net, businessDays: pm.businessDays } : null);
+            const pace = paceOf(s.id);
+            const storePos = posKind ? posPeriodTotals(posRecords, [s.id], posKind, th.today) : null;
             const ps = summarize({ txs, fixed: [], from, to, storeIds: [s.id] });
+            const storeSales = storePos ? storePos.net : ps.sales;
             return (
               <div key={s.id} className={`th-card th-store sc-${s.id}`}>
                 <div className="top"><div className={`th-mark m-${s.id}`}>{s.mark}</div><span className="arrow" aria-hidden="true">↗</span></div>
                 <div className="en">{s.en}</div>
                 <div className="nm">{s.name}</div>
                 <div className="th-muted th-small">{s.concept}</div>
-                <div className="foot"><span className="th-muted th-small">기간 매출</span><b>{ps.sales.toLocaleString("ko-KR")}<small className="th-muted" style={{ fontSize: 12, fontWeight: 400 }}> 원</small></b></div>
+                <div className="foot"><span className="th-muted th-small">기간 매출{storePos ? " · POS 원본" : ""}</span><b>{storeSales.toLocaleString("ko-KR")}<small className="th-muted" style={{ fontSize: 12, fontWeight: 400 }}> 원</small></b></div>
                 {st.dailyTarget > 0 ? (
                   <>
                     <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between" }}><span>오늘 {t.rate}%</span><span>월 누적 {t.monthRate}%</span></div>

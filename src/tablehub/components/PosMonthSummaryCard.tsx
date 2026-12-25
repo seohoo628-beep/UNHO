@@ -94,3 +94,29 @@ export function PosMonthSummaryCard() {
     </div>
   );
 }
+
+/** 매입·매출 탭 상단 한 줄 요약 — POS 월별 종합 원본으로 바로 연결한다(일별 장부 목록과 별도 · 합산 안 함). */
+export function PosMonthStrip() {
+  const th = useTh();
+  const records = th.of<PosMonth>("posmonth");
+  if (records.length === 0) {
+    return (
+      <Link className="th-card th-posmonth-link" href="/tablehub/analysis?tab=posmonth">
+        <span className="th-strong">POS 월별 종합 · 월별 POS 엑셀 올리기 →</span>
+        <span className="th-muted th-small">FirstPOS 「매출관리 → 월별종합」 엑셀을 올리면 POS 연간·당월 매출이 대시보드와 여기에 자동으로 나타납니다.</span>
+      </Link>
+    );
+  }
+  const board = posMonthBoard(records, th.today);
+  const { totals, latest } = board;
+  return (
+    <Link className="th-card th-posmonth-strip" href="/tablehub/analysis?tab=posmonth" aria-label="POS 월별 종합 원본 열기">
+      <span className="th-strong th-pmstriplbl">POS 월별 종합 <span className="th-tag">원본</span></span>
+      <span className="th-pmstripv">
+        <span>{board.year}년 <b>{won(totals.net)}원</b></span>
+        {latest && <span> · {monthOf(latest.month)} <b>{won(latest.net)}원</b>{board.mom != null && <em className={board.mom >= 0 ? "th-pos" : "th-neg"}> {board.mom >= 0 ? "▲ +" : "▼ "}{board.mom}%</em>}</span>}
+      </span>
+      <span className="th-btn sm">월별 종합(POS) →</span>
+    </Link>
+  );
+}

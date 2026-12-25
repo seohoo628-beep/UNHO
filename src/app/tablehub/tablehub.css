@@ -38,6 +38,9 @@
 .th-grid.c3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .th-grid.c2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .th-kpi .lbl { font-size:12px; color:var(--sub); }
+.th-kpi .th-kpibadge { display:inline-flex; align-items:center; margin-left:6px; vertical-align:middle; }
+.th-kpi .th-kpibadge .th-tag { height:18px; padding:0 7px; font-size:10.5px; font-weight:650; background:var(--good-bg); color:var(--good); }
+.th-kpi.lead .th-kpibadge .th-tag { background:rgba(255,255,255,.16); color:#f3f1ea; }
 .th-kpi .val { font-size:24px; font-weight:700; letter-spacing:-0.03em; margin-top:2px; font-variant-numeric:tabular-nums; }
 .th-kpi .val small { font-size:13px; font-weight:500; color:var(--sub); margin-left:2px; }
 .th-kpi .sub { font-size:12px; color:var(--sub); margin-top:2px; }
@@ -608,10 +611,22 @@
 .th-pmbars .m { display:inline-flex; align-items:center; gap:2px; font-size:10.5px; color:var(--sub); white-space:nowrap; }
 .th-pmbars .m .dot { display:inline-block; width:5px; height:5px; border-radius:99px; background:var(--warn); flex:none; }
 .th-pmfoot { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:6px; }
+/* 매입·매출 탭 상단 POS 월별 종합 한 줄 요약 */
+.th-posmonth-strip { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin-bottom:16px; text-decoration:none; }
+.th-posmonth-strip:hover { border-color:var(--hover); }
+.th-pmstriplbl { display:inline-flex; align-items:center; gap:6px; }
+.th-pmstripv { flex:1 1 auto; min-width:0; font-size:13.5px; color:var(--sub); font-variant-numeric:tabular-nums; }
+.th-pmstripv b { color:var(--ink); font-weight:700; }
+.th-pmstripv em { font-style:normal; font-weight:650; }
+.th-posmonth-strip .th-btn { margin-left:auto; }
 @media (max-width:640px) {
-  .th-pmstats { grid-template-columns:1fr; gap:8px; }
-  .th-pmstat { padding:10px 12px; }
-  .th-pmstat .val { font-size:20px; }
+  /* 모바일에서도 연간·최신 월을 한 줄에 나란히 — 첫 화면에서 두 금액을 함께 보이게 */
+  .th-pmstats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .th-pmstat { padding:10px; }
+  .th-pmstat .val { font-size:16.5px; }
+  .th-pmstat .val small { font-size:11px; }
+  .th-pmstat .sub { font-size:11px; line-height:1.35; }
+  .th-posmonth .th-cardhead .th-actions { gap:6px; }
   .th-pmchart { padding:4px 0 0; }
   .th-pmbars { height:96px; gap:2px; }
   .th-pmbars .v { display:none; }

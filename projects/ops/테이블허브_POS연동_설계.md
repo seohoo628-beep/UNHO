@@ -26,6 +26,13 @@
 - 반영 경로: ① 매출 분석 → **월별 종합(POS)** 탭 → `FirstPOS 월별종합 엑셀 올리기`(브라우저에서 파싱 → `thSave`), ② `POST /tablehub/api/pos` JSON `{ "monthly": [...] }` (매장 포스 연동 키), ③ `npx tsx scripts/import-firstpos-monthly.ts <엑셀> --store daewoon [--json out.json | --post <url> --key <연동키>]`.
 - 파서·검증·합계는 `src/tablehub/lib/posMonth.ts`(순수 함수), 화면은 `src/tablehub/components/PosMonthPanel.tsx`. 결제합계가 실매출과 다른 달(예: 2026-03 11,000원)은 경고로 표시만 한다.
 
+### 대시보드·매입·매출 연동 (2026-12-25 추가)
+- 대시보드(`/tablehub`)에서 **월·년**을 고르면 그 기간 `posmonth` 기록이 있을 때 매출 KPI 가 **POS 원본 실매출 우선**(`POS 원본 반영` 라벨)으로 바뀐다. tx 와 더하지 않는다(`posPeriodTotals`·`withPosSales`).
+- 비용(원가·인건비·고정비·기타)은 장부 tx 그대로 두고 이익·비율만 POS 매출 기준으로 다시 계산한다(`지출은 장부 기준` 표기). 채널별 매출·홀·배달·결제수단·월별 매출 추이도 POS 원본이 있는 달·기간은 POS 값으로 바꾼다.
+- `POS 연간·월별 요약 (원본)` 카드는 **확인이 필요한 항목 바로 아래(첫 화면)** 로 올렸다.
+- 월 목표 미달 예상(`targetPace`·`targetStatus`)은 그 달 `posmonth` 가 있으면 tx 대신 POS 실매출·영업일수로 월말을 예상한다(`posPaceForecast`: 영업일 평균 × 남은 영업일수).
+- 매입·매출(`/tablehub/ledger`) 상단에 `PosMonthStrip` 한 줄 요약(연간·최신월·전월 대비 → 월별 종합(POS) 탭). 월·년 모드의 `조회 매출` KPI 도 POS 원본 우선.
+
 ## 남은 일
 1. 업체별 외부 연동 제공 여부 문의(오케이포스·포스뱅크·토스플레이스·티오더·페이히어). 확인된 업체부터 1순위로 전환.
 2. 매장별 실제 백오피스 CSV 샘플 1개씩 받아 열 이름 확인 → 동의어 보강(현재는 일반 열 이름 기준).

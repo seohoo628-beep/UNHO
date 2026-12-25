@@ -1,6 +1,6 @@
 // 매출 분석·목표 진행·월 보고 문자(순수 함수).
 import type { CashCount, StoreId, Tx } from "./types";
-import { daysInMonth, man, summarize } from "./finance";
+import { daysInMonth, man, posPaceForecast, summarize, type PosMonthPace } from "./finance";
 import { CASH_ALERT, missingCloses } from "./close";
 import { DELIVERY_CHANNELS } from "./types";
 import { STORES } from "./stores";
@@ -39,21 +39,28 @@ export function hourlySales(txs: Tx[], ids: StoreId[], from: string, to: string)
   return { hours, timed, all, coverage: all > 0 ? Math.round((timed / all) * 1000) / 10 : 0 };
 }
 
-export interface Pace { monthTarget: number; actual: number; forecast: number | null; gap: number; left: number; needPerDay: number; behind: boolean }
+export interface Pace { monthTarget: number; actual: number; forecast: number | null; gap: number; left: number; needPerDay: number; behind: boolean; source: "tx" | "pos" }
 /**
  * 월 목표 진행. 예상치는 어제까지의 일평균으로 월말까지 늘린 값이다(오늘은 아직 영업 중이라 뺀다).
  * 1일에는 예상치를 내지 않는다. behind = 예상치가 목표의 95% 미만.
+ * posMonth(그 달 POS 월별 종합)가 있으면 일별 장부(tx) 대신 POS 원본 실매출·영업일수로 누적과 월말을 예상한다.
  */
-export function targetPace(txs: Tx[], storeId: StoreId, today: string, dailyTarget: number): Pace {
+export function targetPace(txs: Tx[], storeId: StoreId, today: string, dailyTarget: number, posMonth?: PosMonthPace | null): Pace {
   const month = today.slice(0, 7), dim = daysInMonth(month), day = Number(today.slice(8, 10));
+  const monthTarget = dailyTarget * dim;
+  const left = dim - day + 1; // 오늘 포함 남은 날
+  if (posMonth && posMonth.net > 0) {
+    const actual = posMonth.net;
+    const forecast = posPaceForecast(actual, posMonth.businessDays, day, dim);
+    const gap = Math.max(0, monthTarget - actual);
+    return { monthTarget, actual, forecast, gap, left, needPerDay: left > 0 ? Math.ceil(gap / left) : 0, behind: forecast != null && monthTarget > 0 && forecast < monthTarget * 0.95, source: "pos" };
+  }
   const list = sales(txs, [storeId], `${month}-01`, today);
   const actual = list.reduce((a, t) => a + t.amount, 0);
   const untilYesterday = list.filter((t) => t.date < today).reduce((a, t) => a + t.amount, 0);
-  const monthTarget = dailyTarget * dim;
   const forecast = day > 1 ? Math.round((untilYesterday / (day - 1)) * dim) : null;
   const gap = Math.max(0, monthTarget - actual);
-  const left = dim - day + 1; // 오늘 포함 남은 날
-  return { monthTarget, actual, forecast, gap, left, needPerDay: left > 0 ? Math.ceil(gap / left) : 0, behind: forecast != null && monthTarget > 0 && forecast < monthTarget * 0.95 };
+  return { monthTarget, actual, forecast, gap, left, needPerDay: left > 0 ? Math.ceil(gap / left) : 0, behind: forecast != null && monthTarget > 0 && forecast < monthTarget * 0.95, source: "tx" };
 }
 
 export interface CashRow { key: string; count: number; off: number; short: number; over: number; net: number }
