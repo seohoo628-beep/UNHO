@@ -1,5 +1,6 @@
 // 일 매출 마감 입력: 채널·결제수단별 금액을 장부 기록으로 바꾼다(순수 함수).
-import { DELIVERY_CHANNELS, type CashCount, type Channel, type StoreId, type Tx } from "./types";
+import { DELIVERY_CHANNELS, type CashCount, type Channel, type PosMonth, type StoreId, type Tx } from "./types";
+import { posMonthCovers } from "./finance";
 
 export const CLOSE_HALL: Channel[] = ["홀", "포장"];
 export const CLOSE_PAYS = ["카드", "현금", "기타"] as const; // 기타 = 계좌이체·간편결제 등
@@ -78,8 +79,9 @@ const shift = (d: string, n: number) => { const x = new Date(d + "T00:00:00Z"); 
 /**
  * 어제까지 최근 days 일 중 매출 기록이 하나도 없는 날을 매장별로 찾는다.
  * 매출을 한 번도 적지 않은 매장, 첫 기록 이전 날짜, 정기 휴무로 보이는 요일(직전 4주 같은 요일에 매출이 한 번도 없음)은 뺀다.
+ * posMonths 를 주면 그 달이 POS 월별 종합(posmonth)에 있는 날짜는 뺀다(월별 POS만 있고 일별 장부가 없는 달의 오탐 방지).
  */
-export function missingCloses(txs: Tx[], storeIds: StoreId[], today: string, days = 7): { storeId: StoreId; dates: string[] }[] {
+export function missingCloses(txs: Tx[], storeIds: StoreId[], today: string, days = 7, posMonths?: readonly PosMonth[] | null): { storeId: StoreId; dates: string[] }[] {
   const out: { storeId: StoreId; dates: string[] }[] = [];
   for (const storeId of storeIds) {
     const sold = new Set(txs.filter((t) => t.storeId === storeId && t.type === "매출").map((t) => t.date));
@@ -89,6 +91,7 @@ export function missingCloses(txs: Tx[], storeIds: StoreId[], today: string, day
     for (let i = days; i >= 1; i--) {
       const d = shift(today, -i);
       if (d <= first || sold.has(d)) continue;
+      if (posMonthCovers(posMonths, storeId, d)) continue; // POS 월별 반영된 달
       const prev = [1, 2, 3, 4].map((w) => shift(d, -7 * w)).filter((x) => x >= first);
       if (prev.length >= 2 && prev.every((x) => !sold.has(x)) && dow(d) === dow(prev[0])) continue; // 정기 휴무 요일
       dates.push(d);

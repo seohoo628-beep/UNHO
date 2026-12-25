@@ -81,7 +81,7 @@ export function morningReport(i: { txs: Tx[]; settings: StoreSettings[]; reserva
     const sum = summarize({ txs, fixed: [], from: i.yesterday, to: i.yesterday, storeIds: [s.id] });
     total += sum.sales;
     const st = mergeSettings(s.id, settings.find((x) => x.storeId === s.id));
-    const tg = st?.dailyTarget ? targetStatus(txs, s.id, i.yesterday, st.dailyTarget) : null;
+    const tg = st?.dailyTarget || st?.monthlyTarget ? targetStatus(txs, s.id, i.yesterday, st.dailyTarget, null, st.monthlyTarget) : null;
     lines.push(`${s.name} ${man(sum.sales)}원${tg ? ` (목표 ${tg.rate}%)` : ""}`);
   }
   if (stores.length > 1) lines.push(`합계 ${man(total)}원`);

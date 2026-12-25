@@ -10,6 +10,7 @@ import { Empty, Field, PageHead } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
 import { DELIVERY_CHANNELS, type StoreId, type StoreSettings, type Template } from "@th/lib/types";
 import { checkAddress } from "@th/lib/validate";
+import { daysInMonth } from "@th/lib/finance";
 import { POS_VENDOR_LABEL, type PosVendor } from "@th/lib/posVendors";
 import { thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
 
@@ -50,10 +51,12 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
   const [f, setF] = useState<StoreSettings>(init);
   const num = (k: "costCap" | "dropAlert") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? undefined : Number(e.target.value) } as StoreSettings);
   const split = f.targetHall != null || f.targetDelivery != null;
-  // 홀·배달 목표를 적으면 합계를 일 매출 목표로 쓴다.
+  // 월 목표를 적으면 그 값을 쓰고, 일 목표 합계는 이번 달 일수로 나눈 값으로 맞춰 둔다.
+  const setMonthly = (n: number) => setF({ ...f, monthlyTarget: n > 0 ? n : undefined, targetHall: undefined, targetDelivery: undefined, dailyTarget: n > 0 ? Math.round(n / daysInMonth(th.today.slice(0, 7))) : f.dailyTarget });
+  // 홀·배달 목표를 적으면 합계를 일 매출 목표로 쓰고, 월 목표는 비운다(일 목표 기준으로 전환).
   const setTarget = (k: "targetHall" | "targetDelivery", n: number) => {
     const next = { ...f, targetHall: split ? f.targetHall ?? 0 : f.dailyTarget || 0, targetDelivery: f.targetDelivery ?? 0, [k]: n };
-    setF({ ...next, dailyTarget: (next.targetHall ?? 0) + (next.targetDelivery ?? 0) });
+    setF({ ...next, monthlyTarget: undefined, dailyTarget: (next.targetHall ?? 0) + (next.targetDelivery ?? 0) });
   };
   async function save() {
     // 위치·반경은 「매장 위치」 탭이 관리하므로 저장된 값을 그대로 둔다.
@@ -65,6 +68,7 @@ function StoreCard({ init, name, mark, locked }: { init: StoreSettings; name: st
       <div className="th-cardhead"><div className="th-row" style={{ border: 0, padding: 0 }}><div className="th-mark">{mark}</div><h2>{name}</h2></div><span className={`th-tag ${init.lat != null ? "good" : "warn"}`}>{init.lat != null ? "위치 등록됨" : "위치 미등록"}</span></div>
       <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="th-form">
+          <Field label="월 매출 목표(원)"><WonInput className="th-input" value={f.monthlyTarget || 0} onValueChange={setMonthly} /></Field>
           <Field label="일 매출 목표 — 홀·포장(원)"><WonInput className="th-input" value={split ? f.targetHall || 0 : f.dailyTarget || 0} onValueChange={(n) => setTarget("targetHall", n)} /></Field>
           <Field label="일 매출 목표 — 배달(원)"><WonInput className="th-input" value={f.targetDelivery || 0} onValueChange={(n) => setTarget("targetDelivery", n)} /></Field>
           <Field label="일 매출 목표 합계"><input className="th-input" readOnly tabIndex={-1} value={(f.dailyTarget || 0).toLocaleString("ko-KR")} /></Field>

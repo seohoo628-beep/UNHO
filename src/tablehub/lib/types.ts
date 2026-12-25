@@ -167,6 +167,7 @@ export interface Review extends Base { kind: "review"; date: string; channel: st
 export interface StoreSettings extends Base {
   kind: "settings";
   dailyTarget: number; // 홀·배달 목표를 나눠 적으면 그 합
+  monthlyTarget?: number; // 월 매출 목표(원). 있으면 월 목표는 이 값, 일 목표는 월 목표 ÷ 그 달 일수
   targetHall?: number; // 일 목표 — 홀·포장
   targetDelivery?: number; // 일 목표 — 배달
   feeRates: Partial<Record<Channel, number>>; // %

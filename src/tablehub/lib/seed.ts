@@ -23,7 +23,7 @@ export function buildSeed(today: string): AnyRecord[] {
   const out: AnyRecord[] = [];
   for (const s of STORES) {
     const id = s.id;
-    out.push({ ...defaultSettings(id), dailyTarget: Math.round(BASE[id] * 1.05 / 10000) * 10000, feeRates: { 배민: 13, 쿠팡이츠: 14, 요기요: 12.5 } });
+    out.push({ ...defaultSettings(id), dailyTarget: Math.round(BASE[id] * 1.05 / 10000) * 10000, monthlyTarget: undefined, feeRates: { 배민: 13, 쿠팡이츠: 14, 요기요: 12.5 } });
     out.push({ id: `fx-${id}-1`, kind: "fixed", storeId: id, name: "임대료", category: "임대료", monthly: Math.round(BASE[id] * 2.6) });
     out.push({ id: `fx-${id}-2`, kind: "fixed", storeId: id, name: "관리비·공과금", category: "관리비", monthly: Math.round(BASE[id] * 0.7) });
     for (let n = 34; n >= 0; n--) {

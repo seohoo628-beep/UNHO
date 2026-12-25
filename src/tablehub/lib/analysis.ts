@@ -1,10 +1,11 @@
 // 매출 분석(/tablehub/analysis) 탭 선택·스마트 기본 탭·빈 상태 안내를 정하는 순수 함수.
 import type { PosMonth, StoreId, Tx } from "./types";
 
-export type AnalysisTab = "요일·시간대" | "월별 종합(POS)" | "현금 시재";
-export const ANALYSIS_TABS: readonly AnalysisTab[] = ["요일·시간대", "월별 종합(POS)", "현금 시재"];
+export type AnalysisTab = "요일·시간대" | "월별 종합(POS)" | "메뉴별 판매량" | "현금 시재";
+export const ANALYSIS_TABS: readonly AnalysisTab[] = ["요일·시간대", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"];
 export const ANALYSIS_DEFAULT_TAB: AnalysisTab = "요일·시간대";
 export const ANALYSIS_POS_TAB: AnalysisTab = "월별 종합(POS)";
+export const ANALYSIS_MENU_TAB: AnalysisTab = "메뉴별 판매량";
 export const ANALYSIS_CASH_TAB: AnalysisTab = "현금 시재";
 
 /** 이 기간의 요일·시간대 평균을 낼 만큼 일별 매출(tx) 기록이 있는지 보는 기준. 이보다 적으면 비어 있다고 본다. */
@@ -16,6 +17,7 @@ export function analysisTabFromQuery(q: string | null | undefined): AnalysisTab 
   if (!s) return null;
   if (s === "posmonth" || s === "monthly" || s === "pos" || s === "month" || s === "월별종합" || s === "월별종합(pos)") return ANALYSIS_POS_TAB;
   if (s === "dow" || s === "weekday" || s === "dowhour" || s === "hour" || s === "time" || s === "요일시간대" || s === "요일·시간대") return ANALYSIS_DEFAULT_TAB;
+  if (s === "menu" || s === "menus" || s === "menusale" || s === "menusales" || s === "menu-sales" || s === "메뉴" || s === "메뉴별" || s === "메뉴별판매" || s === "메뉴별판매량" || s === "메뉴별 판매량") return ANALYSIS_MENU_TAB;
   if (s === "cash" || s === "cashcount" || s === "현금시재") return ANALYSIS_CASH_TAB;
   return null;
 }

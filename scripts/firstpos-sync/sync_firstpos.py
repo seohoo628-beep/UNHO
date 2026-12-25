@@ -541,59 +541,119 @@ def _expand_url(tpl: str, from_day: str, to_day: str) -> str:
                .replace("{year}", to_day[:4]))
 
 
-def _grab_excel(page, dest: Path, hint: str, log: Logger) -> Path | None:
-    """화면의 '엑셀' 버튼·링크를 눌러 내려받는 파일을 저장한다. 없으면 현재 주소를 직접 받아 본다."""
-    cands = page.locator("a, button, input[type=button], input[type=submit]")
-    try:
-        n = cands.count()
-    except Exception:
-        n = 0
-    for i in range(min(n, 300)):
-        el = cands.nth(i)
+MENU_CODE_MAP = {
+    "daily": "000199",    # 매출관리 > 매출현황 > 일자별 (/sale/day/day_jump010.do)
+    "monthly": "000213",  # 매출관리 > 매출현황 > 월별 (/sale/month/month_jump010.do)
+    "menu": "000029",     # 매출관리 > 매출현황 > 상품별 (/sale/sale/prod010.do)
+}
+
+
+def _clean_url(u: str) -> str:
+    return (u or "").lstrip("= ").strip()
+
+
+def _grab_excel_in_frames(page, dest: Path, hint: str, log: Logger) -> Path | None:
+    """모든 frame(MainFrm 및 하위 iframe)을 돌며 '조회' 후 '엑셀' 버튼을 찾아 내려받는다."""
+    frames = [f for f in page.frames if f.url and f.url != "about:blank"]
+    # 1) 조회 버튼 먼저 클릭 (데이터가 없으면 엑셀이 비어 있을 수 있음)
+    for fr in frames:
         try:
-            if not el.is_visible():
-                continue
-            label = " ".join(str(x) for x in [el.inner_text(timeout=300), el.get_attribute("value"), el.get_attribute("title"), el.get_attribute("onclick")] if x)
+            btns = fr.locator("a, button, input[type=button], input[type=submit]")
+            cnt = min(btns.count(), 200)
+            for i in range(cnt):
+                el = btns.nth(i)
+                try:
+                    if not el.is_visible():
+                        continue
+                    label = " ".join(str(x) for x in [
+                        el.inner_text(timeout=200), el.get_attribute("value"),
+                        el.get_attribute("title"), el.get_attribute("onclick"),
+                    ] if x)
+                except Exception:
+                    continue
+                if re.search(r"^(조회|검색)$|fnSearch|doSearch|btnSearch", label.strip(), re.I):
+                    log(f"  [조회 클릭] frame={fr.name or fr.url[:40]} · {label.strip()[:30]}")
+                    try:
+                        el.click(timeout=5000)
+                        page.wait_for_timeout(2000)
+                    except Exception:
+                        pass
+                    break
         except Exception:
             continue
-        if re.search(r"엑셀|excel|xlsx|다운로드", label, re.I):
+
+    # 2) 엑셀 다운로드 버튼 탐색·클릭
+    frames = [f for f in page.frames if f.url and f.url != "about:blank"]
+    for fr in frames:
+        try:
+            cands = fr.locator("a, button, input[type=button], input[type=submit], img")
+            n = min(cands.count(), 400)
+        except Exception:
+            continue
+        for i in range(n):
+            el = cands.nth(i)
             try:
-                with page.expect_download(timeout=30000) as info:
-                    el.click()
-                dl = info.value
-                name = re.sub(r'[\\/:*?"<>|]', "_", dl.suggested_filename or "firstpos.xlsx")
-                path = dest / (name if name.lower().endswith((".xlsx", ".xls")) else f"{hint}_{name}.xlsx")
-                dl.save_as(str(path))
-                log(f"  엑셀 내려받음: {path.name}")
-                return path
-            except Exception as e:
-                log(f"  '{label[:24]}' 클릭으로 다운로드되지 않음: {e}")
+                if not el.is_visible():
+                    continue
+                label = " ".join(str(x) for x in [
+                    el.inner_text(timeout=200), el.get_attribute("value"),
+                    el.get_attribute("title"), el.get_attribute("alt"),
+                    el.get_attribute("onclick"), el.get_attribute("src"),
+                ] if x)
+            except Exception:
                 continue
-    # 버튼이 없으면 현재 주소가 파일 주소일 때 직접 받는다.
-    try:
-        resp = page.context.request.get(page.url, timeout=60000)
-        body = resp.body()
-        if body[:2] == b"PK":
-            path = dest / f"{hint}_{dt.date.today():%Y%m%d}.xlsx"
-            path.write_bytes(body)
-            log(f"  주소에서 직접 내려받음: {path.name}")
-            return path
-    except Exception:
-        pass
+            if re.search(r"엑셀|excel|xlsx|xls|다운로드|btnExcel|fnExcel|doExcel", label, re.I):
+                try:
+                    with page.expect_download(timeout=30000) as info:
+                        el.click(timeout=8000)
+                    dl = info.value
+                    name = re.sub(r'[\\/:*?"<>|]', "_", dl.suggested_filename or "firstpos.xlsx")
+                    path = dest / (name if name.lower().endswith((".xlsx", ".xls")) else f"{hint}_{name}.xlsx")
+                    dl.save_as(str(path))
+                    log(f"  엑셀 내려받음: {path.name} (frame={fr.name or 'top'})")
+                    return path
+                except Exception as e:
+                    log(f"  '{label.strip()[:30]}' 클릭으로 다운로드 실패: {e}")
+                    continue
     return None
 
 
+def _save_diag(page, mode: str, log: Logger) -> None:
+    """다운로드 실패 시 진단용 PNG/HTML을 probe/ 폴더에 저장한다."""
+    outdir = ROOT / "probe"
+    outdir.mkdir(exist_ok=True)
+    try:
+        page.screenshot(path=str(outdir / f"{mode}.png"), full_page=False)
+    except Exception:
+        pass
+    try:
+        parts = []
+        for idx, fr in enumerate(page.frames):
+            try:
+                parts.append(f"<!-- FRAME {idx}: name={fr.name!r} url={fr.url!r} -->\n" + fr.content()[:150000])
+            except Exception:
+                continue
+        (outdir / f"{mode}.html").write_text("\n\n".join(parts), encoding="utf-8")
+        log(f"  진단 저장 완료: probe/{mode}.png · probe/{mode}.html (frames={len(parts)})")
+    except Exception as e:
+        log(f"  진단 저장 실패: {e}")
+
+
 def browser_download(log: Logger) -> list[Path]:
-    """FIRSTPOS_USE_BROWSER=1 이면 ASP 에 로그인해 일·월·메뉴 보고서를 inbox 로 내려받는다."""
+    """FIRSTPOS_USE_BROWSER=1 이면 ASP 에 로그인해 MainPageLoad()로 일·월·메뉴 보고서를 연 뒤 inbox 로 내려받는다."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         log("Playwright 가 없어 브라우저 자동 다운로드를 건너뜁니다(inbox 폴더의 엑셀만 전송). 필요하면 README 참고.")
         return []
-    targets = [("daily", env("FIRSTPOS_DAILY_URL")), ("monthly", env("FIRSTPOS_MONTHLY_URL")), ("menu", env("FIRSTPOS_MENU_URL"))]
-    targets = [(m, u) for m, u in targets if u]
+    targets = [
+        ("daily", _clean_url(env("FIRSTPOS_DAILY_URL"))),
+        ("monthly", _clean_url(env("FIRSTPOS_MONTHLY_URL"))),
+        ("menu", _clean_url(env("FIRSTPOS_MENU_URL"))),
+    ]
+    targets = [(m, u) for m, u in targets if u or m in MENU_CODE_MAP]
     if not targets:
-        log("FIRSTPOS_DAILY_URL · FIRSTPOS_MONTHLY_URL · FIRSTPOS_MENU_URL 이 비어 있어 브라우저 다운로드를 건너뜁니다. `--probe` 로 주소를 확인할 수 있습니다.")
+        log("보고서 대상이 비어 있어 브라우저 다운로드를 건너뜁니다.")
         return []
     INBOX.mkdir(exist_ok=True)
     got: list[Path] = []
@@ -607,21 +667,304 @@ def browser_download(log: Logger) -> list[Path]:
         page.on("dialog", lambda d: d.accept())
         try:
             if _asp_login(page, log):
+                home_url = page.url
+                has_loader = False
+                try:
+                    has_loader = bool(page.evaluate("typeof MainPageLoad === 'function'"))
+                except Exception:
+                    has_loader = False
+                log(f"  MainPageLoad 지원 여부: {has_loader} (home={home_url})")
                 for mode, tpl in targets:
-                    url = _expand_url(tpl, from_day, to_day)
+                    code = MENU_CODE_MAP.get(mode)
                     try:
-                        page.goto(url, wait_until="domcontentloaded", timeout=60000)
-                        page.wait_for_timeout(1500)
-                        path = _grab_excel(page, INBOX, f"{mode}_{to_day}", log)
+                        if has_loader and code:
+                            if page.url != home_url:
+                                page.goto(home_url, wait_until="domcontentloaded", timeout=60000)
+                                page.wait_for_timeout(1200)
+                            log(f"  [{mode}] MainPageLoad('{code}') 실행")
+                            page.evaluate(f"MainPageLoad('{code}')")
+                            page.wait_for_timeout(3500)
+                        elif tpl:
+                            url = _expand_url(tpl, from_day, to_day)
+                            log(f"  [{mode}] 직접 이동: {url}")
+                            page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                            page.wait_for_timeout(2500)
+                        path = _grab_excel_in_frames(page, INBOX, f"{mode}_{to_day}", log)
                         if path:
                             got.append(path)
                         else:
-                            log(f"  [{mode}] 엑셀 파일을 찾지 못했습니다: {url}")
+                            log(f"  [{mode}] 엑셀 버튼을 찾지 못했습니다 (진단 파일 저장)")
+                            _save_diag(page, mode, log)
                     except Exception as e:
-                        log(f"  [{mode}] {url} 열기 실패: {e}")
+                        log(f"  [{mode}] 실패: {e}")
+                        _save_diag(page, mode, log)
         finally:
             browser.close()
     return got
+
+
+
+def _read_ibsheet_rows(fr, log: Logger, mode: str = "") -> list[dict]:
+    """FirstPOS IBSheet(mySheet1)에서 조회 후 행 배열을 JSON으로 직접 추출한다."""
+    if mode == "menu":
+        try:
+            days_back = int(env("FIRSTPOS_MENU_DAYS_BACK", "7") or "7")
+            d_from = (dt.date.today() - dt.timedelta(days=max(0, days_back))).isoformat()
+            d_to = dt.date.today().isoformat()
+            fr.evaluate(f"""() => {{
+              const d1 = document.getElementById('date1_1');
+              const d2 = document.getElementById('date1_2');
+              if (d1) d1.value = '{d_from}';
+              if (d2) d2.value = '{d_to}';
+              const ps = document.getElementById('page_size');
+              if (ps && ps.options.length > 0) ps.selectedIndex = ps.options.length - 1;
+            }}""")
+            log(f"  [menu] 조회 기간 설정: {d_from} ~ {d_to} (조회수 최대)")
+        except Exception as e:
+            log(f"  [menu] 기간 설정 경고: {e}")
+    try:
+        if fr.evaluate("typeof fnSearch === 'function'"):
+            fr.evaluate("fnSearch()")
+        elif fr.evaluate("typeof doAction === 'function'"):
+            fr.evaluate("doAction('search', 1)")
+        else:
+            btn = fr.locator("input.btnMainSearch02").first
+            if btn.count():
+                btn.click(timeout=5000)
+    except Exception as e:
+        log(f"  조회 실행 경고: {e}")
+
+    # 최대 15초 대기 (데이터가 채워지길 기다림)
+    for _ in range(30):
+        try:
+            cnt = int(fr.evaluate("typeof mySheet1 !== 'undefined' && mySheet1.RowCount ? mySheet1.RowCount() : 0"))
+            if cnt > 0:
+                break
+        except Exception:
+            pass
+        time.sleep(0.5)
+
+    js = """() => {
+      if (typeof mySheet1 === 'undefined' || !mySheet1.GetDataFirstRow) return [];
+      const first = mySheet1.GetDataFirstRow();
+      const last = mySheet1.GetDataLastRow();
+      const cols = [];
+      const lastCol = mySheet1.LastCol ? mySheet1.LastCol() : 0;
+      for (let c = 0; c <= lastCol; c++) {
+        try {
+          const sn = mySheet1.ColSaveName(c);
+          if (sn) cols.push(sn);
+        } catch (e) {}
+      }
+      const out = [];
+      for (let r = first; r <= last; r++) {
+        const obj = {};
+        let any = false;
+        for (const sn of cols) {
+          try {
+            const v = mySheet1.GetCellValue(r, sn);
+            if (v !== '' && v !== null && v !== undefined) any = true;
+            obj[sn] = v;
+          } catch (e) {}
+        }
+        if (any) out.push(obj);
+      }
+      return out;
+    }"""
+    try:
+        rows = fr.evaluate(js) or []
+        log(f"  IBSheet mySheet1 추출: {len(rows)}행")
+        return rows
+    except Exception as e:
+        log(f"  IBSheet 추출 실패: {e}")
+        return []
+
+
+def _to_int(v) -> int:
+    try:
+        return int(round(float(str(v or "0").replace(",", "").strip())))
+    except Exception:
+        return 0
+
+
+def _norm_date(v) -> str:
+    s = re.sub(r"\D", "", str(v or ""))
+    if len(s) >= 8:
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    return ""
+
+
+def _norm_month(v) -> str:
+    s = re.sub(r"\D", "", str(v or ""))
+    if len(s) >= 6:
+        return f"{s[:4]}-{s[4:6]}"
+    return ""
+
+
+def _convert_ibsheet_daily(rows: list[dict]) -> list[dict]:
+    out, seen = [], set()
+    for r in rows:
+        d = _norm_date(r.get("SALE_DATE"))
+        if not d or d in seen:
+            continue
+        net = _to_int(r.get("DCM_SALE_AMT"))
+        if net <= 0:
+            continue
+        seen.add(d)
+        disc = _to_int(r.get("TOT_DC_AMT"))
+        gross = _to_int(r.get("TOT_SALE_AMT")) or (net + disc)
+        card = _to_int(r.get("CRD_CARD_AMT"))
+        cash = _to_int(r.get("CASH_AMT2")) + _to_int(r.get("CASH_BILL_AMT"))
+        other = sum(_to_int(r.get(k)) for k in ("WES_AMT","TK_GFT_AMT","TK_FOD_AMT","CST_POINT_AMT","JCD_CARD_AMT","ETC_APPR_AMT"))
+        out.append({
+            "date": d, "netSales": net, "grossSales": gross, "discount": disc,
+            "receipts": _to_int(r.get("TOT_SALE_CNT")),
+            "card": card, "cash": cash, "other": other,
+        })
+    return out
+
+
+def _convert_ibsheet_monthly(rows: list[dict]) -> list[dict]:
+    out, seen = [], set()
+    for r in rows:
+        m = _norm_month(r.get("SALE_MM"))
+        if not m or m in seen:
+            continue
+        net = _to_int(r.get("DCM_SALE_AMT"))
+        if net <= 0:
+            continue
+        seen.add(m)
+        disc = _to_int(r.get("TOT_DC_AMT"))
+        gross = _to_int(r.get("TOT_SALE_AMT")) or (net + disc)
+        vat = _to_int(r.get("VAT_AMT"))
+        supply = net - vat if vat > 0 else 0
+        out.append({
+            "year": int(m[:4]), "month": m,
+            "businessDays": _to_int(r.get("SALE_DATE_CNT")),
+            "grossSales": gross, "discount": disc, "netSales": net,
+            "receipts": _to_int(r.get("TOT_SALE_CNT")),
+            "supply": supply, "vat": vat,
+            "card": _to_int(r.get("CRD_CARD_AMT")),
+            "cash": _to_int(r.get("CASH_AMT2")),
+            "cashReceipt": _to_int(r.get("CASH_BILL_AMT")),
+            "other": sum(_to_int(r.get(k)) for k in ("WES_AMT","TK_GFT_AMT","TK_FOD_AMT","CST_POINT_AMT","JCD_CARD_AMT","ETC_APPR_AMT")),
+            "hall": _to_int(r.get("GEN_DCM_SALE_AMT")),
+            "takeout": _to_int(r.get("PKG_DCM_SALE_AMT")),
+            "delivery": _to_int(r.get("DLV_DCM_SALE_AMT")),
+        })
+    return out
+
+
+
+def _convert_ibsheet_menu(rows: list[dict]) -> list[dict]:
+    """FirstPOS 상품별(000029) IBSheet 행을 menu 레코드로 자동 변환한다."""
+    today_s = dt.date.today().isoformat()
+    out = []
+    agg: dict[tuple[str, str], list[int]] = {}
+    for r in rows:
+        name = ""
+        for k in ("PROD_NM", "ITEM_NM", "MENU_NM", "GOODS_NM", "PLU_NM", "PRD_NM"):
+            v = str(r.get(k) or "").strip()
+            if v:
+                name = v
+                break
+        if not name or TOTAL_RE.match(name):
+            continue
+        d = ""
+        for k in ("SALE_DATE", "BUSI_DATE", "STD_DATE"):
+            d = _norm_date(r.get(k))
+            if d:
+                break
+        if not d:
+            d = today_s
+        qty = 0
+        for k in ("TOT_SALE_QTY", "SALE_QTY", "QTY", "SELL_QTY", "PROD_QTY"):
+            if k in r and r.get(k) not in (None, ""):
+                qty = _to_int(r.get(k))
+                break
+        sales = 0
+        for k in ("DCM_SALE_AMT", "TOT_SALE_AMT", "SALE_AMT", "NET_SALE_AMT"):
+            if k in r and r.get(k) not in (None, ""):
+                sales = _to_int(r.get(k))
+                break
+        if qty == 0 and sales == 0:
+            continue
+        key = (d, name)
+        if key not in agg:
+            agg[key] = [0, 0]
+        agg[key][0] += qty
+        agg[key][1] += sales
+    for (d, name), (q, s) in agg.items():
+        out.append({"date": d, "menuName": name, "qty": q, "sales": s})
+    return out
+
+
+def browser_sync_direct(token: str, store: str, log: Logger) -> tuple[int, int]:
+    """IBSheet mySheet1에서 일별·월별 매출을 직접 읽어 테이블허브 API로 전송한다."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        log("Playwright 가 없어 직접 동기화를 건너뜁니다.")
+        return (0, 0)
+    ok_cnt = fail_cnt = 0
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=env_bool("FIRSTPOS_HEADLESS", True))
+        ctx = browser.new_context(locale="ko-KR", accept_downloads=True)
+        page = ctx.new_page()
+        page.on("dialog", lambda d: d.accept())
+        try:
+            if not _asp_login(page, log):
+                return (0, 1)
+            home_url = page.url
+            has_loader = bool(page.evaluate("typeof MainPageLoad === 'function'"))
+            log(f"  MainPageLoad={has_loader}")
+            for mode, code, expect_url in [
+                ("daily", "000199", "day_total010"),
+                ("monthly", "000213", "month_total010"),
+                ("menu", "000029", "prod011"),
+            ]:
+                try:
+                    if page.url != home_url:
+                        page.goto(home_url, wait_until="domcontentloaded", timeout=60000)
+                        page.wait_for_timeout(1200)
+                    log(f"  [{mode}] MainPageLoad('{code}')")
+                    page.evaluate(f"MainPageLoad('{code}')")
+                    page.wait_for_timeout(2000)
+                    fr = None
+                    for _ in range(40):
+                        for cand in page.frames:
+                            if expect_url in (cand.url or ""):
+                                fr = cand
+                                break
+                        if fr:
+                            break
+                        page.wait_for_timeout(500)
+                    if not fr:
+                        log(f"  [{mode}] {expect_url} 프레임을 찾지 못했습니다")
+                        fail_cnt += 1
+                        continue
+                    page.wait_for_timeout(1500)
+                    rows = _read_ibsheet_rows(fr, log, mode)
+                    if mode == "daily":
+                        records = _convert_ibsheet_daily(rows)
+                    elif mode == "monthly":
+                        records = _convert_ibsheet_monthly(rows)
+                    else:
+                        records = _convert_ibsheet_menu(rows)
+                    if not records:
+                        cols_seen = sorted({k for r in rows[:5] for k in r.keys()})
+                        log(f"  [{mode}] 변환된 유효 행이 0건 (추출행={len(rows)}, 컬럼={cols_seen})")
+                        _save_diag(page, mode, log)
+                        continue
+                    res = post_records(mode, records, token, store, log)
+                    log(f"  [{mode}] 전송 완료: {len(records)}건 -> {res}")
+                    ok_cnt += 1
+                except Exception as e:
+                    log(f"  [{mode}] 직접 동기화 실패: {e}")
+                    fail_cnt += 1
+        finally:
+            browser.close()
+    return (ok_cnt, fail_cnt)
 
 
 def run_probe(log: Logger) -> int:
@@ -711,6 +1054,16 @@ def main(argv=None) -> int:
     else:
         INBOX.mkdir(exist_ok=True)
         if env_bool("FIRSTPOS_USE_BROWSER", False) or args.browser:
+            if not args.dry_run and not token:
+                log("TABLEHUB_POS_SYNC_TOKEN 이 비어 있습니다. 설정 → 포스 연동에서 키를 발급해 .env 에 적어 주세요.")
+                return 2
+            try:
+                ok_d, fail_d = browser_sync_direct(token, store, log)
+                log(f"IBSheet 직접 자동 동기화 완료: 성공 {ok_d}개 모드 · 실패 {fail_d}개 모드")
+                if ok_d > 0:
+                    return 0 if fail_d == 0 else 1
+            except Exception as e:
+                log(f"IBSheet 직접 동기화 오류: {e}")
             try:
                 browser_download(log)
             except Exception as e:

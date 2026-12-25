@@ -9,6 +9,7 @@ import { addDays, man } from "@th/lib/finance";
 import { cashOff } from "@th/lib/close";
 import { cashSummary, hourlySales, weekdaySales } from "@th/lib/insight";
 import { PosMonthPanel } from "@th/components/PosMonthPanel";
+import { MenuSalesPanel } from "@th/components/MenuSalesPanel";
 import { PosExcelImport, type PosExcelImportHandle, type PosImported } from "@th/components/PosExcelImport";
 import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
 import type { CashCount, PosMonth, Tx } from "@th/lib/types";
@@ -93,6 +94,21 @@ export default function Analysis() {
             </div>
           </div>
           <PosMonthPanel />
+        </>
+      )}
+
+      {tab === "메뉴별 판매량" && (
+        <>
+          <div className="th-card" style={{ marginBottom: 12, padding: "12px 16px" }}>
+            <div className="th-row" style={{ border: 0, padding: 0 }}>
+              <div className="grow">
+                <span className="th-strong">메뉴별 판매 자동 수신</span>
+                <div className="th-muted th-small">퍼스트포스 PC 예약 작업(<code>scripts/firstpos-sync</code>)이 매일 메뉴별 판매를 보내면 이 탭에 순위·매출 비중이 자동으로 쌓입니다.</div>
+              </div>
+              <Link href="/tablehub/settings?tab=pos" className="th-btn sm">연동 설정·주소</Link>
+            </div>
+          </div>
+          <MenuSalesPanel />
         </>
       )}
 

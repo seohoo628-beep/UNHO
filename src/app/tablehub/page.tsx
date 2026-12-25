@@ -70,17 +70,19 @@ export default function Dashboard() {
   const resvDaily = days7.map((d) => th.of<Reservation>("reservation").filter((r) => r.date === d && r.status === "확정").length);
 
   const yesterday = addDays(th.today, -1);
-  const alerts = [...detectAlerts(txs, th.storeIds.map(th.settings), yesterday, names),
-    ...detectAlerts(txs, th.storeIds.map(th.settings), th.today, names).filter((a) => a.text.includes("낮음"))];
+  // 어제「매출 미입력」은 아래 missingCloses(최근 7일) 한 줄로만 알린다 — 같은 날짜가 두 줄로 겹치지 않게 detectAlerts 의 미입력 문구는 뺀다.
+  // 그 달이 POS 월별 종합(posmonth)에 있으면(posRecords) 일별 매출 미입력으로 보지 않는다.
+  const alerts = [...detectAlerts(txs, th.storeIds.map(th.settings), yesterday, names, posRecords).filter((a) => !a.text.includes("입력되지 않았습니다")),
+    ...detectAlerts(txs, th.storeIds.map(th.settings), th.today, names, posRecords).filter((a) => a.text.includes("낮음"))];
   const expiring = expiringSoon(th.of<Ingredient>("ingredient"), th.today);
   const low = th.of<Ingredient>("ingredient").filter((i) => i.stock < i.safety);
 
-  const missing = missingCloses(txs, th.storeIds, th.today, 7);
+  const missing = missingCloses(txs, th.storeIds, th.today, 7, posRecords);
   const cashBad = th.of<CashCount>("cashcount").filter((c) => c.date >= addDays(th.today, -7) && cashOff(c)).sort((a, b) => b.date.localeCompare(a.date));
   const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   // 그 매장의 이번 달 POS 월별 종합(원본). 있으면 목표 진행·월말 예상을 tx 대신 POS 실매출·영업일수로 계산한다.
   const posMonthOf = (s: StoreId) => posRecords.find((r) => r.storeId === s && r.month === th.today.slice(0, 7)) ?? null;
-  const paceOf = (s: StoreId) => { const pm = posMonthOf(s); return targetPace(txs, s, th.today, th.settings(s).dailyTarget, pm ? { net: pm.net, businessDays: pm.businessDays } : null); };
+  const paceOf = (s: StoreId) => { const pm = posMonthOf(s); const tg = th.settings(s); return targetPace(txs, s, th.today, tg.dailyTarget, pm ? { net: pm.net, businessDays: pm.businessDays } : null, tg.monthlyTarget); };
   const paceBad = Number(th.today.slice(8, 10)) >= 8 ? th.storeIds.map((s) => ({ s, p: paceOf(s) })).filter((x) => x.p.behind && (x.p.forecast ?? 0) < x.p.monthTarget * 0.9) : [];
   // 급한 것(빨강)을 먼저: 매출 급감·재고 부족·현금 부족. 나머지(노랑)는 소비기한·미입력·목표·원가율.
   const items: { key: string; lv: "bad" | "warn"; body: React.ReactNode }[] = [
@@ -221,7 +223,7 @@ export default function Dashboard() {
           {STORES.filter((s) => th.storeIds.includes(s.id)).map((s) => {
             const st = th.settings(s.id);
             const pm = posMonthOf(s.id);
-            const t = targetStatus(txs, s.id, th.today, st.dailyTarget, pm ? { net: pm.net, businessDays: pm.businessDays } : null);
+            const t = targetStatus(txs, s.id, th.today, st.dailyTarget, pm ? { net: pm.net, businessDays: pm.businessDays } : null, st.monthlyTarget);
             const pace = paceOf(s.id);
             const storePos = posKind ? posPeriodTotals(posRecords, [s.id], posKind, th.today) : null;
             const scov = posKind ? null : posDailyCoverage(posRecords, [s.id], from, to, th.today, txs);
@@ -235,7 +237,7 @@ export default function Dashboard() {
                 <div className="th-muted th-small">{s.concept}</div>
                 <div className="foot"><span className="th-muted th-small">기간 매출{storePos ? " · POS 원본" : scov?.gap ? " · 일별 POS 미연동" : ""}</span><b>{storeSales.toLocaleString("ko-KR")}<small className="th-muted" style={{ fontSize: 12, fontWeight: 400 }}> 원</small></b></div>
                 {scov?.gap && <div className="th-small th-muted">월 POS 합계 {man(scov.posNet)}원 · 일별 매출 입력 필요</div>}
-                {st.dailyTarget > 0 ? (
+                {st.dailyTarget > 0 || (st.monthlyTarget ?? 0) > 0 ? (
                   <>
                     <div className="th-small th-muted" style={{ display: "flex", justifyContent: "space-between" }}><span>오늘 {t.rate}%</span><span>월 누적 {t.monthRate}%</span></div>
                     <div className={`th-bar${t.rate >= 100 ? " good" : ""}`}><i style={{ width: `${Math.min(100, t.rate)}%` }} /></div>

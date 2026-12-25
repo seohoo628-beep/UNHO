@@ -369,11 +369,14 @@ test("근무 스케줄: 월 달력, 하루 집계, 권장 인원, 지난주 복�
   assert.deepEqual(cp.map((x) => [x.staffId, x.date]), [["s2", "2026-12-07"], ["s1", "2026-12-08"]]); // s1 의 12/7 은 이미 있어 건너뜀
 });
 
-test("홀·배달 목표: 대운목장 기본 목표, 저장한 값이 있으면 그 값이 우선", () => {
+test("홀·배달 목표: 대운목장 기본 목표(월 1억 원), 저장한 값이 있으면 그 값이 우선", () => {
   const d = mergeSettings("daewoon");
-  assert.deepEqual([d.targetHall, d.targetDelivery, d.dailyTarget], [2500000, 2500000, 5000000]);
-  assert.equal(mergeSettings("daewoon", { ...d, dailyTarget: 0, targetHall: undefined, targetDelivery: undefined, costCap: 40 }).dailyTarget, 5000000); // 목표를 적은 적 없는 저장본
-  assert.equal(mergeSettings("daewoon", { ...d, targetHall: 3000000, targetDelivery: 1000000, dailyTarget: 4000000 }).dailyTarget, 4000000);
+  // 2026-12-25 대표 확정: 대운목장 월 매출 목표 1억 원 — 일 목표는 월 목표 ÷ 그 달 일수로 환산한다.
+  assert.equal(d.monthlyTarget, 100000000);
+  assert.deepEqual([d.targetHall, d.targetDelivery, d.dailyTarget], [undefined, undefined, 0]);
+  assert.equal(mergeSettings("daewoon", { ...d, dailyTarget: 0, targetHall: undefined, targetDelivery: undefined, costCap: 40 }).monthlyTarget, 100000000); // 목표를 적은 적 없는 저장본
+  assert.equal(mergeSettings("daewoon", { ...d, targetHall: 3000000, targetDelivery: 1000000, dailyTarget: 4000000, monthlyTarget: undefined }).dailyTarget, 4000000);
+  assert.equal(mergeSettings("daewoon", { ...d, monthlyTarget: 120000000 }).monthlyTarget, 120000000);
   assert.equal(mergeSettings("black").dailyTarget, 0);
   const txs: Tx[] = [
     { id: "h", kind: "tx", storeId: "daewoon", date: "2026-12-08", type: "매출", channel: "홀", category: "홀", amount: 1000000 },
