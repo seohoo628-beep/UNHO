@@ -56,30 +56,50 @@ test("영수증 저장: 일 매출 마감과 같은 id 로 들어가고 할인·
   assert.equal(both.save.filter((x) => x.discount).length, 1);
 });
 
-test("소스: 매입·매출 화면은 맨 위 영수증 히어로 하나와 접힌 더보기로 정리한다", () => {
+test("소스: 매입·매출 화면은 히어로 [ 매출 | 매입·지출 ] 스위치와 3버튼·접힌 더보기로 정리한다", () => {
   const src = readFileSync(new URL("../src/app/tablehub/ledger/page.tsx", import.meta.url), "utf8");
-  // 1) 맨 위 큰 버튼: 카메라(후면) + 앨범(사진·PDF)
+  // 1) 히어로 카드 상단 2탭 스위치 (기본 매출)
+  assert.ok(src.includes("type HeroTab = \"매출\" | \"매입·지출\""));
+  assert.ok(src.includes('useState<HeroTab>("매출")'));
+  assert.ok(src.includes("th-shotseg"));
+  assert.ok(src.includes('role="tablist"'));
+  assert.ok(src.includes('aria-selected={tab === "매출"}'));
+  assert.ok(src.includes('aria-selected={tab === "매입·지출"}'));
+  // 2) 매출 탭: 기존 원탭 영수증 입력 그대로
   assert.ok(src.includes("영수증 사진 찍어서 매출 입력"));
   assert.ok(src.includes("카메라로 촬영"));
   assert.ok(src.includes("앨범에서 선택"));
   assert.ok(src.includes('capture="environment"'));
   assert.ok(src.includes('accept="image/*,application/pdf"'));
-  // 2) 자동 인식 카드 + 원탭 저장
+  assert.ok(src.includes("영수증 없이 일 매출 마감"));
   for (const label of ["총매출", "카드", "현금", "할인", "매출 저장하기"]) assert.ok(src.includes(label), label);
   assert.ok(src.includes("thReadSalesReceipt"));
   assert.ok(src.includes("buildCloseTxs(storeId, f.date, amounts, th.settings(storeId).feeRates"));
-  // 3) 보조 버튼은 더보기 안으로(PageHead 자식으로 8개 버튼이 깔려 있지 않다)
+  // 3) 매입·지출 탭: 큰 버튼 3개 + 아이콘
+  assert.ok(src.includes("th-shotbtns three"));
+  for (const label of ["영수증 사진·PDF", "은행 CSV·엑셀 등록", "직접 입력"]) assert.ok(src.includes(label), label);
+  for (const icon of ["<ReceiptIcon />", "<BankIcon />", "<PenIcon />"]) assert.ok(src.includes(icon), icon);
+  assert.ok(src.includes('onReceipt={() => setModal("receipt")}'));
+  assert.ok(src.includes('onBank={() => setModal("bank")}'));
+  assert.ok(src.includes('onManual={() => setModal("add")}'));
+  // 매입 OCR 은 기존 thReadReceipt 를 그대로 쓰고, 직접 입력은 매입이 기본값
+  assert.ok(src.includes("thReadReceipt(url)"));
+  assert.ok(src.includes('<AddTx onClose={() => setModal(null)} initType="매입" />'));
+  // 은행 CSV·엑셀 등록: 은행 거래내역(지출) 원본이 먼저 선택된 파일 가져오기(품목 매입 엑셀도 선택 가능)
+  assert.ok(src.includes('only={["tx-expense", "tx-purchase"]} initialSource="은행 거래내역(지출)" title="은행 CSV·엑셀 등록"'));
+  const iw = readFileSync(new URL("../src/tablehub/components/ImportWizard.tsx", import.meta.url), "utf8");
+  assert.ok(iw.includes("initialSource?: string"));
+  assert.ok(iw.includes("sources.findIndex((s) => s.label === initialSource)"));
+  assert.ok(iw.includes('title={title ?? "파일 가져오기"}'));
+  assert.ok(iw.includes('accept=".xlsx,.xls,.csv"'));
+  // 4) 더보기: 중복되지 않는 보조 도구만 남긴다
   assert.ok(src.includes("관리자·기타 도구"));
   assert.ok(src.includes("th-moregrid"));
-  const more = src.slice(src.indexOf("th-moregrid"), src.indexOf("th-fab\""));
-  for (const label of ["CSV 내보내기", "가져오기 이력", "문자 붙여넣기", "품목 매입 엑셀", "직접 등록", "파일 가져오기", "매입 영수증 사진·PDF"]) {
-    assert.ok(more.includes(label), `더보기 안에 있어야 합니다: ${label}`);
-  }
+  const more = src.slice(src.indexOf("th-moregrid"), src.indexOf('th-fab"'));
+  for (const label of ["CSV 내보내기", "가져오기 이력", "문자 붙여넣기", "품목 매입 엑셀"]) assert.ok(more.includes(label), `더보기 안에 있어야 합니다: ${label}`);
+  for (const label of ["직접 등록", "파일 가져오기", "매입 영수증 사진·PDF"]) assert.equal(more.includes(label), false, `더보기에 중복되면 안 됩니다: ${label}`);
   const head = src.slice(src.indexOf("<PageHead"), src.indexOf("ReceiptHero"));
   assert.equal(head.includes("th-btn"), false); // PageHead 안에 버튼이 없다
-  // + 등록 FAB 은 없앴다(직접 등록은 더보기로)
-  assert.equal(src.includes('aria-label="거래 직접 등록"'), false);
-  assert.ok(src.includes("영수증 없이 일 매출 마감"));
   assert.ok(src.includes('aria-label="일 매출 마감 입력"'));
 });
 

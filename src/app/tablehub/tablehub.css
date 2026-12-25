@@ -518,7 +518,13 @@
 .th-shot .eyebrow { font-size:10.5px; letter-spacing:.2em; font-weight:700; color:#d9c39b; }
 .th-shot h2 { margin:5px 0 5px; font-size:21px; font-weight:700; letter-spacing:-.03em; color:#fff; }
 .th-shot p { margin:0; font-size:13px; line-height:1.55; color:rgba(243,241,234,.74); }
+/* 히어로 카드 상단 [ 매출 | 매입·지출 ] 2탭 스위치 */
+.th-shotseg { position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; gap:4px; max-width:420px; margin:0 0 15px; padding:4px; border-radius:13px; background:rgba(0,0,0,.24); border:1px solid rgba(255,255,255,.16); }
+.th-shotseg button { height:42px; border:0; border-radius:9px; background:transparent; color:rgba(243,241,234,.72); font-size:15px; font-weight:700; letter-spacing:-.02em; cursor:pointer; transition:background .15s, color .15s; -webkit-tap-highlight-color:transparent; }
+.th-shotseg button:hover { color:#fff; }
+.th-shotseg button.on { background:var(--accent); color:var(--accent-ink); box-shadow:0 2px 8px rgba(0,0,0,.2); }
 .th-shotbtns { position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; max-width:660px; }
+.th-shotbtns.three { grid-template-columns:repeat(3, minmax(0, 1fr)); }
 .th-shotbtn { display:flex; align-items:center; justify-content:center; gap:8px; height:62px; margin:0; border-radius:14px; font-size:16.5px; font-weight:700; letter-spacing:-.02em; cursor:pointer; border:1px solid rgba(255,255,255,.26); background:rgba(255,255,255,.10); color:#fff; transition:transform .08s, background .15s; -webkit-tap-highlight-color:transparent; }
 .th-shotbtn:hover { background:rgba(255,255,255,.16); }
 .th-shotbtn:active { transform:translateY(1px); }
@@ -531,6 +537,9 @@
 .th-shotfoot .th-btn:hover { border-color:rgba(255,255,255,.5); }
 @media (max-width:640px) {
   .th-shot { padding:16px 14px 14px; }
+  .th-shotseg { max-width:none; margin-bottom:13px; }
+  .th-shotseg button { height:44px; font-size:15.5px; }
+  .th-shotbtns.three { grid-template-columns:1fr; }
   .th-shot h2 { font-size:19px; }
   .th-shot p { font-size:12.5px; }
   .th-shotbtn { height:58px; font-size:15.5px; gap:6px; }
