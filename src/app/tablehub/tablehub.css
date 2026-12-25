@@ -511,3 +511,67 @@
 .th-qr:fullscreen { display:flex; flex-direction:column; align-items:center; justify-content:center; background:#fff; color:#1d1b18; border-radius:0; }
 .th-qr:fullscreen canvas { width:min(80vw, 70vh) !important; height:auto !important; }
 .th-qr:fullscreen .th-qrfoot .th-btn { display:none; }
+
+/* ── 2026-12-25 영수증 사진 원탭 매출 입력 ── */
+.th-shot { position:relative; overflow:hidden; margin-bottom:16px; padding:18px 18px 15px; border-radius:16px; color:#f3f1ea; background:linear-gradient(140deg,var(--lead-a),var(--lead-b)); }
+.th-shot::after { content:""; position:absolute; right:-52px; top:-64px; width:200px; height:200px; border-radius:50%; background:radial-gradient(circle,rgba(255,255,255,.11),transparent 68%); pointer-events:none; }
+.th-shot .eyebrow { font-size:10.5px; letter-spacing:.2em; font-weight:700; color:#d9c39b; }
+.th-shot h2 { margin:5px 0 5px; font-size:21px; font-weight:700; letter-spacing:-.03em; color:#fff; }
+.th-shot p { margin:0; font-size:13px; line-height:1.55; color:rgba(243,241,234,.74); }
+.th-shotbtns { position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; max-width:660px; }
+.th-shotbtn { display:flex; align-items:center; justify-content:center; gap:8px; height:62px; margin:0; border-radius:14px; font-size:16.5px; font-weight:700; letter-spacing:-.02em; cursor:pointer; border:1px solid rgba(255,255,255,.26); background:rgba(255,255,255,.10); color:#fff; transition:transform .08s, background .15s; -webkit-tap-highlight-color:transparent; }
+.th-shotbtn:hover { background:rgba(255,255,255,.16); }
+.th-shotbtn:active { transform:translateY(1px); }
+.th-shotbtn.pri { background:var(--accent); color:var(--accent-ink); border-color:transparent; }
+.th-shotbtn.pri:hover { background:var(--accent); filter:brightness(1.06); }
+.th-shotbtn svg { width:22px; height:22px; flex:none; }
+.th-shotbtn input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+.th-shotfoot { position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:13px; font-size:12px; color:rgba(243,241,234,.66); }
+.th-shotfoot .th-btn { height:32px; padding:0 11px; font-size:12.5px; background:transparent; color:#f3f1ea; border-color:rgba(255,255,255,.24); }
+.th-shotfoot .th-btn:hover { border-color:rgba(255,255,255,.5); }
+@media (max-width:640px) {
+  .th-shot { padding:16px 14px 14px; }
+  .th-shot h2 { font-size:19px; }
+  .th-shot p { font-size:12.5px; }
+  .th-shotbtn { height:58px; font-size:15.5px; gap:6px; }
+  .th-shotbtn svg { width:20px; height:20px; }
+}
+@media (max-width:380px) { .th-shotbtns { grid-template-columns:1fr; } }
+.th-more { margin-bottom:16px; }
+.th-morebtn { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; height:44px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:13.5px; font-weight:600; cursor:pointer; }
+.th-morebtn:hover { border-color:var(--hover); }
+.th-morebtn b { font-weight:600; }
+.th-morebtn span { color:var(--sub); font-weight:500; font-size:12.5px; }
+.th-moregrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+.th-moregrid .th-btn { width:100%; justify-content:center; }
+@media (max-width:640px) { .th-moregrid { grid-template-columns:1fr 1fr; padding:10px; } .th-moregrid .th-btn { width:100%; font-size:13px; padding:0 8px; } }
+
+/* 영수증 인식 결과: 큰 숫자 카드 + 한 번에 저장 */
+.th-shotdrop { display:flex; align-items:center; gap:12px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+.th-shotdrop img { width:74px; height:74px; object-fit:cover; border-radius:10px; border:1px solid var(--line); flex:none; background:var(--card); }
+.th-shotdrop .pdf { width:74px; height:74px; display:grid; place-items:center; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:11.5px; line-height:1.3; color:var(--sub); flex:none; text-align:center; }
+.th-shotdrop .grow { flex:1; min-width:0; }
+.th-shotdrop .grow b { display:block; font-size:13.5px; }
+.th-shotdrop .grow span { font-size:12px; color:var(--sub); }
+.th-shotdrop .acts { display:flex; flex-direction:column; gap:6px; flex:none; }
+.th-shotdrop .acts label.th-btn { position:relative; overflow:hidden; cursor:pointer; }
+.th-shotdrop .acts input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.th-shotbusy { margin-top:12px; padding:18px 12px; border-radius:12px; background:var(--soft); text-align:center; font-size:14px; font-weight:600; }
+.th-shotgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+.th-shotf { display:flex; flex-direction:column; gap:2px; padding:9px 12px 8px; border-radius:12px; background:var(--soft); border:1px solid transparent; min-width:0; cursor:text; }
+.th-shotf.wide { grid-column:1 / -1; }
+.th-shotf span { font-size:11.5px; color:var(--sub); font-weight:600; letter-spacing:.02em; }
+.th .th-shotf input { width:100%; min-width:0; height:32px; padding:0; border:0; border-radius:0; background:transparent; color:var(--ink); font-size:21px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; outline:none; }
+.th .th-shotf input.th-input { height:auto; }
+.th .th-shotf.xl input { height:44px; font-size:31px; letter-spacing:-.03em; }
+.th-shotf .in { display:flex; align-items:baseline; gap:4px; }
+.th-shotf .in i { font-style:normal; font-size:13px; color:var(--sub); font-weight:600; flex:none; }
+.th-shotf.unsure { border-color:var(--warn); background:var(--unsure); }
+.th-shotf:focus-within { border-color:var(--accent); }
+.th .th-shotf input:focus { outline:none; box-shadow:none; }
+.th-shotfix { display:flex; gap:6px; flex-wrap:wrap; }
+.th-shotok { margin:8px 0 0; font-size:12px; font-weight:600; color:var(--good); }
+.th-shotsave { display:block; width:100%; height:56px; margin-top:14px; border:0; border-radius:14px; background:var(--accent); color:var(--accent-ink); font-size:17.5px; font-weight:700; letter-spacing:-.02em; cursor:pointer; box-shadow:0 6px 16px rgba(0,0,0,.16); }
+.th-shotsave:hover { filter:brightness(1.05); }
+.th-shotsave:disabled { opacity:.5; cursor:not-allowed; }
+@media (max-width:640px) { .th .th-shotf input { height:30px; font-size:20px; } .th .th-shotf.xl input { height:42px; font-size:30px; } }

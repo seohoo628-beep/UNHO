@@ -52,6 +52,7 @@ export interface Tx extends Base {
   memo?: string;
   items?: TxItem[];
   photo?: string; // 증빙 이미지 경로
+  discount?: number; // 영수증에 적힌 할인 금액(매출에서 이미 뺀 금액). 참고용 표시
 }
 export interface TxItem { name: string; qty: number; unit?: string; unitPrice: number; amount: number; ingredientId?: string }
 

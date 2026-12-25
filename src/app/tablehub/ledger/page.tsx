@@ -1,22 +1,25 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
 import { STORES, storeName } from "@th/lib/stores";
-import { periodRange, summarize, type Period } from "@th/lib/finance";
+import { periodRange, summarize, won, type Period } from "@th/lib/finance";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
 import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type Ingredient, type StoreId, type Tx, type TxItem } from "@th/lib/types";
-import { thAiText, thReadReceipt, thSavePhoto } from "@th/server/actions";
-import { CLOSE_HALL, CASH_ALERT, buildCashCount, buildCloseTxs, cashCountId, closeAmountsOf, closeKey, closeTotals, isCloseTx, type CloseAmounts } from "@th/lib/close";
+import { thAiText, thReadReceipt, thReadSalesReceipt, thSavePhoto } from "@th/server/actions";
+import { CLOSE_HALL, CASH_ALERT, buildCashCount, buildCloseTxs, cashCountId, closeAmountsOf, closeKey, closeTotals, isCloseTx, RECEIPT_SALES_MEMO, type CloseAmounts } from "@th/lib/close";
+import { salesAmounts, salesCheck } from "@th/lib/receiptSales";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
 type Filter = "전체" | "매출" | "매입·지출";
+/** 장부 한 줄에 덧붙이는 메모: 거래처·메모·할인. */
+const noteOf = (t: Tx) => [t.vendor, t.memo, t.discount ? `할인 ${t.discount.toLocaleString("ko-KR")}원` : ""].filter(Boolean).join(" · ");
 
 function Ledger() {
   const th = useTh();
@@ -24,6 +27,9 @@ function Ledger() {
   const [period, setPeriod] = useState<Period>("월");
   const [filter, setFilter] = useState<Filter>("전체");
   const [modal, setModal] = useState<null | "import" | "purchase" | "add" | "receipt" | "paste" | "batches" | "close">(null);
+  const [more, setMore] = useState(false);
+  const [sales, setSales] = useState<{ file: File; key: number } | null>(null);
+  const heroStore = useDefaultStore();
   useEffect(() => { if (qs.get("import")) setModal("import"); if (qs.get("close")) setModal("close"); }, [qs]);
   const { from, to } = periodRange(period, th.today);
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
@@ -38,18 +44,25 @@ function Ledger() {
 
   return (
     <>
-      <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="파일을 올리면 채널별 매출과 수수료가 자동으로 정리됩니다.">
-        <button className="th-btn" onClick={exportCsv}>CSV 내보내기</button>
-        <button className="th-btn" onClick={() => setModal("batches")}>가져오기 이력</button>
-        <button className="th-btn" onClick={() => setModal("paste")}>문자 붙여넣기</button>
-        <button className="th-btn" onClick={() => setModal("receipt")}>영수증 사진·PDF</button>
-        <button className="th-btn" onClick={() => setModal("purchase")}>품목 매입 엑셀</button>
-        <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
-        <button className="th-btn" onClick={() => setModal("close")}>일 매출 마감</button>
-        <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
-      </PageHead>
-      <button className="th-fab two" onClick={() => setModal("close")} aria-label="일 매출 마감 입력">일 마감</button>
-      <button className="th-fab" onClick={() => setModal("add")} aria-label="거래 직접 등록">+ 등록</button>
+      <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="영수증 사진 한 장이면 오늘 매출 입력이 끝납니다." />
+      <ReceiptHero storeLabel={storeName(heroStore)} onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")} />
+      <div className="th-more">
+        <button className="th-morebtn" aria-expanded={more} aria-controls="th-more-tools" onClick={() => setMore((v) => !v)}>
+          <b>관리자·기타 도구</b><span>더보기 {more ? "▴" : "▾"}</span>
+        </button>
+        {more && (
+          <div className="th-moregrid" id="th-more-tools">
+            <button className="th-btn" onClick={exportCsv}>CSV 내보내기</button>
+            <button className="th-btn" onClick={() => setModal("batches")}>가져오기 이력</button>
+            <button className="th-btn" onClick={() => setModal("paste")}>문자 붙여넣기</button>
+            <button className="th-btn" onClick={() => setModal("purchase")}>품목 매입 엑셀</button>
+            <button className="th-btn" onClick={() => setModal("add")}>직접 등록</button>
+            <button className="th-btn" onClick={() => setModal("receipt")}>매입 영수증 사진·PDF</button>
+            <button className="th-btn pri" onClick={() => setModal("import")}>파일 가져오기</button>
+          </div>
+        )}
+      </div>
+      <button className="th-fab" onClick={() => setModal("close")} aria-label="일 매출 마감 입력">일 매출 마감</button>
 
       <div className="th-grid c4">
         <Kpi label="조회 매출" value={sum.sales.toLocaleString("ko-KR")} unit="원" sub={`${sum.salesCount}건`} />
@@ -70,7 +83,7 @@ function Ledger() {
               <div className="th-mcard" key={t.id}>
                 <div className="grow">
                   <div className="l1"><span className={`th-tag ${t.type === "매출" ? "good" : ""}`}>{t.type}</span><b>{t.type === "매출" ? t.channel ?? "홀" : t.category}</b></div>
-                  <div className="l2">{t.date.slice(5).replace("-", ".")} {t.time} · {storeName(t.storeId)}{[t.vendor, t.memo].filter(Boolean).length ? ` · ${[t.vendor, t.memo].filter(Boolean).join(" · ")}` : ""}</div>
+                  <div className="l2">{t.date.slice(5).replace("-", ".")} {t.time} · {storeName(t.storeId)}{noteOf(t) ? ` · ${noteOf(t)}` : ""}</div>
                   {t.fee ? <div className="l2">수수료 {t.fee.toLocaleString("ko-KR")}원{t.feeEstimated ? " 추정" : ""}</div> : null}
                 </div>
                 <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b><button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button></div>
@@ -87,7 +100,7 @@ function Ledger() {
                     <td>{storeName(t.storeId)}</td>
                     <td><span className={`th-tag ${t.type === "매출" ? "good" : ""}`}>{t.type}</span></td>
                     <td>{t.type === "매출" ? t.channel ?? "홀" : t.category}</td>
-                    <td className="th-muted">{[t.vendor, t.memo].filter(Boolean).join(" · ")}{t.items?.length ? ` · 품목 ${t.items.length}개` : ""}</td>
+                    <td className="th-muted">{noteOf(t)}{t.items?.length ? ` · 품목 ${t.items.length}개` : ""}</td>
                     <td className="num th-strong">{t.amount.toLocaleString("ko-KR")}</td>
                     <td className="num th-muted">{t.fee ? `${t.fee.toLocaleString("ko-KR")}${t.feeEstimated ? " 추정" : ""}` : ""}</td>
                     <td className="num"><button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button></td>
@@ -108,11 +121,184 @@ function Ledger() {
       {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
       {modal === "paste" && <PasteTx onClose={() => setModal(null)} />}
       {modal === "batches" && <Batches onClose={() => setModal(null)} />}
+      {sales && <SalesReceipt key={sales.key} initialFile={sales.file} onClose={() => setSales(null)} />}
     </>
   );
 }
 
 export default function Page() { return <Suspense fallback={null}><Ledger /></Suspense>; }
+
+function CameraIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.1-1.8h6.4L16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.4" r="3.4" /></svg>;
+}
+function AlbumIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.7-4.4 3.3 3 2.6-2.2 4.4 3.8" /></svg>;
+}
+
+/** 맨 위 히어로 카드 — 영수증 사진을 찍거나 고르면 바로 매출 인식 화면이 열린다. */
+function ReceiptHero({ storeLabel, onFile, onClose }: { storeLabel: string; onFile: (f: File) => void; onClose: () => void }) {
+  const pick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); };
+  return (
+    <section className="th-shot" aria-label="영수증 사진으로 매출 입력">
+      <div className="eyebrow">원탭 매출 입력</div>
+      <h2>영수증 사진 찍어서 매출 입력</h2>
+      <p>마감 영수증이나 일매출 정산서를 찍으면 날짜·총매출·카드·현금·할인이 자동으로 채워집니다. 숫자만 확인하고 저장하세요.</p>
+      <div className="th-shotbtns">
+        <label className="th-shotbtn pri">
+          <input type="file" accept="image/*" capture="environment" onChange={pick} aria-label="카메라로 영수증 촬영" />
+          <CameraIcon />카메라로 촬영
+        </label>
+        <label className="th-shotbtn">
+          <input type="file" accept="image/*,application/pdf" onChange={pick} aria-label="앨범에서 영수증 선택" />
+          <AlbumIcon />앨범에서 선택
+        </label>
+      </div>
+      <div className="th-shotfoot">
+        <span>{storeLabel} · 저장 전 숫자 한 번만 확인</span>
+        <button className="th-btn sm" onClick={onClose}>영수증 없이 일 매출 마감</button>
+      </div>
+    </section>
+  );
+}
+
+type SalesForm = { date: string; total: number; card: number; cash: number; other: number; discount: number };
+const comma = (n: number) => (n ? n.toLocaleString("ko-KR") : "");
+const UNSURE_LABEL: Record<string, string> = { date: "날짜", total: "총매출", card: "카드", cash: "현금", other: "기타", discount: "할인", count: "장수", vendor: "매장명" };
+
+/** 영수증 사진 → 자동 인식 → 숫자 확인 → 매출 저장. 저장하면 일 매출 마감과 같은 기록(홀|카드·홀|현금·홀|기타)으로 들어간다. */
+function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFile: File }) {
+  const th = useTh();
+  const [storeId, setStoreId] = useState<StoreId>(useDefaultStore());
+  const [img, setImg] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [unsure, setUnsure] = useState<string[]>([]);
+  const [count, setCount] = useState(1);
+  const [f, setF] = useState<SalesForm>({ date: th.today, total: 0, card: 0, cash: 0, other: 0, discount: 0 });
+
+  async function load(file: File) {
+    setBusy(true); setUnsure([]); setCount(1);
+    try {
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      if (isPdf && file.size > 3 * 1024 * 1024) { setBusy(false); return th.toast("PDF는 3MB 이하로 올려 주세요.", true); }
+      const url = isPdf ? await readDataUrl(file, "application/pdf") : await shrinkImage(file);
+      setImg(url);
+      if (th.mode !== "live" || !th.ai) {
+        setBusy(false);
+        th.toast(th.mode === "live" ? "AI 키가 없어 자동 인식 없이 숫자를 직접 넣습니다." : "체험 화면에서는 자동 인식을 하지 않습니다. 숫자를 직접 넣어 보세요.");
+        return;
+      }
+      const r = await thReadSalesReceipt(url);
+      setBusy(false);
+      if (!r.ok) return th.toast(r.error, true);
+      const d = r.data;
+      setF({ date: d.date || th.today, total: d.total, card: d.card, cash: d.cash, other: d.other, discount: d.discount });
+      setCount(d.count); setUnsure(d.unsure);
+      if (d.date) th.toast(`영수증에서 ${d.date.slice(5).replace("-", "/")} 매출 ${won(d.total)}을 읽었습니다.`);
+    } catch (e) { setBusy(false); th.toast((e as Error).message, true); }
+  }
+  useEffect(() => { void load(initialFile); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [initialFile]);
+
+  const chk = salesCheck({ total: f.total, card: f.card, cash: f.cash, other: f.other });
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(f.date);
+  const allTx = th.all<Tx>("tx");
+  const priorSum = dateOk ? closeTotals(closeAmountsOf(allTx, storeId, f.date)).total : 0;
+  const others = dateOk ? allTx.filter((t) => t.storeId === storeId && t.date === f.date && t.type === "매출" && !isCloseTx(t)) : [];
+  const othersSum = others.reduce((a, t) => a + t.amount, 0);
+  const numSetter = (k: "total" | "card" | "cash" | "other" | "discount") => (e: ChangeEvent<HTMLInputElement>) =>
+    setF((v) => ({ ...v, [k]: Number(e.target.value.replace(/[^\d]/g, "")) || 0 }));
+
+  async function submit() {
+    if (saving) return;
+    if (!dateOk) return th.toast("날짜를 확인해 주세요.", true);
+    const amounts = salesAmounts({ total: f.total, card: f.card, cash: f.cash, other: f.other });
+    const t = closeTotals(amounts);
+    if (!t.total) return th.toast("총매출을 입력해 주세요.", true);
+    if (chk.diff < 0 && !confirm(`카드·현금·기타 합계 ${won(chk.sum)}이 총매출보다 ${won(-chk.diff)} 많습니다. 그래도 저장할까요?`)) return;
+    if (priorSum > 0 && !confirm(`이 날짜에 저장된 마감 ${won(priorSum)}이 있습니다. 영수증 금액 ${won(t.total)}으로 덮어쓸까요?`)) return;
+    setSaving(true);
+    let photo: string | undefined;
+    if (img && th.mode === "live") { const p = await thSavePhoto(storeId, img); if (p.ok) photo = p.data; }
+    const { save, removeIds } = buildCloseTxs(storeId, f.date, amounts, th.settings(storeId).feeRates, { memo: RECEIPT_SALES_MEMO, discount: f.discount, photo });
+    const gone = removeIds.filter((id) => allTx.some((x) => x.id === id));
+    const ok = (save.length ? await th.save(save) : true) && (gone.length ? await th.remove(gone) : true);
+    setSaving(false);
+    if (ok) { th.toast(`${storeName(storeId)} ${f.date.slice(5).replace("-", "/")} 매출 ${won(t.total)}을 저장했습니다.`); onClose(); }
+  }
+
+  const repick = (e: ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void load(file); };
+  return (
+    <Modal title="영수증 사진으로 매출 입력" onClose={onClose}>
+      <div className="th-form" style={{ marginBottom: 10 }}><Field label="매장"><StoreSelect value={storeId} onChange={setStoreId} /></Field></div>
+      <div className="th-shotdrop">
+        {img && img.startsWith("data:application/pdf") ? <span className="pdf">PDF<br />영수증</span> : img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img} alt="영수증 사진" />
+        ) : <span className="pdf">사진<br />없음</span>}
+        <div className="grow">
+          <b>{busy ? "영수증을 읽고 있습니다…" : img ? (count > 1 ? `영수증 ${count}장 합계` : "영수증을 읽었습니다") : "영수증 사진"}</b>
+          <span>{busy ? "날짜·총매출·카드·현금·할인을 찾는 중" : "다른 사진으로 바꾸려면 오른쪽 버튼을 누르세요."}</span>
+        </div>
+        <div className="acts">
+          <label className="th-btn sm"><input type="file" accept="image/*" capture="environment" onChange={repick} />다시 촬영</label>
+          <label className="th-btn sm"><input type="file" accept="image/*,application/pdf" onChange={repick} />다른 사진</label>
+        </div>
+      </div>
+      {busy ? <div className="th-shotbusy">영수증을 읽는 중입니다… 잠시만요</div> : (
+        <>
+          {unsure.length > 0 && <p className="th-banner" style={{ marginTop: 10 }}>흐리거나 추정한 칸이 있습니다: {unsure.map((u) => UNSURE_LABEL[u] ?? u).join(", ")}. 노란 칸을 확인해 주세요.</p>}
+          <div className="th-shotgrid">
+            <label className={`th-shotf wide${unsure.includes("date") ? " unsure" : ""}`}>
+              <span>날짜</span>
+              <input type="date" value={f.date} max={th.today} onChange={(e) => setF((v) => ({ ...v, date: e.target.value }))} />
+            </label>
+            <label className={`th-shotf xl wide${unsure.includes("total") ? " unsure" : ""}`}>
+              <span>총매출</span>
+              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.total)} onChange={numSetter("total")} /><i>원</i></div>
+            </label>
+            <label className={`th-shotf${unsure.includes("card") ? " unsure" : ""}`}>
+              <span>카드</span>
+              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.card)} onChange={numSetter("card")} /><i>원</i></div>
+            </label>
+            <label className={`th-shotf${unsure.includes("cash") ? " unsure" : ""}`}>
+              <span>현금</span>
+              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.cash)} onChange={numSetter("cash")} /><i>원</i></div>
+            </label>
+            <label className={`th-shotf${unsure.includes("discount") ? " unsure" : ""}`}>
+              <span>할인</span>
+              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.discount)} onChange={numSetter("discount")} /><i>원</i></div>
+            </label>
+            <label className={`th-shotf${unsure.includes("other") ? " unsure" : ""}`}>
+              <span>기타 (계좌·간편결제)</span>
+              <div className="in"><input inputMode="numeric" placeholder="0" value={comma(f.other)} onChange={numSetter("other")} /><i>원</i></div>
+            </label>
+          </div>
+
+          {!chk.ok && (
+            <div className={`th-banner${chk.diff < 0 ? " bad" : ""}`} style={{ marginTop: 10 }}>
+              {chk.diff > 0
+                ? <>카드·현금·기타 합계 {won(chk.sum)}이 총매출보다 {won(chk.diff)} 적습니다. 카드나 현금으로 넣어 주세요(그냥 저장하면 기타로 들어갑니다).</>
+                : <>카드·현금·기타 합계 {won(chk.sum)}이 총매출보다 {won(-chk.diff)} 많습니다. 숫자를 확인해 주세요.</>}
+              {chk.diff > 0 && (
+                <span className="th-shotfix">
+                  <button className="th-btn sm" onClick={() => setF((v) => ({ ...v, card: v.card + chk.diff }))}>카드에 넣기</button>
+                  <button className="th-btn sm" onClick={() => setF((v) => ({ ...v, cash: v.cash + chk.diff }))}>현금에 넣기</button>
+                </span>
+              )}
+            </div>
+          )}
+          {chk.ok && f.total > 0 && <p className="th-shotok">카드·현금·기타 합계가 총매출과 맞습니다.</p>}
+          {f.discount > 0 && <p className="th-small th-muted" style={{ margin: "8px 0 0" }}>할인 {won(f.discount)}은 총매출에 이미 반영된 금액으로 보고 참고만 남깁니다.</p>}
+          {priorSum > 0 && <p className="th-small th-muted" style={{ margin: "8px 0 0" }}>이 날짜에 저장된 일 마감 {won(priorSum)}이 있습니다. 저장하면 영수증 금액으로 덮어씁니다.</p>}
+          {others.length > 0 && <div className="th-banner" style={{ marginTop: 8 }}>이 날짜에 파일·직접 등록 매출 {others.length}건({won(othersSum)})이 따로 있습니다. 같은 매출을 두 번 잡지 않게 확인해 주세요.</div>}
+
+          <button className="th-shotsave" disabled={saving || !f.total} onClick={submit}>{saving ? "저장 중…" : "매출 저장하기"}</button>
+          <p className="th-small th-muted" style={{ margin: "8px 0 0" }}>저장하면 이 날짜의 홀 매출(카드·현금·기타)로 들어가고, 일 매출 마감 화면에도 그대로 보입니다.</p>
+        </>
+      )}
+    </Modal>
+  );
+}
 
 function AddTx({ onClose }: { onClose: () => void }) {
   const th = useTh();
