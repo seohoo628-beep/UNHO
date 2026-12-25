@@ -141,7 +141,7 @@ export function ImportWizard({ onClose, only, initialSource, title }: { onClose:
             <b>엑셀·CSV 파일 선택</b><br />{source.label.includes("은행") ? "은행 앱·인터넷뱅킹에서 내려받은 거래내역 CSV·엑셀을 그대로 올립니다. " : "각 채널 관리화면에서 내려받은 파일을 그대로 올립니다. "}한 번 맞춘 열 구성은 양식으로 저장되어 다음부터 자동으로 인식합니다.
           </label>
           {target === "tx-purchase" && <p className="th-small" style={{ marginTop: 10 }}>거래처 거래명세서를 엑셀로 받거나 양식에 옮겨 올립니다. 같은 날·같은 거래처(명세서 번호가 있으면 번호별) 줄은 매입 한 건으로 묶이고, 품목·수량·단가는 그 건의 품목으로 저장됩니다. <button type="button" className="th-btn sm" onClick={downloadPurchaseTemplate}>양식 내려받기(.xlsx)</button></p>}
-          {source.label.includes("은행") && <p className="th-small th-muted" style={{ marginTop: 10 }}>날짜·거래처·금액·메모 열은 자동으로 맞춰 드립니다. 미리보기에서 저장할 건과 중복을 확인한 뒤 저장하세요.</p>}
+          {source.label.includes("은행") && <p className="th-small th-muted" style={{ marginTop: 10 }}>날짜·거래처·금액·메모·분류 열은 자동으로 맞춰 드립니다. 분류가 없으면 거래처·메모로 분류를 제안하고, 입금 거래는 제외합니다. 미리보기에서 저장할 건과 중복을 확인한 뒤 저장하세요.</p>}
           {source.label.includes("포스") || /토스플레이스|티오더|페이히어/.test(source.label) ? <p className="th-small th-muted" style={{ marginTop: 10 }}>포스 관리 화면(백오피스)의 매출·영수증별 내역이나 일마감 자료를 엑셀·CSV로 내려받아 올립니다. 영수증 번호 열이 있으면 같은 영수증은 다시 올려도 한 번만 잡힙니다. 포스 연동(설정 → 포스 연동)으로 자동 수신 중인 날짜는 파일로 다시 올리지 마세요.</p> : null}
           <p className="th-small th-muted" style={{ marginTop: 10 }}>같은 파일을 다시 올려도 이미 들어온 거래는 중복으로 걸러집니다. 저장 뒤에는 가져오기 이력에서 그 파일만 되돌릴 수 있습니다.</p>
         </>
@@ -160,6 +160,7 @@ export function ImportWizard({ onClose, only, initialSource, title }: { onClose:
             ))}
           </div>
           {target === "tx-sales" && <p className="th-small th-muted" style={{ marginTop: 8 }}>채널 열이 없으면 「{source.channel}」로 저장합니다. 배달앱 파일에 수수료 열이 없으면 매장 설정의 수수료율로 추정하고 「추정」으로 표시합니다.</p>}
+          {target === "tx-expense" && <p className="th-small th-muted" style={{ marginTop: 8 }}>분류 열이 없으면 거래처·메모 키워드로 분류를 자동 제안합니다(미리보기에서 확인). 출금금액·입금금액이 나뉜 은행 파일은 입금금액 열을 「입금액(출금 전용)」으로 맞추면 입금 거래를 「입금 거래(지출 아님)」으로 걸러 냅니다.</p>}
           <div className="th-actions" style={{ marginTop: 14, justifyContent: "space-between" }}>
             <button className="th-btn" onClick={() => setStep(1)}>이전</button>
             <button className="th-btn pri" disabled={missing.length > 0} onClick={() => setStep(3)}>{missing.length ? `${missing.map((m) => FIELD_LABEL[m]).join("·")} 열을 지정해 주세요` : "미리보기"}</button>
@@ -174,7 +175,7 @@ export function ImportWizard({ onClose, only, initialSource, title }: { onClose:
           </div>
           <div className="th-tablewrap" style={{ maxHeight: 300, overflow: "auto" }}>
             <table>
-              <thead><tr><th>상태</th><th>일자</th><th>시각</th>{target.startsWith("tx") && <th className="num">금액</th>}{target === "tx-sales" && <th>채널</th>}{target === "tx-purchase" && <><th className="num">수량</th><th className="num">단가</th></>}<th>내용</th></tr></thead>
+              <thead><tr><th>상태</th><th>일자</th><th>시각</th>{target.startsWith("tx") && <th className="num">금액</th>}{target === "tx-sales" && <th>채널</th>}{target === "tx-expense" && <th>분류</th>}{target === "tx-purchase" && <><th className="num">수량</th><th className="num">단가</th></>}<th>내용</th></tr></thead>
               <tbody>
                 {rows.slice(0, 200).map((r, i) => (
                   <tr key={i} style={{ opacity: r.ok && !r.duplicate ? 1 : 0.55 }}>
@@ -182,6 +183,7 @@ export function ImportWizard({ onClose, only, initialSource, title }: { onClose:
                     <td>{r.date}</td><td>{r.time}</td>
                     {target.startsWith("tx") && <td className="num">{r.amount.toLocaleString("ko-KR")}</td>}
                     {target === "tx-sales" && <td>{r.channel}</td>}
+                    {target === "tx-expense" && <td>{r.category || "기타"}</td>}
                     {target === "tx-purchase" && <><td className="num">{r.qty}{r.unit}</td><td className="num">{r.unitPrice.toLocaleString("ko-KR")}</td></>}
                     <td>{target === "tx-purchase" ? `${r.vendor} · ${r.item}` : r.menu || r.name || r.vendor || r.memo || r.body.slice(0, 40) || r.orderNo}</td>
                   </tr>

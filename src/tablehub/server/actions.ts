@@ -13,6 +13,7 @@ import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
 import { coordsFromMapUrl } from "../lib/distance";
 import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
+import { dedupKeyChunks } from "../lib/importer";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
@@ -131,8 +132,9 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
     const svc = createSupabaseServiceClient();
     const keys = records.map((r) => r.dedupKey).filter((k): k is string => !!k);
     const have = new Set<string>();
-    for (let i = 0; i < keys.length; i += 300) {
-      const { data, error } = await svc.from("th_records").select("dedup_key").in("dedup_key", keys.slice(i, i + 300));
+    // 대량(1,000건+) 가져오기: 중복키 조회 URL이 길어지지 않게 100개씩 나눠 묻는다(키 300개면 인코딩 후 ~17KB).
+    for (const chunk of dedupKeyChunks(keys)) {
+      const { data, error } = await svc.from("th_records").select("dedup_key").in("dedup_key", chunk);
       if (error) throw new Error(error.message);
       (data ?? []).forEach((d) => d.dedup_key && have.add(d.dedup_key));
     }
