@@ -33,10 +33,19 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
   const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false, stores: STORE_IDS, member: false, pending: 0 });
   const [scope, setScopeState] = useState<Scope>("all");
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
-  const today = useMemo(() => todayKst(), []);
+  // 화면은 배포 때 미리 만들어지므로 오늘 날짜를 그때 계산하면 하루가 지나 하이드레이션이 어긋난다.
+  // 브라우저에서 처음 그린 뒤 정하고, 켜 둔 채 자정을 넘기면 1분 안에 바꾼다. 화면 본문은 ready 뒤에만 그린다.
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    const sync = () => setToday((prev) => { const t = todayKst(); return prev === t ? prev : t; });
+    sync();
+    const id = setInterval(sync, 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     let alive = true;
+    const today = todayKst();
     thBootstrap().then((b) => {
       if (!alive) return;
       setRecords(b.mode === "demo" ? buildSeed(today) : b.records);
@@ -44,7 +53,7 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => { if (alive) { setRecords(buildSeed(today)); setMeta((m) => ({ ...m, ready: true })); } });
     try { const s = localStorage.getItem("th-scope") as Scope | null; if (s && (s === "all" || STORE_IDS.includes(s))) setScopeState(s); } catch { /* 무시 */ }
     return () => { alive = false; };
-  }, [today]);
+  }, []);
 
   const toast = useCallback((text: string, bad = false) => { setMsg({ text, bad }); setTimeout(() => setMsg(null), 3200); }, []);
   const setScope = useCallback((s: Scope) => { setScopeState(s); try { localStorage.setItem("th-scope", s); } catch { /* 무시 */ } }, []);
