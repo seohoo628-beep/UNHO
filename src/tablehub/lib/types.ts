@@ -21,7 +21,7 @@ export type Kind =
   | "reservation" | "table"
   | "staff" | "shift" | "attendance"
   | "checkTemplate" | "checkItem"
-  | "content" | "review" | "settings" | "cashcount";
+  | "content" | "review" | "settings" | "cashcount" | "posmonth";
 
 export interface Base {
   id: string;
@@ -182,9 +182,26 @@ export interface StoreSettings extends Base {
 /** 일 마감 때 센 금고 현금. expected = 준비금 + 그날 현금 매출, diff = counted − expected. */
 export interface CashCount extends Base { kind: "cashcount"; date: string; float: number; cashSales: number; counted: number; expected: number; diff: number; memo?: string }
 
+/** POS 월별 종합 매출(FirstPOS '월별종합' 엑셀 원본). 일별 장부(tx)와 따로 보관하며 매출 합계에는 더하지 않는다. */
+export interface PosMonth extends Base {
+  kind: "posmonth";
+  month: string; // YYYY-MM
+  source: "firstpos";
+  businessDays: number; // 영업 일수
+  gross: number; // 총매출
+  discount: number; // 총할인
+  net: number; // 실매출
+  count: number; // 영수건수
+  avgTicket: number; // 객단가(원)
+  supply: number; // 공급가액(가액)
+  vat: number; // 부가세
+  payment: { total: number; cash: number; cashReceipt: number; card: number; other: number };
+  channel: { hall: number; takeout: number; delivery: number };
+}
+
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
-  | CashCount | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
+  | CashCount | PosMonth | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
 
 export type Mode = "demo" | "live";
 // master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.

@@ -8,11 +8,13 @@ import { STORES, storeName } from "@th/lib/stores";
 import { addDays, man } from "@th/lib/finance";
 import { cashOff } from "@th/lib/close";
 import { cashSummary, hourlySales, weekdaySales } from "@th/lib/insight";
+import { PosMonthPanel } from "@th/components/PosMonthPanel";
 import type { CashCount, Tx } from "@th/lib/types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const RANGES = [{ v: "28", l: "최근 4주" }, { v: "56", l: "최근 8주" }, { v: "84", l: "최근 12주" }] as const;
-type Tab = "요일·시간대" | "현금 시재";
+const TABS = ["요일·시간대", "월별 종합(POS)", "현금 시재"] as const;
+type Tab = (typeof TABS)[number];
 
 export default function Analysis() {
   const th = useTh();
@@ -47,10 +49,12 @@ export default function Analysis() {
 
   return (
     <>
-      <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 현금이 어디서 어긋나는지 봅니다.`}>
-        <Seg value={range} options={RANGES as unknown as { v: typeof range; l: string }[]} onChange={setRange} />
+      <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 월별 흐름은 어떤지, 현금이 어디서 어긋나는지 봅니다.`}>
+        {tab === "요일·시간대" && <Seg value={range} options={RANGES as unknown as { v: typeof range; l: string }[]} onChange={setRange} />}
       </PageHead>
-      <div style={{ marginBottom: 14 }}><Seg value={tab} options={["요일·시간대", "현금 시재"] as const} onChange={setTab} /></div>
+      <div style={{ marginBottom: 14 }}><Seg value={tab} options={TABS} onChange={setTab} /></div>
+
+      {tab === "월별 종합(POS)" && <PosMonthPanel />}
 
       {tab === "요일·시간대" && (
         <>
