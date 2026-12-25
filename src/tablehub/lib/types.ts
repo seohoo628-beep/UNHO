@@ -68,7 +68,7 @@ export interface Batch extends Base {
 }
 
 export type FieldKey =
-  | "date" | "time" | "amount" | "pay" | "channel" | "orderNo" | "fee" | "settle" | "settleDate"
+  | "date" | "time" | "amount" | "deposit" | "pay" | "channel" | "orderNo" | "fee" | "settle" | "settleDate"
   | "menu" | "qty" | "memo" | "vendor" | "category"
   | "name" | "phone" | "party" | "request" | "rating" | "body"
   | "item" | "unit" | "unitPrice";

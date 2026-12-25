@@ -1,5 +1,6 @@
 // 통합 가져오기 엔진(순수 함수). 엑셀·CSV 표 → 열 매핑 → 정규화 → 중복 판정.
 import type { Channel, FieldKey, StoreId, Template } from "./types";
+import { suggestExpenseCategory } from "./bankExpense";
 
 export type Grid = (string | number | null | undefined)[][];
 export type ImportTarget = Template["target"];
@@ -14,6 +15,8 @@ export const SYNONYMS: Record<FieldKey, string[]> = {
   orderNo: ["주문번호", "승인번호", "거래번호", "영수증번호", "영수번호", "판매번호", "예약번호", "전표번호", "명세서번호", "거래명세서번호"],
   fee: ["수수료합계", "총수수료", "수수료", "중개이용료", "차감금액"],
   settle: ["정산예정금액", "정산예정액", "입금예정금액", "정산금액", "입금금액", "지급액"],
+  // 은행 출금 전용 가져오기: 입금금액 열은 금액으로 쓰지 않고, "입금 거래(지출 아님)"를 가려내는 데만 쓴다.
+  deposit: ["입금금액", "입금액", "입금"],
   settleDate: ["정산예정일", "입금예정일", "정산일", "지급일"],
   menu: ["메뉴명", "상품명", "품목명", "메뉴", "상품", "품목"],
   qty: ["판매수량", "주문수량", "수량", "qty"],
@@ -33,7 +36,7 @@ export const SYNONYMS: Record<FieldKey, string[]> = {
 
 export const TARGET_FIELDS: Record<ImportTarget, { required: FieldKey[]; optional: FieldKey[] }> = {
   "tx-sales": { required: ["date", "amount"], optional: ["time", "pay", "channel", "orderNo", "fee", "settle", "settleDate", "menu", "qty", "memo"] },
-  "tx-expense": { required: ["date", "amount"], optional: ["time", "vendor", "category", "memo", "orderNo", "pay"] },
+  "tx-expense": { required: ["date", "amount"], optional: ["time", "vendor", "category", "memo", "orderNo", "pay", "deposit"] },
   // 품목형 매입: 한 줄이 품목 하나. 같은 날·같은 거래처(·같은 명세서 번호) 줄을 매입 한 건으로 묶는다.
   "tx-purchase": { required: ["date", "vendor", "item"], optional: ["qty", "unit", "unitPrice", "amount", "orderNo", "category", "memo"] },
   menusale: { required: ["date", "menu", "qty"], optional: ["amount"] },
@@ -43,7 +46,7 @@ export const TARGET_FIELDS: Record<ImportTarget, { required: FieldKey[]; optiona
 
 export const FIELD_LABEL: Record<FieldKey, string> = {
   date: "일자", time: "시각", amount: "금액", pay: "결제수단", channel: "채널", orderNo: "주문·승인번호", fee: "수수료",
-  settle: "정산예정액", settleDate: "정산예정일", menu: "메뉴명", qty: "수량", memo: "메모", vendor: "거래처", category: "분류",
+  settle: "정산예정액", settleDate: "정산예정일", deposit: "입금액(출금 전용)", menu: "메뉴명", qty: "수량", memo: "메모", vendor: "거래처", category: "분류",
   name: "이름", phone: "연락처", party: "인원", request: "요청사항", rating: "별점", body: "리뷰 본문",
   item: "품목", unit: "단위", unitPrice: "단가",
 };
@@ -165,6 +168,7 @@ export interface NormRow {
   ok: boolean;
   error?: string;
   date: string; time: string; amount: number;
+  deposit: number;
   pay: string; channel: Channel; orderNo: string; fee: number; settle: number; settleDate: string;
   menu: string; qty: number; memo: string; vendor: string; category: string;
   item: string; unit: string; unitPrice: number;
@@ -199,8 +203,9 @@ export function normalizeRows(grid: Grid, headerRow: number, o: NormalizeOpts): 
     const dt = parseDateTime(get(row, "date"), o.baseYear);
     const time = parseTime(get(row, "time")) || dt?.time || "";
     const amount = parseAmount(get(row, "amount"));
+    const deposit = parseAmount(get(row, "deposit"));
     const r: NormRow = {
-      ok: true, date: dt?.date ?? "", time, amount,
+      ok: true, date: dt?.date ?? "", time, amount, deposit,
       pay: str(get(row, "pay")), rawChannel: str(get(row, "channel")),
       channel: normalizeChannel(get(row, "channel"), o.defaultChannel ?? "홀"),
       orderNo: str(get(row, "orderNo")), fee: Math.abs(parseAmount(get(row, "fee"))), settle: parseAmount(get(row, "settle")),
@@ -218,8 +223,11 @@ export function normalizeRows(grid: Grid, headerRow: number, o: NormalizeOpts): 
       if (!r.amount && r.unitPrice) r.amount = Math.round(r.qty * r.unitPrice);
       if (!r.unitPrice && r.amount) r.unitPrice = Math.round(r.amount / r.qty);
     }
+    // 은행 출금 파일에 분류 열이 없으면 거래처·메모 키워드로 분류를 제안한다(사람이 미리보기에서 확인).
+    if (o.target === "tx-expense" && !r.category && r.amount > 0) r.category = suggestExpenseCategory(r.vendor, r.memo);
     const need = TARGET_FIELDS[o.target].required;
     if (need.includes("date") && !r.date) { r.ok = false; r.error = "일자를 읽지 못했습니다"; }
+    else if (o.target === "tx-expense" && r.amount === 0 && r.deposit > 0) { r.ok = false; r.error = "입금 거래(지출 아님)"; }
     else if (o.target.startsWith("tx") && r.amount === 0) { r.ok = false; r.error = "금액이 0원입니다"; }
     else if (need.includes("menu") && !r.menu) { r.ok = false; r.error = "메뉴명이 없습니다"; }
     else if (need.includes("vendor") && !r.vendor) { r.ok = false; r.error = "거래처가 없습니다"; }
@@ -246,6 +254,16 @@ export function dedupKeyOf(target: ImportTarget, storeId: string, r: Pick<NormRo
   if (target === "menusale") return `${head}:${r.date}:${norm(r.menu)}`;
   if (target === "reservation") return r.orderNo ? `${head}:${r.orderNo}` : `${head}:${r.date}:${r.time}:${norm(r.name)}:${r.phone.slice(-4)}`;
   return `${head}:${r.date}:${norm(r.body).slice(0, 40)}`;
+}
+
+/** 대량 가져오기에서 중복키 조회(.in) 한 번에 보내는 키 수. 키 1개(~50자) 기준 URL 길이를 안전하게 묶는다. */
+export const DEDUP_KEY_CHUNK = 100;
+
+/** 중복키 목록을 조회용 청크로 나눈다(서버 thImport·테스트 공용). */
+export function dedupKeyChunks(keys: string[], size = DEDUP_KEY_CHUNK): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < keys.length; i += size) out.push(keys.slice(i, i + size));
+  return out;
 }
 
 export function markDuplicates(rows: NormRow[], existingKeys: Set<string>): NormRow[] {
