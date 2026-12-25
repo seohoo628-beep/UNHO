@@ -23,7 +23,7 @@
 ## 월별 종합 매출(FirstPOS '매출관리 → 월별종합') — 2026-12-25 추가
 - FirstPOS 월별종합 엑셀(년-월·영업일수·총매출·총할인·실매출·영수건수·객단가·가액·부가세·결제수단·일반/포장/배달)을 `kind = "posmonth"` 기록으로 저장한다. id = `posmonth-<매장>-<YYYY-MM>` (같은 달 재업로드 = 덮어쓰기).
 - **일별 매출(tx)과 섞지 않는다.** 매출 합계(`summarize`·대시보드·월 보고서)는 `kind = "tx"` 만 더하므로, 같은 달의 일자별 장부가 이미 있어도 두 번 잡히지 않는다.
-- 반영 경로: ① 매출 분석 → **월별 종합(POS)** 탭 → `FirstPOS 월별종합 엑셀 올리기`(브라우저에서 파싱 → `thSave`), ② `POST /tablehub/api/pos` JSON `{ "monthly": [...] }` (매장 포스 연동 키), ③ `npx tsx scripts/import-firstpos-monthly.ts <엑셀> --store daewoon [--json out.json | --post <url> --key <연동키>]`.
+- 반영 경로: ① 매출 분석 상단 → **`POS 엑셀 올리기`**(머리글로 월별종합 자동 인식 → 브라우저에서 파싱 → `thSave`), ② `POST /tablehub/api/pos` JSON `{ "monthly": [...] }` (매장 포스 연동 키), ③ `npx tsx scripts/import-firstpos-monthly.ts <엑셀> --store daewoon [--json out.json | --post <url> --key <연동키>]`.
 - 파서·검증·합계는 `src/tablehub/lib/posMonth.ts`(순수 함수), 화면은 `src/tablehub/components/PosMonthPanel.tsx`. 결제합계가 실매출과 다른 달(예: 2026-03 11,000원)은 경고로 표시만 한다.
 
 ### 대시보드·매입·매출 연동 (2026-12-25 추가)
@@ -43,6 +43,14 @@
 - **매장·사무실 Windows PC 패키지** `scripts/firstpos-sync/`: `sync_firstpos.py`(엑셀 판별 → daily/monthly/menu 전송, 계정·비번·토큰은 로컬 `.env` 에서만 읽음) · `install_windows_task.bat`(매일 23:30 · 02:00 작업 스케줄러 등록) · `run_now.bat` · `.env.example` · `README.md`. `FIRSTPOS_USE_BROWSER=1` 이면 Playwright 로 asp.firstpos.co.kr 에 로그인해 보고서를 내려받고, 기본(0)은 `inbox` 폴더의 엑셀만 전송한다. `--probe` 로 로그인 후 링크를 확인해 `FIRSTPOS_DAILY_URL`·`FIRSTPOS_MONTHLY_URL`·`FIRSTPOS_MENU_URL` 을 채운다.
 - **화면**: 설정 → 포스 연동 상단 `POS 자동 연동 안내 (실시간 API 수신)` 카드, 매출 분석 → 월별 종합(POS) 탭 상단 안내 줄.
 - **배포 후 남은 것**: Vercel 환경변수에 매장 토큰(`TABLEHUB_POS_SYNC_TOKEN_DAEWOON`) 등록(또는 설정에서 연동 키 발급 후 PC `.env` 에 입력), 실제 매장 PC에서 `run_now.bat` 1회 확인, ASP 보고서 주소(`--probe`) 확정.
+
+### 매출 분석 자동 적용 · 일자별 POS (2026-12-25 추가)
+- 매출 분석(`/tablehub/analysis`) 상단(PageHead 아래)에 **`POS 엑셀 올리기` 버튼 하나** — 머리글로 **월별종합**(`년-월`+`실매출`)과 **일자별 매출**(`일자`/`영업일`+`실매출`+`건수`)을 자동 감지한다.
+  - 월별종합 → 기존대로 `posmonth` 저장 + 「월별 종합(POS)」 탭 자동 이동.
+  - 일자별 → 날짜(·시각)마다 고정 id `posdaily-<매장>-<날짜>` 의 「매출」 tx 로 저장 → 「요일·시간대」 탭에 즉시 반영. 같은 날짜에 이미 있는 다른 매출(일 마감·영수증·이전 POS 일별)은 POS 일별 값으로 대체해 이중 합산하지 않는다. 시간대별 엑셀이면 `시간·시간대` 열(예: `11시~12시`)을 시각으로 붙여 시간대별 매출까지 채운다.
+- **스마트 기본 탭**: `posmonth` 가 있고 선택 기간(기본 최근 8주)의 일별 `tx` 매출 날이 **5일 미만**이면, `?tab=` 없이 진입할 때 「월별 종합(POS)」 탭을 자동 선택(연간 실매출·1~12월 흐름·결제수단·채널이 첫 화면). `?tab=dow|posmonth|cash` 는 그대로 따른다.
+- 「요일·시간대」 탭 상단 빈 상태 안내 배너: `월별 종합(POS) 엑셀만 등록되어 있어 …` + `월별 종합(POS) 보기 →` · `엑셀 올리기` 버튼.
+- 파서·판단: `src/tablehub/lib/posDaily.ts` · `posExcel.ts` · `analysis.ts`. 업로더: `src/tablehub/components/PosExcelImport.tsx`.
 
 ## 남은 일
 1. 업체별 외부 연동 제공 여부 문의(오케이포스·포스뱅크·토스플레이스·티오더·페이히어). 확인된 업체부터 1순위로 전환.

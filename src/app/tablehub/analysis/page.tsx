@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Empty, PageHead, Seg } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
@@ -9,23 +9,43 @@ import { addDays, man } from "@th/lib/finance";
 import { cashOff } from "@th/lib/close";
 import { cashSummary, hourlySales, weekdaySales } from "@th/lib/insight";
 import { PosMonthPanel } from "@th/components/PosMonthPanel";
-import type { CashCount, Tx } from "@th/lib/types";
+import { PosExcelImport, type PosExcelImportHandle, type PosImported } from "@th/components/PosExcelImport";
+import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
+import type { CashCount, PosMonth, Tx } from "@th/lib/types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const RANGES = [{ v: "28", l: "최근 4주" }, { v: "56", l: "최근 8주" }, { v: "84", l: "최근 12주" }] as const;
-const TABS = ["요일·시간대", "월별 종합(POS)", "현금 시재"] as const;
-type Tab = (typeof TABS)[number];
+const TABS = ANALYSIS_TABS;
+type Tab = AnalysisTab;
 
 export default function Analysis() {
   const th = useTh();
-  const [tab, setTab] = useState<Tab>("요일·시간대");
   const [range, setRange] = useState<(typeof RANGES)[number]["v"]>("56");
-  // 대시보드 POS 요약 카드에서 /tablehub/analysis?tab=posmonth 로 들어오면 월별 종합(POS) 탭을 연다.
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "posmonth") setTab("월별 종합(POS)"); }, []);
   const to = addDays(th.today, -1), from = addDays(th.today, -Number(range));
   const txs = th.all<Tx>("tx");
+  const posMonths = th.all<PosMonth>("posmonth");
   const stores = STORES.filter((s) => th.storeIds.includes(s.id));
   const ids = stores.map((s) => s.id);
+  // posmonth 는 있는데 기간 안 일별 매출(tx) 날이 5일 미만이면 「요일·시간대」 평균이 비어 있다(sparseDaily).
+  const posState = analysisPosState({ posMonths, txs, storeIds: ids, from, to });
+  // 첫 진입 기본 탭: ?tab= 쿼리가 있으면 그 탭, 없으면 sparseDaily 일 때 「월별 종합(POS)」.
+  // (Shell 이 준비된 뒤에 그리므로 window 는 처음 한 번만 읽는다)
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window === "undefined") return ANALYSIS_DEFAULT_TAB;
+    return initialAnalysisTab(new URLSearchParams(window.location.search).get("tab"), { posMonths, txs, storeIds: ids, from, to });
+  });
+  // 같은 화면에서 링크로 ?tab= 이 바뀌면 그 탭으로 맞춘다(예: ?tab=posmonth 로 들어온 대시보드 링크).
+  useEffect(() => {
+    const next = analysisTabFromQuery(new URLSearchParams(window.location.search).get("tab"));
+    if (next) setTab(next);
+  }, []);
+
+  const excelRef = useRef<PosExcelImportHandle>(null);
+  function handleImported(r: PosImported) {
+    // 월별종합은 월별 종합(POS) 탭, 일자별 매출은 요일·시간대 탭에 바로 보여 준다.
+    if (r.kind === "monthly") setTab("월별 종합(POS)");
+    else setTab("요일·시간대");
+  }
 
   const dows = weekdaySales(txs, ids, from, to);
   const dowPeak = Math.max(1, ...dows.map((d) => d.avg));
@@ -54,7 +74,12 @@ export default function Analysis() {
       <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 월별 흐름은 어떤지, 현금이 어디서 어긋나는지 봅니다.`}>
         {tab === "요일·시간대" && <Seg value={range} options={RANGES as unknown as { v: typeof range; l: string }[]} onChange={setRange} />}
       </PageHead>
-      <div style={{ marginBottom: 14 }}><Seg value={tab} options={TABS} onChange={setTab} /></div>
+
+      {/* 매출 분석 상단: 탭 + POS 엑셀 올리기 하나(월별종합·일자별 매출 자동 인식) */}
+      <div className="th-analbar">
+        <Seg value={tab} options={TABS} onChange={setTab} />
+        <PosExcelImport ref={excelRef} onDone={handleImported} />
+      </div>
 
       {tab === "월별 종합(POS)" && (
         <>
@@ -73,6 +98,16 @@ export default function Analysis() {
 
       {tab === "요일·시간대" && (
         <>
+          {posState.sparseDaily && (
+            <div className="th-poshint" role="status">
+              <p className="th-poshint-t">월별 종합(POS) 엑셀만 등록되어 있어 요일·시간대 평균이 비어 있습니다. FirstPOS 일자별·시간대별 엑셀을 올리면 자동으로 채워집니다.</p>
+              <div className="th-actions">
+                <button className="th-btn sm" onClick={() => setTab("월별 종합(POS)")}>월별 종합(POS) 보기 →</button>
+                <button className="th-btn sm pri" onClick={() => excelRef.current?.open()}>엑셀 올리기</button>
+              </div>
+            </div>
+          )}
+
           {stores.length > 1 && mixSum > 0 && (
             <div className="th-card th-mix">
               <div className="th-cardhead"><div><h2>매장별 매출 구성</h2><div className="th-muted th-small">기간 합계 {man(mixSum)}원 · 막대 하나가 7일</div></div></div>

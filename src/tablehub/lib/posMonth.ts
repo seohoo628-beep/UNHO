@@ -99,6 +99,11 @@ function findColumns(grid: Grid): { labelRow: number; col: Partial<Record<ColKey
   return null;
 }
 
+/** 월별 종합 엑셀인지: 머리글에 년-월 + 실매출이 있으면 true. 일자별 매출(일자) 표와 겹치지 않는다. */
+export function isPosMonthGrid(grid: Grid): boolean {
+  return !!findColumns(grid);
+}
+
 export interface PosMonthTotals extends Omit<PosMonthDraft, "month"> {}
 
 /** 여러 달의 합계. 객단가 = 실매출 ÷ 영수건수. */
