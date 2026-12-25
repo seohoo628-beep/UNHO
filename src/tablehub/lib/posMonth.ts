@@ -1,0 +1,223 @@
+// POS 월별 종합 매출(FirstPOS '매출관리 → 월별종합' 엑셀) → posmonth 기록(순수 함수, 화면·서버·테스트 공용).
+// 일별 매출(tx)과는 다른 kind 로 따로 저장한다. 매출 합계(summarize 등)는 tx 만 더하므로
+// 같은 달의 일자별 장부가 이미 있어도 두 번 합산되지 않는다.
+import type { Grid } from "./importer";
+import type { PosMonth, StoreId } from "./types";
+
+export const POSMONTH_SOURCE = "firstpos" as const;
+export const POSMONTH_SOURCE_LABEL = "FirstPOS 월별종합";
+
+export interface PosMonthPayment { total: number; cash: number; cashReceipt: number; card: number; other: number }
+export interface PosMonthChannel { hall: number; takeout: number; delivery: number }
+export interface PosMonthDraft {
+  month: string; // YYYY-MM
+  businessDays: number; // 영업 일수
+  gross: number; // 총매출
+  discount: number; // 총할인
+  net: number; // 실매출
+  count: number; // 영수건수
+  avgTicket: number; // 객단가(원)
+  supply: number; // 공급가액(가액)
+  vat: number; // 부가세
+  payment: PosMonthPayment;
+  channel: PosMonthChannel;
+}
+
+const round = (n: number) => Math.round(n);
+const blankPay = (): PosMonthPayment => ({ total: 0, cash: 0, cashReceipt: 0, card: 0, other: 0 });
+const blankChannel = (): PosMonthChannel => ({ hall: 0, takeout: 0, delivery: 0 });
+
+/** 숫자·쉼표·원 표기 → 정수 원. 괄호·마이너스는 음수. */
+export function won(v: unknown): number {
+  if (typeof v === "number") return Number.isFinite(v) ? round(v) : 0;
+  const s = String(v ?? "").trim();
+  if (!s) return 0;
+  const neg = /^\(.*\)$/.test(s) || /^[-−▲△]/.test(s);
+  const n = Number(s.replace(/[^\d.]/g, ""));
+  if (!Number.isFinite(n)) return 0;
+  return round(neg ? -n : n);
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** '2026-01' · '2026.1' · '202601' · Date(2026-01-01) → '2026-01'. 아니면 null. */
+export function parseMonth(v: unknown): string | null {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) return `${v.getFullYear()}-${pad(v.getMonth() + 1)}`;
+  const s = String(v ?? "").trim();
+  let m = /^(\d{4})\s*[-./년]\s*(\d{1,2})\s*월?$/.exec(s);
+  if (!m) m = /^(\d{4})(\d{2})$/.exec(s);
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]);
+  if (y < 2000 || y > 2100 || mo < 1 || mo > 12) return null;
+  return `${y}-${pad(mo)}`;
+}
+
+/** 머리글 비교용: 공백·기호를 모두 떼고 소문자로. ('신용카드+현금IC' = '신용카드현금ic') */
+const key = (v: unknown) => String(v ?? "").replace(/[^0-9a-z가-힣]/gi, "").toLowerCase();
+
+// FirstPOS 월별종합 엑셀의 열 이름 → 필드. (2줄 머리글의 아래줄을 우선, 비면 위 그룹 줄 사용)
+const COLUMNS: Record<string, string[]> = {
+  month: ["년월", "년-월", "귀속월", "월"],
+  businessDays: ["일수", "영업일수"],
+  gross: ["총매출"],
+  discount: ["총할인"],
+  net: ["실매출"],
+  count: ["영수건수"],
+  avgTicket: ["영수단가", "객단가"],
+  supply: ["가액", "공급가액"],
+  vat: ["부가세"],
+  payTotal: ["결제합계"],
+  payCash: ["단순현금"],
+  payCashReceipt: ["현금영수", "현금영수증"],
+  payCard: ["신용카드+현금IC", "신용카드현금IC", "신용카드"],
+  payOther: ["기타"],
+  chHall: ["일반"],
+  chDelivery: ["배달"],
+  chTakeout: ["포장"],
+};
+
+type ColKey = keyof typeof COLUMNS;
+
+/** 머리글 행(아래줄)을 찾고, 두 줄(그룹 줄 + 열 이름 줄)을 합쳐 열 위치를 찾는다. */
+function findColumns(grid: Grid): { labelRow: number; col: Partial<Record<ColKey, number>> } | null {
+  for (let r = 0; r < Math.min(grid.length, 12); r++) {
+    const rowKey = (grid[r] ?? []).map(key);
+    if (!rowKey.includes("실매출") && !(rowKey.includes("총매출") && rowKey.includes("총할인"))) continue;
+    const above = r > 0 ? (grid[r - 1] ?? []) : [];
+    const width = Math.max(rowKey.length, above.length);
+    const labels: string[] = [];
+    for (let c = 0; c < width; c++) labels.push(rowKey[c] || key(above[c]));
+    const col: Partial<Record<ColKey, number>> = {};
+    for (const ck of Object.keys(COLUMNS) as ColKey[]) {
+      const want = COLUMNS[ck].map(key);
+      const idx = labels.findIndex((l) => l && want.includes(l));
+      if (idx >= 0 && !Object.values(col).includes(idx)) col[ck] = idx;
+    }
+    if (col.month != null && col.net != null) return { labelRow: r, col };
+  }
+  return null;
+}
+
+export interface PosMonthTotals extends Omit<PosMonthDraft, "month"> {}
+
+/** 여러 달의 합계. 객단가 = 실매출 ÷ 영수건수. */
+export function posMonthTotals(months: readonly PosMonthDraft[]): PosMonthTotals {
+  const t: PosMonthTotals = { businessDays: 0, gross: 0, discount: 0, net: 0, count: 0, avgTicket: 0, supply: 0, vat: 0, payment: blankPay(), channel: blankChannel() };
+  for (const m of months) {
+    t.businessDays += m.businessDays; t.gross += m.gross; t.discount += m.discount; t.net += m.net; t.count += m.count;
+    t.supply += m.supply; t.vat += m.vat;
+    t.payment = { total: t.payment.total + m.payment.total, cash: t.payment.cash + m.payment.cash, cashReceipt: t.payment.cashReceipt + m.payment.cashReceipt, card: t.payment.card + m.payment.card, other: t.payment.other + m.payment.other };
+    t.channel = { hall: t.channel.hall + m.channel.hall, takeout: t.channel.takeout + m.channel.takeout, delivery: t.channel.delivery + m.channel.delivery };
+  }
+  t.avgTicket = t.count > 0 ? round(t.net / t.count) : 0;
+  return t;
+}
+
+/** 실매출과 결제합계의 차이. 0이 아니면 POS 결제수단 분류를 확인해야 한다. */
+export function payGap(m: Pick<PosMonthDraft, "net" | "payment">): number {
+  const parts = m.payment.cash + m.payment.cashReceipt + m.payment.card + m.payment.other;
+  const paid = m.payment.total || parts;
+  return m.net - paid;
+}
+
+/** 할인율(%) = 총할인 ÷ 총매출. */
+export function discountRate(m: { gross: number; discount: number }): number {
+  return m.gross > 0 ? Math.round((m.discount / m.gross) * 1000) / 10 : 0;
+}
+
+export interface PosMonthParse { months: PosMonthDraft[]; totals: PosMonthTotals; warnings: string[]; errors: string[] }
+
+/** FirstPOS '월별종합' 표 → 월별 레코드 초안. 합계·소계 줄과 빈 줄은 버리고 합계는 다시 계산한다. */
+export function parseFirstPosMonthly(grid: Grid): PosMonthParse {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const found = findColumns(grid);
+  if (!found) return { months: [], totals: posMonthTotals([]), warnings, errors: ["실매출·총매출 머리글을 찾지 못했습니다. FirstPOS 매출관리 → 월별종합 엑셀인지 확인해 주세요."] };
+  const { labelRow, col } = found;
+  const cell = (row: Grid[number], ck: ColKey) => (col[ck] == null ? undefined : row[col[ck]!]);
+  const months: PosMonthDraft[] = [];
+  const seen = new Set<string>();
+  for (let r = labelRow + 1; r < grid.length; r++) {
+    const row = grid[r] ?? [];
+    if (!row.some((c) => String(c ?? "").trim())) continue;
+    const first = String(row.find((c) => String(c ?? "").trim()) ?? "").trim();
+    if (/^(합계|총계|소계|총합계|total)/i.test(first)) continue;
+    const month = parseMonth(cell(row, "month"));
+    if (!month) { errors.push(`${r + 1}행: 년-월을 읽지 못했습니다(${first || "빈 값"}).`); continue; }
+    if (seen.has(month)) { errors.push(`${r + 1}행: ${month} 가 두 번 나옵니다.`); continue; }
+    seen.add(month);
+    const gross = won(cell(row, "gross")), discount = won(cell(row, "discount")), net = won(cell(row, "net")), count = won(cell(row, "count"));
+    if (net <= 0) { warnings.push(`${month}: 실매출이 0원이라 뺐습니다.`); continue; }
+    const payment: PosMonthPayment = {
+      total: won(cell(row, "payTotal")),
+      cash: won(cell(row, "payCash")),
+      cashReceipt: won(cell(row, "payCashReceipt")),
+      card: won(cell(row, "payCard")),
+      other: won(cell(row, "payOther")),
+    };
+    const channel: PosMonthChannel = { hall: won(cell(row, "chHall")), takeout: won(cell(row, "chTakeout")), delivery: won(cell(row, "chDelivery")) };
+    const m: PosMonthDraft = {
+      month, businessDays: won(cell(row, "businessDays")), gross, discount, net, count,
+      avgTicket: count > 0 ? round(net / count) : won(cell(row, "avgTicket")),
+      supply: won(cell(row, "supply")), vat: won(cell(row, "vat")), payment, channel,
+    };
+    if (gross - discount !== net) warnings.push(`${month}: 총매출 − 총할인(${gross - discount})과 실매출(${net})이 다릅니다.`);
+    if (payGap(m) !== 0) warnings.push(`${month}: 결제합계가 실매출과 ${payGap(m).toLocaleString("ko-KR")}원 다릅니다.`);
+    const ch = channel.hall + channel.takeout + channel.delivery;
+    if (ch && ch !== net) warnings.push(`${month}: 채널 합계(${ch})와 실매출(${net})이 다릅니다.`);
+    months.push(m);
+  }
+  months.sort((a, b) => a.month.localeCompare(b.month));
+  if (!months.length && !errors.length) errors.push("표에서 월별 매출 줄을 찾지 못했습니다.");
+  return { months, totals: posMonthTotals(months), warnings, errors };
+}
+
+export const posMonthId = (storeId: StoreId | string, month: string) => `posmonth-${storeId}-${month}`;
+
+/** 월별 초안 → 저장할 posmonth 기록. id 가 달·매장마다 고정이라 다시 올려도 덮어쓴다(중복 없음). */
+export function buildPosMonthRecords(storeId: StoreId, months: readonly PosMonthDraft[]): PosMonth[] {
+  return months
+    .filter((m) => /^\d{4}-\d{2}$/.test(m.month))
+    .map((m) => ({ id: posMonthId(storeId, m.month), kind: "posmonth", storeId, dedupKey: `posmonth:${storeId}:${m.month}`, source: POSMONTH_SOURCE, ...m }));
+}
+
+/** API 로 받은 월별 기록을 검사해 저장 형식으로 바꾼다. */
+export function normalizePosMonths(storeId: StoreId, list: unknown[]): { records: PosMonth[]; errors: string[] } {
+  const errors: string[] = [];
+  const drafts: PosMonthDraft[] = [];
+  const seen = new Set<string>();
+  list.slice(0, 36).forEach((raw, i) => {
+    const at = `${i + 1}번째`;
+    if (!raw || typeof raw !== "object") { errors.push(`${at}: 월별 기록 형식이 아닙니다.`); return; }
+    const r = raw as Record<string, unknown>;
+    const month = parseMonth(r.month);
+    if (!month) { errors.push(`${at}: month 는 YYYY-MM 형식이어야 합니다.`); return; }
+    if (seen.has(month)) { errors.push(`${at}: ${month} 가 두 번 있습니다.`); return; }
+    seen.add(month);
+    const net = won(r.net);
+    if (!(net > 0) || net > 100_000_000_000) { errors.push(`${at}(${month}): net(실매출)은 0보다 큰 원 단위 숫자여야 합니다.`); return; }
+    const p = (r.payment && typeof r.payment === "object" ? r.payment : {}) as Record<string, unknown>;
+    const c = (r.channel && typeof r.channel === "object" ? r.channel : {}) as Record<string, unknown>;
+    const count = won(r.count), gross = won(r.gross) || net, discount = won(r.discount);
+    drafts.push({
+      month, businessDays: won(r.businessDays), gross, discount, net, count,
+      avgTicket: count > 0 ? round(net / count) : 0,
+      supply: won(r.supply), vat: won(r.vat),
+      payment: { total: won(p.total), cash: won(p.cash), cashReceipt: won(p.cashReceipt), card: won(p.card), other: won(p.other) },
+      channel: { hall: won(c.hall), takeout: won(c.takeout), delivery: won(c.delivery) },
+    });
+  });
+  drafts.sort((a, b) => a.month.localeCompare(b.month));
+  return { records: buildPosMonthRecords(storeId, drafts), errors };
+}
+
+/** 한 해의 12칸(1~12월). 기록이 없는 달은 null. */
+export function monthsOfYear(records: readonly PosMonth[], year: string): (PosMonth | null)[] {
+  const by = new Map(records.filter((r) => r.month.startsWith(`${year}-`)).map((r) => [r.month, r]));
+  return Array.from({ length: 12 }, (_, i) => by.get(`${year}-${pad(i + 1)}`) ?? null);
+}
+
+/** 기록에 있는 연도 목록(최신이 먼저). */
+export function yearsOf(records: readonly PosMonth[]): string[] {
+  return [...new Set(records.map((r) => r.month.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
+}

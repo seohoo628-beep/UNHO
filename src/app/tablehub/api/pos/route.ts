@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { posSalesFromGrid, posSalesOf, posVendorOf, parseCsv, POS_MAX } from "@th/lib/pos";
-import { receivePosSales, storeOfPosKey } from "@th/server/pos";
+import { receivePosMonthly, receivePosSales, storeOfPosKey } from "@th/server/pos";
 
 // 포스(POS) 매출 수신 창구. 매장별 연동 키(Authorization: Bearer thp_...)로 인증한다.
 // 보낸 판매는 장부의 「매출」로 저장되고, 같은 영수증 번호를 다시 보내면 덮어쓴다(중복 없음).
@@ -18,8 +18,9 @@ export async function POST(req: Request) {
   const type = req.headers.get("content-type") ?? "";
   const url = new URL(req.url);
   let vendor = posVendorOf(req.headers.get("x-pos-vendor") ?? url.searchParams.get("vendor"));
-  let sales;
+  let sales: ReturnType<typeof posSalesOf> = [];
   let skipped = 0;
+  let monthly: unknown[] | null = null;
   const format: "json" | "csv" = /text\/csv|text\/plain/.test(type) ? "csv" : "json";
   if (format === "csv") {
     // 포스 백오피스에서 내려받은 일마감·영수증별 CSV를 그대로 보낼 수 있다(중계 프로그램·예약 작업용).
@@ -31,8 +32,19 @@ export async function POST(req: Request) {
   } else {
     let body: unknown;
     try { body = await req.json(); } catch { return json({ ok: false, error: "본문이 JSON 형식이 아닙니다." }, 400); }
-    sales = posSalesOf(body);
+    if (body && typeof body === "object" && Array.isArray((body as { monthly?: unknown }).monthly)) monthly = (body as { monthly: unknown[] }).monthly;
+    if (!monthly) sales = posSalesOf(body);
     if (body && typeof body === "object" && "vendor" in (body as object)) vendor = posVendorOf((body as { vendor?: unknown }).vendor);
+  }
+  // POS 월별 종합(FirstPOS '월별종합' 등): { "monthly": [...] } — 일별 매출(tx)과 따로 posmonth 로 저장한다.
+  if (monthly) {
+    if (monthly.length > 36) return json({ ok: false, error: "한 번에 36개월까지 보낼 수 있습니다." }, 413);
+    try {
+      const r = await receivePosMonthly(storeId, monthly, { vendor });
+      return json({ ok: true, store: storeId, vendor, format: "json", ...r }, r.errors.length && !r.saved ? 400 : 200);
+    } catch (e) {
+      return json({ ok: false, error: (e as { message?: string })?.message ?? "저장하지 못했습니다." }, 400);
+    }
   }
   if (!sales.length) return json({ ok: false, error: format === "csv" ? "CSV에서 매출 줄을 찾지 못했습니다. 일자·금액 열이 있는지 확인해 주세요." : "판매 내역이 없습니다. { \"sales\": [ ... ] } 형식으로 보내 주세요." }, 400);
   try {

@@ -3,6 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { STORE_IDS } from "../lib/stores";
 import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
+import { normalizePosMonths } from "../lib/posMonth";
 import { toRow } from "./db";
 import type { StoreId } from "../lib/types";
 
@@ -67,4 +68,20 @@ export async function receivePosSales(storeId: StoreId, sales: PosSaleIn[], meta
     await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: n.txs.length, total: (row.total ?? 0) + n.txs.length, vendor: meta.vendor ?? row.vendor, lastFormat: meta.format ?? "json", lastErrors: n.errors.slice(0, 5) }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
   }
   return { saved: n.txs.length, canceled: n.cancelIds.length, menus: n.menus.length, errors: n.errors };
+}
+
+/** POS 월별 종합(FirstPOS '월별종합') 수신. 달·매장마다 id 가 고정이라 다시 보내면 그 달을 덮어쓴다. 일별 매출(tx)과는 섞지 않는다. */
+export async function receivePosMonthly(storeId: StoreId, list: unknown[], meta: { vendor?: string } = {}): Promise<{ saved: number; errors: string[] }> {
+  const { records, errors } = normalizePosMonths(storeId, list);
+  if (!records.length) return { saved: 0, errors };
+  const svc = createSupabaseServiceClient();
+  const rows = records.map((r) => toRow(r, "포스 월별"));
+  const { error } = await svc.from("th_records").upsert(rows, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+  const row = await posKeyRow(storeId);
+  if (row) {
+    const now = new Date().toISOString();
+    await svc.from("th_records").update({ data: { ...row, lastAt: now, lastCount: records.length, total: (row.total ?? 0) + records.length, vendor: meta.vendor ?? row.vendor, lastFormat: "json", lastErrors: errors.slice(0, 5) }, updated_at: now }).eq("id", keyId(storeId)).eq("kind", "poskey");
+  }
+  return { saved: records.length, errors };
 }
