@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Empty, PageHead, Seg } from "@th/components/ui";
 import { STORES, storeName } from "@th/lib/stores";
@@ -20,6 +20,8 @@ export default function Analysis() {
   const th = useTh();
   const [tab, setTab] = useState<Tab>("요일·시간대");
   const [range, setRange] = useState<(typeof RANGES)[number]["v"]>("56");
+  // 대시보드 POS 요약 카드에서 /tablehub/analysis?tab=posmonth 로 들어오면 월별 종합(POS) 탭을 연다.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "posmonth") setTab("월별 종합(POS)"); }, []);
   const to = addDays(th.today, -1), from = addDays(th.today, -Number(range));
   const txs = th.all<Tx>("tx");
   const stores = STORES.filter((s) => th.storeIds.includes(s.id));
