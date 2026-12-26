@@ -1,0 +1,26 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+Style: TopBlue,Pretendard,58,&H00FFFFFF,&H00FFFFFF,&H00C8462D,&H00C8462D,1,0,0,0,100,100,0,0,3,16,0,8,90,90,185,1
+Style: Say,Pretendard,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,5,2,2,70,70,420,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 2,0:00:00.00,0:00:15.00,Series,,0,0,0,,직장인생존기 #11
+Dialogue: 1,0:00:00.00,0:00:09.62,TopBlue,,0,0,0,,회의 때 말은 많은데\N내용은 0인 동료
+Dialogue: 0,0:00:00.40,0:00:01.70,Say,,0,0,0,,김 사원 생각은?
+Dialogue: 0,0:00:02.33,0:00:02.86,Say,,0,0,0,,네,
+Dialogue: 0,0:00:02.88,0:00:04.50,Say,,0,0,0,,이런 자리가\N정말 중요하고요,
+Dialogue: 0,0:00:04.71,0:00:05.32,Say,,0,0,0,,한 팀으로,
+Dialogue: 0,0:00:05.34,0:00:05.98,Say,,0,0,0,,한 회사로,
+Dialogue: 0,0:00:06.00,0:00:06.95,Say,,0,0,0,,한 민족으로,
+Dialogue: 0,0:00:07.06,0:00:08.42,Say,,0,0,0,,동해물과 백두산이\N마르고
+Dialogue: 0,0:00:08.44,0:00:09.62,Say,,0,0,0,,닳도록.
+Dialogue: 0,0:00:10.87,0:00:12.04,Say,,0,0,0,,{\an2\pos(540,1205)}하느님이 보우하사.
+Dialogue: 0,0:00:13.68,0:00:15.00,Say,,0,0,0,,지금 뭐 하는 거예요?
