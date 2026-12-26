@@ -4,14 +4,52 @@
 // 확인된 샐 수 있는 돈(월 누수 추정), 상위 3개 누수 포인트·1줄 실행 처방을 종이 진단서 한 장으로 보여 준다.
 // 숫자는 장부(tx)·고정비·명부·근태·근무표·POS 월별 실매출에서만 계산한다(레드펜 lib/redpen.ts).
 // 카톡에 캡처해 올리기 좋게 이미지 저장·공유·문구 복사를 붙인다.
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTh } from "@th/lib/store";
 import { Modal, StoreSelect, useDefaultStore } from "@th/components/ui";
 import { storeName } from "@th/lib/stores";
-import { daysInMonth } from "@th/lib/finance";
-import { estimateLaborWithLedger } from "@th/lib/payroll";
-import { buildRedpenFromLedger, formatWon, monthRange, prevMonthOf, redpenText, type RedpenDiagnostic, type RedpenItem } from "@th/lib/redpen";
+import { formatWon, monthRange, prevMonthOf, redpenText, type RedpenDiagnostic, type RedpenItem } from "@th/lib/redpen";
+import { buildRedpenForStore } from "@th/lib/redpenPopup";
 import type { Attendance, FixedCost, PosMonth, Shift, Staff, StoreId, Tx } from "@th/lib/types";
+
+export type RedpenCloseReason = "close" | "mute";
+
+/** 진단서 모달이 열려 있는 동안: ESC 닫기 · 배경 스크롤 잠금 · 닫을 때 이전 포커스로 복귀. */
+function useRedpenDialog(onEscape: () => void) {
+  const escRef = useRef(onEscape);
+  escRef.current = onEscape;
+  useEffect(() => {
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const prev = {
+      position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right, width: body.style.width, overflow: body.style.overflow,
+    };
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); escRef.current(); } };
+    document.addEventListener("keydown", onKey);
+    const id = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(".th-modal > div[role='dialog'] .th-cardhead button")?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(id);
+      document.removeEventListener("keydown", onKey);
+      body.style.position = prev.position;
+      body.style.top = prev.top;
+      body.style.left = prev.left;
+      body.style.right = prev.right;
+      body.style.width = prev.width;
+      body.style.overflow = prev.overflow;
+      window.scrollTo(0, scrollY);
+      prevFocus?.focus?.({ preventScroll: true });
+    };
+  }, []);
+}
 
 /** 빨간펜 밑줄 — 손으로 그은 듯 살짝 흔들리는 선. */
 function PenLine({ wide }: { wide?: boolean }) {
@@ -111,13 +149,18 @@ async function sheetBlob(node: HTMLElement): Promise<Blob> {
   return blob;
 }
 
-export function RedpenDiagnosticModal({ initStore, initMonth, onClose }: { initStore?: StoreId; initMonth?: string; onClose: () => void }) {
+export function RedpenDiagnosticModal({ initStore, initMonth, onClose, auto = false, autoNote }: {
+  initStore?: StoreId; initMonth?: string; onClose: (reason?: RedpenCloseReason) => void;
+  /** 조건부 1회 자동 팝업으로 열렸을 때 true — 하단에 「이번 달 다시 보지 않기」·확인을 붙인다. */
+  auto?: boolean; autoNote?: string;
+}) {
   const th = useTh();
   const def = useDefaultStore();
   const [storeId, setStoreId] = useState<StoreId>(initStore && th.stores.includes(initStore) ? initStore : def);
   const [month, setMonth] = useState(initMonth ?? prevMonthOf(th.today));
   const [busy, setBusy] = useState(false);
   const refEl = useRef<HTMLDivElement>(null);
+  useRedpenDialog(() => onClose("close"));
 
   const txs = th.all<Tx>("tx");
   const fixed = th.all<FixedCost>("fixed");
@@ -125,11 +168,8 @@ export function RedpenDiagnosticModal({ initStore, initMonth, onClose }: { initS
   const attendance = th.all<Attendance>("attendance");
   const shifts = th.all<Shift>("shift");
   const posMonths = th.all<PosMonth>("posmonth");
-  const { from, to } = monthRange(month);
-  const laborEstimate = estimateLaborWithLedger(txs, storeId, staff.filter((s) => s.storeId === storeId), attendance, shifts, from, to, daysInMonth);
-  const posNet = posMonths.find((r) => r.storeId === storeId && r.month === month)?.net ?? null;
   const store = storeName(storeId);
-  const d = buildRedpenFromLedger({ storeId, storeName: store, month, txs, fixed, laborEstimate, posNet });
+  const d = buildRedpenForStore({ storeId, storeName: store, month, txs, fixed, staff, attendance, shifts, posMonths });
   const fileName = `빨간펜진단서_${store}_${month}.png`;
 
   function saveFile(blob: Blob) {
@@ -178,7 +218,8 @@ export function RedpenDiagnosticModal({ initStore, initMonth, onClose }: { initS
   }
 
   return (
-    <Modal title="새는 돈 3초 빨간펜 진단서" onClose={onClose}>
+    <Modal title="새는 돈 3초 빨간펜 진단서" onClose={() => onClose("close")}>
+      {auto && autoNote && <p className="th-rp-popwhy">{autoNote}</p>}
       <div className="th-form" style={{ marginBottom: 12 }}>
         <label className="th-field">매장<StoreSelect value={storeId} onChange={setStoreId} /></label>
         <label className="th-field">기준 월
@@ -206,6 +247,15 @@ export function RedpenDiagnosticModal({ initStore, initMonth, onClose }: { initS
             장부에 저장된 매출·지출과 직원 명부·근태·고정비, POS 월별 실매출로 계산한 참고 지표입니다. 기준선(인건비 30% · 식자재 35% · 마케팅·플랫폼 7% · 임대·관리비 10% · 영업이익률 0%)은 외식업 참고 범위이며 확정된 업계 기준이 아닙니다. 절세·재무 자문이 아닙니다.
           </p>
         </>
+      )}
+      {auto && (
+        <div className="th-rp-popfoot">
+          <p className="th-small th-muted">닫아도 이번 달 같은 내용이면 다시 띄우지 않습니다.</p>
+          <div className="th-rp-popbtns">
+            <button type="button" className="th-btn" onClick={() => onClose("mute")}>이번 달 다시 보지 않기</button>
+            <button type="button" className="th-btn pri" onClick={() => onClose("close")}>확인</button>
+          </div>
+        </div>
       )}
     </Modal>
   );
