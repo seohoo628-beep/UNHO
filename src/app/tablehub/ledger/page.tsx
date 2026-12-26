@@ -6,6 +6,7 @@ import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
 import { PosMonthStrip } from "@th/components/PosMonthSummaryCard";
+import { openPhotoSheet } from "@th/components/PhotoSheet";
 import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, won, type Period } from "@th/lib/finance";
@@ -21,6 +22,8 @@ import { salesAmounts, salesCheck } from "@th/lib/receiptSales";
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
 type Filter = "전체" | "매출" | "매입·지출";
+// 화면에는 사장님 말로: 거래내역(tx) → 「돈 들어온 것·나간 것」, 매출 → 들어온 돈, 매입·지출 → 나간 돈.
+const FILTER_OPTIONS: { v: Filter; l: string }[] = [{ v: "전체", l: "전체" }, { v: "매출", l: "들어온 돈" }, { v: "매입·지출", l: "나간 돈" }];
 /** 장부 한 줄에 덧붙이는 메모: 거래처·메모·할인. */
 const noteOf = (t: Tx) => [t.vendor, t.memo, t.discount ? `할인 ${t.discount.toLocaleString("ko-KR")}원` : ""].filter(Boolean).join(" · ");
 
@@ -56,10 +59,10 @@ function Ledger() {
 
   return (
     <>
-      <PageHead eyebrow="FINANCIAL OVERVIEW" title="매입·매출" lead="매출은 영수증 사진 한 장, 매입·지출은 영수증·은행내역·직접 입력으로 끝냅니다." />
+      <PageHead eyebrow="FINANCIAL OVERVIEW" title="돈 들어온 것·나간 것" lead="매출은 영수증 사진 한 장, 매입·지출은 영수증·은행내역·직접 입력으로 끝냅니다." />
       <PosMonthStrip />
       <ReceiptHero
-        tab={heroTab} onTab={setHeroTab} storeLabel={storeName(heroStore)}
+        tab={heroTab} onTab={setHeroTab} storeLabel={storeName(heroStore)} highlight={!!qs.get("shot")}
         onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")}
         onReceipt={() => setModal("receipt")} onBank={() => setModal("bank")} onManual={() => setModal("add")}
       />
@@ -87,10 +90,15 @@ function Ledger() {
 
       <div className="th-card">
         <div className="th-cardhead">
-          <Seg value={filter} options={["전체", "매출", "매입·지출"] as const} onChange={setFilter} />
-          <Seg value={period} options={PERIODS} onChange={setPeriod} />
+          <div><h2>돈 들어온 것·나간 것</h2><div className="th-muted th-small">{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""}</div></div>
+          <div className="th-actions">
+            <Seg value={filter} options={FILTER_OPTIONS} onChange={setFilter} />
+            <Seg value={period} options={PERIODS} onChange={setPeriod} />
+          </div>
         </div>
-        {shown.length === 0 ? <Empty>{from} — {to} 기간에 기록이 없습니다. 파일 가져오기로 시작해 보세요.</Empty> : (
+        {shown.length === 0 ? (
+          <Empty>{from} — {to} 기간에 기록이 없습니다. 영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다.<div style={{ marginTop: 10 }}><button type="button" className="th-btn pri sm" onClick={openPhotoSheet}>사진 촬영</button></div></Empty>
+        ) : (
           <>
           <div className="th-mcards">
             {shown.slice(0, 300).map((t) => (
@@ -166,19 +174,19 @@ function PenIcon() {
 
 type HeroTab = "매출" | "매입·지출";
 type HeroProps = {
-  tab: HeroTab; onTab: (t: HeroTab) => void; storeLabel: string;
+  tab: HeroTab; onTab: (t: HeroTab) => void; storeLabel: string; highlight?: boolean;
   onFile: (f: File) => void; onClose: () => void;
   onReceipt: () => void; onBank: () => void; onManual: () => void;
 };
 
-/** 맨 위 히어로 카드 — 상단 [ 매출 | 매입·지출 ] 스위치로 입력 방법을 고른다. */
-function ReceiptHero({ tab, onTab, storeLabel, onFile, onClose, onReceipt, onBank, onManual }: HeroProps) {
+/** 맨 위 히어로 카드 — 상단 [ 들어온 돈 | 나간 돈 ] 스위치로 입력 방법을 고른다. */
+function ReceiptHero({ tab, onTab, storeLabel, highlight, onFile, onClose, onReceipt, onBank, onManual }: HeroProps) {
   const pick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); };
   return (
-    <section className="th-shot" aria-label="매출·매입 지출 입력">
+    <section className={`th-shot${highlight ? " shot-focus" : ""}`} aria-label="매출·매입 지출 입력">
       <div className="th-shotseg" role="tablist" aria-label="입력 종류 선택">
-        <button type="button" role="tab" aria-selected={tab === "매출"} className={tab === "매출" ? "on" : ""} onClick={() => onTab("매출")}>매출</button>
-        <button type="button" role="tab" aria-selected={tab === "매입·지출"} className={tab === "매입·지출" ? "on" : ""} onClick={() => onTab("매입·지출")}>매입·지출</button>
+        <button type="button" role="tab" aria-selected={tab === "매출"} className={tab === "매출" ? "on" : ""} onClick={() => onTab("매출")}>들어온 돈</button>
+        <button type="button" role="tab" aria-selected={tab === "매입·지출"} className={tab === "매입·지출" ? "on" : ""} onClick={() => onTab("매입·지출")}>나간 돈</button>
       </div>
       {tab === "매출" ? (
         <div role="tabpanel" aria-label="매출 입력">

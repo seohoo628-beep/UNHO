@@ -6,6 +6,7 @@ import { useTh } from "@th/lib/store";
 import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { ClosingReceiptTrigger } from "@th/components/ClosingReceiptCard";
+import { HomeSnapshot } from "@th/components/HomeSnapshot";
 import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
@@ -15,6 +16,7 @@ import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
 import { cashOff, missingCloses } from "@th/lib/close";
 import { daySplit, targetPace } from "@th/lib/insight";
+import { dateLabelKo, hasStoreData, sameWeekdayLastWeek, wowPct } from "@th/lib/homeSnapshot";
 import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, PosMonth, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["월", "주", "일", "년"];
@@ -110,6 +112,19 @@ export default function Dashboard() {
 
   const noLoc = th.storeIds.filter((s) => th.settings(s).lat == null);
   const noTel = th.storeIds.filter((s) => !th.settings(s).ownerPhones?.trim());
+
+  // 홈 상단 3숫자 요약(모바일) — 오늘 실매출 · 진짜 남은 돈(추정) · 전주 대비 %. 숫자는 장부(tx)에서만 계산한다.
+  const todaySum = daily[6];
+  const lastWeekSum = summarize({ ...sumInput, fixed: [], from: sameWeekdayLastWeek(th.today), to: sameWeekdayLastWeek(th.today), storeIds: th.storeIds });
+  const snapshot = {
+    dateLabel: dateLabelKo(th.today),
+    todaySales: todaySum.sales,
+    todayProfit: todaySum.profit,
+    hasTodaySales: todaySum.salesCount > 0 && todaySum.sales > 0,
+    lastWeekSales: lastWeekSum.sales,
+    wowDiff: wowPct(todaySum.sales, lastWeekSum.sales),
+    hasAnyData: hasStoreData(txs, posRecords, th.storeIds),
+  };
   const setup = th.mode === "live" && th.can.settings ? [
     noLoc.length ? { text: `매장 위치 미등록 ${noLoc.length}곳`, sub: `${noLoc.map((s) => names[s]).join(", ")} · 등록해야 직원이 출퇴근을 기록할 수 있습니다`, href: "/tablehub/settings?tab=loc", cta: "위치 등록" } : null,
     noTel.length ? { text: `알림 받을 번호 미등록 ${noTel.length}곳`, sub: `${noTel.map((s) => names[s]).join(", ")} · 예약·가입 신청 문자를 받을 번호입니다`, href: "/tablehub/settings", cta: "번호 등록" } : null,
@@ -118,6 +133,7 @@ export default function Dashboard() {
 
   return (
     <>
+      <HomeSnapshot {...snapshot} />
       <div className="th-hero">
         <div className="th-eyebrow">YOUR DAILY OPERATIONS, BEAUTIFULLY CONNECTED</div>
         <h1>매장의 오늘을 한눈에.</h1>
@@ -131,7 +147,8 @@ export default function Dashboard() {
         <div className="th-heroline"><b>{th.storeIds.length === 1 ? storeName(th.storeIds[0]) : th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
       </div>
 
-      {items.length > 0 && (
+      {/* 기록이 하나도 없는 새 매장에는 목표 미달 같은 경고를 띄우지 않는다(위 시작 안내로 충분). */}
+      {snapshot.hasAnyData && items.length > 0 && (
         <div className="th-card" style={{ marginBottom: 16 }}>
           <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-actions">{badN > 0 && <span className="th-tag bad">긴급 {badN}</span>}<span className="th-tag warn">{items.length}건</span></span></div>
           <div className="th-alerts">

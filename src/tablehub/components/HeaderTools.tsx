@@ -45,7 +45,7 @@ function ThemeToggle() {
     document.querySelector(".th")?.setAttribute("data-theme", next ? "dark" : "light");
     try { localStorage.setItem("th-theme", next ? "dark" : "light"); } catch { /* 무시 */ }
   }
-  return <button className="th-icon" onClick={toggle} title={dark ? "밝은 화면으로" : "어두운 화면으로"} aria-label={dark ? "밝은 화면으로 바꾸기" : "어두운 화면으로 바꾸기"}>{dark ? I.sun : I.moon}</button>;
+  return <button className="th-icon th-themetoggle" onClick={toggle} title={dark ? "밝은 화면으로" : "어두운 화면으로"} aria-label={dark ? "밝은 화면으로 바꾸기" : "어두운 화면으로 바꾸기"}>{dark ? I.sun : I.moon}</button>;
 }
 
 function b64(buf: ArrayBuffer | null) { return buf ? btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : ""; }

@@ -3,7 +3,7 @@ import type { Can } from "./types";
 export interface NavItem { href: string; label: string; group: string; short?: string; need?: keyof Can }
 export const NAV: NavItem[] = [
   { href: "/tablehub", label: "통합 대시보드", short: "대시보드", group: "WORKSPACE" },
-  { href: "/tablehub/ledger", label: "매입·매출", group: "WORKSPACE" },
+  { href: "/tablehub/ledger", label: "돈 들어온 것·나간 것", short: "장부", group: "WORKSPACE" },
   { href: "/tablehub/pnl", label: "손익·고정비", short: "손익", group: "WORKSPACE" },
   { href: "/tablehub/analysis", label: "매출 분석", short: "분석", group: "WORKSPACE" },
   { href: "/tablehub/reservations", label: "예약·고객", short: "예약", group: "WORKSPACE" },

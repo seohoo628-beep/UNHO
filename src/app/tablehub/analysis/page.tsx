@@ -11,12 +11,14 @@ import { cashSummary, hourlySales, weekdaySales } from "@th/lib/insight";
 import { PosMonthPanel } from "@th/components/PosMonthPanel";
 import { MenuSalesPanel } from "@th/components/MenuSalesPanel";
 import { PosExcelImport, type PosExcelImportHandle, type PosImported } from "@th/components/PosExcelImport";
-import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
+import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, ANALYSIS_TAB_LABEL, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
 import type { CashCount, PosMonth, Tx } from "@th/lib/types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const RANGES = [{ v: "28", l: "최근 4주" }, { v: "56", l: "최근 8주" }, { v: "84", l: "최근 12주" }] as const;
 const TABS = ANALYSIS_TABS;
+// 탭 줄에는 사장님 말로 표시한다(「월별 종합(POS)」 → 「이번 달 마감」). 내부 값·주소는 그대로.
+const TAB_OPTIONS = TABS.map((t) => ({ v: t, l: ANALYSIS_TAB_LABEL[t] }));
 type Tab = AnalysisTab;
 
 export default function Analysis() {
@@ -78,7 +80,7 @@ export default function Analysis() {
 
       {/* 매출 분석 상단: 탭 + POS 엑셀 올리기 하나(월별종합·일자별 매출 자동 인식) */}
       <div className="th-analbar">
-        <Seg value={tab} options={TABS} onChange={setTab} />
+        <Seg value={tab} options={TAB_OPTIONS} onChange={setTab} />
         <PosExcelImport ref={excelRef} onDone={handleImported} />
       </div>
 
@@ -116,9 +118,9 @@ export default function Analysis() {
         <>
           {posState.sparseDaily && (
             <div className="th-poshint" role="status">
-              <p className="th-poshint-t">월별 종합(POS) 엑셀만 등록되어 있어 요일·시간대 평균이 비어 있습니다. FirstPOS 일자별·시간대별 엑셀을 올리면 자동으로 채워집니다.</p>
+              <p className="th-poshint-t">「이번 달 마감」만 등록되어 있어 요일·시간대 평균이 비어 있습니다. FirstPOS 일자별·시간대별 엑셀을 올리면 자동으로 채워집니다.</p>
               <div className="th-actions">
-                <button className="th-btn sm" onClick={() => setTab("월별 종합(POS)")}>월별 종합(POS) 보기 →</button>
+                <button className="th-btn sm" onClick={() => setTab("월별 종합(POS)")}>이번 달 마감 보기 →</button>
                 <button className="th-btn sm pri" onClick={() => excelRef.current?.open()}>엑셀 올리기</button>
               </div>
             </div>

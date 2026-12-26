@@ -260,8 +260,8 @@ test("소스: 매출 분석 자동 기본 탭·안내 배너·POS 엑셀 자동 
   const analysis = readFileSync(new URL("../src/app/tablehub/analysis/page.tsx", import.meta.url), "utf8");
   for (const key of [
     "analysisPosState", "initialAnalysisTab", "posState.sparseDaily", "th-poshint",
-    "월별 종합(POS) 엑셀만 등록되어 있어 요일·시간대 평균이 비어 있습니다. FirstPOS 일자별·시간대별 엑셀을 올리면 자동으로 채워집니다.",
-    "월별 종합(POS) 보기 →", "엑셀 올리기", "<PosExcelImport ref={excelRef} onDone={handleImported} />", "th-analbar",
+    "「이번 달 마감」만 등록되어 있어 요일·시간대 평균이 비어 있습니다. FirstPOS 일자별·시간대별 엑셀을 올리면 자동으로 채워집니다.",
+    "이번 달 마감 보기 →", "엑셀 올리기", "<PosExcelImport ref={excelRef} onDone={handleImported} />", "th-analbar",
     "if (r.kind === \"monthly\") setTab(\"월별 종합(POS)\")", "else setTab(\"요일·시간대\")",
   ]) assert.ok(analysis.includes(key), key);
   // 탭(요일·시간대 / 월별 종합(POS) / 현금 시재) 다음, PageHead 아래에 POS 엑셀 올리기 버튼 하나

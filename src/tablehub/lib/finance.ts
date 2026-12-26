@@ -213,7 +213,7 @@ export function pnlRows(s: Summary): PnlRow[] {
     { label: "배달 수수료", amount: -s.fee, rate: r(s.fee), note: s.feeEstimated ? "일부 추정" : undefined },
     { label: "식자재 원가", amount: -s.food, rate: r(s.food) },
     { label: "인건비", amount: -s.labor, rate: r(s.labor), note: s.laborEstimated ? "추정" : undefined },
-    { label: "고정비", amount: -s.fixed, rate: r(s.fixed), note: s.fixedSkipped > 0 ? "실제 지출 있는 달 제외" : "월액 일할" },
+    { label: "고정비", amount: -s.fixed, rate: r(s.fixed), note: s.fixedSkipped > 0 ? "실제 지출 있는 달 제외" : "월액 ÷ 그 달 일수" },
     { label: "기타 지출", amount: -s.otherExpense, rate: r(s.otherExpense) },
     { label: "영업이익(추정)", amount: s.profit, rate: r(s.profit), strong: true, note: "세금 미반영" },
   ];

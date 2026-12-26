@@ -15,7 +15,7 @@ const dotDate = (d: string) => d.replace(/-/g, ".");
 
 async function receiptBlob(node: HTMLElement): Promise<Blob> {
   const { toBlob, getFontEmbedCSS } = await import("html-to-image");
-  const base = { pixelRatio: 2, backgroundColor: "#fbf7ee", cacheBust: false };
+  const base = { pixelRatio: 2, backgroundColor: "#EAF4F1", cacheBust: false };
   let blob: Blob | null = null;
   try {
     const css = await getFontEmbedCSS(node).catch(() => "");
@@ -27,52 +27,55 @@ async function receiptBlob(node: HTMLElement): Promise<Blob> {
   return blob;
 }
 
+/** 감열지 영수증 아래쪽 톱니(지그재그) 가장자리. */
+function TeethEdge() {
+  const W = 400, step = 16, H = 10, n = Math.round(W / step);
+  let d = `M0 0 H${W}`;
+  for (let i = n - 1; i >= 0; i--) d += ` L${i * step + step / 2} ${H} L${i * step} 0`;
+  return <svg className="th-rcp-teeth" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true"><path d={`${d} Z`} /></svg>;
+}
+
+// 내부 상태 이름(「일할 추정」)은 그대로 두고, 영수증에는 사장님 말로 「하루 환산」이라고 적는다.
+const STATUS_LABEL: Record<string, string> = { "일할 추정": "하루 환산", "장부+일할 추정": "장부+하루 환산" };
+const statusText = (s: string) => STATUS_LABEL[s] ?? s;
+
 /** 영수증 카드 본체(이미지로 저장되는 부분). */
 function ReceiptSheet({ refEl, store, r }: { refEl: RefObject<HTMLDivElement>; store: string; r: ClosingReceipt }) {
   const keepPct = r.sales > 0 ? Math.round((r.net / r.sales) * 1000) / 10 : 0;
   return (
     <div className="th-rcp-wrap">
-      <div className="th-rcp" ref={refEl}>
-        <div className="th-rcp-brand"><span>TABLEHUB</span><span>DAILY CLOSE RECEIPT</span></div>
-        <div className="th-rcp-store">{store}</div>
-        <div className="th-rcp-date">{dotDate(r.date)} ({r.weekday}){r.posSource ? " · POS 일별" : ""}</div>
-
-        <div className="th-rcp-dash" />
-        <div className="th-rcp-sales">
-          <div className="big"><span>실매출</span><b>{num(r.sales)}<small>원</small></b></div>
+      <div className="th-rcp-stage" ref={refEl}>
+        <div className="th-rcp-title">마감 영수증</div>
+        <div className="th-rcp-sub">{dotDate(r.date)} {r.weekday}요일 · {store}{r.posSource ? " · POS 일별" : ""}</div>
+        <div className="th-rcp-slot" aria-hidden="true" />
+        <div className="th-rcp">
+          <div className="th-rcp-top"><span>실매출</span><b>{num(r.sales)}<small>원</small></b></div>
           {r.gross != null && r.gross !== r.sales && (
-            <div className="sub">총매출 {num(r.gross)}원{r.discount > 0 ? ` − 할인 ${num(r.discount)}원` : ""}</div>
+            <div className="th-rcp-gross">총매출 {num(r.gross)}원{r.discount > 0 ? ` − 할인 ${num(r.discount)}원` : ""}</div>
           )}
-        </div>
-        <div className="th-rcp-meta">
-          <div><span>영수건수</span><b>{r.count != null ? `${num(r.count)}건` : "미입력"}</b></div>
-          <div><span>객단가</span><b>{r.avgTicket != null ? `${num(r.avgTicket)}원` : "미입력"}</b></div>
-        </div>
+          <div className="th-rcp-mini">
+            <span>영수 {r.count != null ? `${num(r.count)}건` : "미입력"}</span><i />
+            <span>객단가 {r.avgTicket != null ? `${num(r.avgTicket)}원` : "미입력"}</span>
+          </div>
 
-        <div className="th-rcp-dash" />
-        <div className="th-rcp-out">
+          <div className="th-rcp-dash" />
           <div className="th-rcp-cap">빠져나간 돈</div>
           {r.lines.map((l) => (
             <div className="th-rcp-row" key={l.key}>
-              <span>{l.label}{l.amount > 0 && <i>{l.status}</i>}</span>
-              <b>{l.amount > 0 ? `${num(l.amount)}원` : "0원"}</b>
+              <span>{l.label}{l.amount > 0 && <i>{statusText(l.status)}</i>}</span>
+              <b>{l.amount > 0 ? `-${num(l.amount)}원` : "0원"}</b>
             </div>
           ))}
-        </div>
 
-        <div className="th-rcp-cut">오늘 내 주머니에 진짜 남은 돈</div>
-        <div className="th-rcp-net">
-          <div className={`amt${r.net < 0 ? " neg" : ""}`}>{r.net < 0 ? "−" : ""}{num(Math.abs(r.net))}<small>원</small></div>
-          <div className="rate">순이익률 {r.netRate}%</div>
-          <div className="keep">
-            {r.net >= 0
-              ? <>매출 {num(r.sales)}원 중 <b>{keepPct}%</b>만 내 것</>
-              : <>매출 {num(r.sales)}원을 다 써도 <b>{num(-r.net)}원</b>이 더 나갔습니다</>}
+          <div className="th-rcp-netbox">
+            <div className="lbl">오늘 내 주머니에 진짜 남은 돈</div>
+            <div className={`amt${r.net < 0 ? " neg" : ""}`}>{r.net < 0 ? "−" : ""}{num(Math.abs(r.net))}<small>원</small></div>
+            <div className="rate">순이익률 {r.netRate}% · 매출의 {keepPct}%가 내 것</div>
           </div>
+          {r.net < 0 && <div className="th-rcp-warn">매출을 다 써도 {num(-r.net)}원이 더 나갔습니다</div>}
+          <div className="th-rcp-foot">테이블허브 · 자동 마감</div>
         </div>
-
-        <div className="th-rcp-dash" />
-        <div className="th-rcp-foot">매출이 아니라, 남은 돈을 봅니다</div>
+        <TeethEdge />
       </div>
     </div>
   );
@@ -146,7 +149,7 @@ export function ClosingReceiptModal({ initStore, initDate, onClose }: { initStor
   }
 
   return (
-    <Modal title="마감 영수증 카드" onClose={onClose}>
+    <Modal title="마감 영수증" onClose={onClose}>
       <div className="th-form" style={{ marginBottom: 12 }}>
         <label className="th-field">매장<StoreSelect value={storeId} onChange={setStoreId} /></label>
         <label className="th-field">날짜
@@ -160,7 +163,7 @@ export function ClosingReceiptModal({ initStore, initDate, onClose }: { initStor
       {!r.hasSales ? (
         <div className="th-rcp-empty">
           <b>{dotDate(date)} {store}에 매출 기록이 없습니다.</b>
-          <p className="th-muted th-small">매입·매출에서 영수증 사진으로 매출을 입력하거나 「일 매출 마감」을 저장하면 그 숫자로 영수증 카드가 만들어집니다.</p>
+          <p className="th-muted th-small">장부에서 영수증 사진으로 매출을 입력하거나 「일 매출 마감」을 저장하면 그 숫자로 영수증 카드가 만들어집니다.</p>
           <button type="button" className="th-btn pri" onClick={() => { onClose(); location.href = `/tablehub/ledger?close=${date}&store=${storeId}`; }}>매출 입력하러 가기</button>
         </div>
       ) : (
@@ -172,7 +175,7 @@ export function ClosingReceiptModal({ initStore, initDate, onClose }: { initStor
             <button type="button" className="th-btn" onClick={copy}>문구 복사</button>
           </div>
           <p className="th-small th-muted" style={{ marginTop: 10 }}>
-            장부에 저장된 매출·지출과 직원 명부·근태·고정비 월액으로 계산한 추정치입니다. 「기록 없음」 항목은 그날 입력된 지출이 없다는 뜻이고, 「일할 추정」은 월액을 그 달 일수로 나눈 참고값입니다. 세금·대출 상환 같은 비영업 출금은 넣지 않았습니다.
+            장부에 저장된 매출·지출과 직원 명부·근태·고정비 월액으로 계산한 추정치입니다. 「기록 없음」 항목은 그날 입력된 지출이 없다는 뜻이고, 「하루 환산」은 월액을 그 달 일수로 나눈 참고값입니다. 세금·대출 상환 같은 비영업 출금은 넣지 않았습니다.
           </p>
         </>
       )}
