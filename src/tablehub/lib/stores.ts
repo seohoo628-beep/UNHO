@@ -7,7 +7,32 @@ export const STORES: StoreDef[] = [
   { id: "matignon", name: "마티뇽서울", en: "MATIGNON SEOUL", concept: "다이닝", mark: "M" },
 ];
 export const STORE_IDS = STORES.map((s) => s.id) as StoreId[];
+export const CUSTOM_STORE_PREFIX = "store-";
+/** 사업자등록증으로 새로 만든 매장 id인지. id 형식은 store- + 영문 소문자·숫자 4~24자다. */
+export const isCustomStoreId = (id: string): boolean => /^store-[a-z0-9]{4,24}$/.test(String(id || ""));
 export const storeName = (id: string) => STORES.find((s) => s.id === id)?.name ?? id;
+
+/** 저장된 사업자 정보를 매장 카드·선택 바에 쓸 이름·한 줄 소개로 바꾼다. */
+export function storeDefFromSettings(s: Pick<StoreSettings, "storeId"> & Partial<StoreSettings>): StoreDef {
+  const name = (s.storeName || s.placeName || "새 매장").trim() || "새 매장";
+  const concept = (s.categoryPresetLabel || [s.bizType, s.bizItem].filter(Boolean).join(" · ") || "새 매장").trim();
+  return { id: s.storeId, name, en: "MY STORE", concept, mark: Array.from(name)[0] ?? "S", custom: true };
+}
+
+/** 새 매장을 화면의 매장 목록(STORES)에 더한다. 같은 id가 이미 있으면 이름·소개를 최신으로 바꾼다. */
+export function registerStoreDef(def: StoreDef): void {
+  if (!isCustomStoreId(def.id)) return;
+  const at = STORES.findIndex((s) => s.id === def.id);
+  if (at >= 0) STORES[at] = { ...STORES[at], ...def, custom: true };
+  else STORES.push({ ...def, custom: true });
+}
+
+/** 불러온 설정 기록 가운데 새 매장(customStore)을 매장 목록에 등록한다. */
+export function registerStoresFromSettings(settings: readonly Partial<StoreSettings>[]): void {
+  for (const s of settings) {
+    if (s && s.customStore && s.storeId && isCustomStoreId(s.storeId)) registerStoreDef(storeDefFromSettings(s as StoreSettings));
+  }
+}
 
 // 매장별 초대 링크(/tablehub/join?store=...)의 매장 값. 실제 id를 쓰고, 보내는 사람이 헷갈리기 쉬운 표기도 함께 받는다.
 const STORE_PARAM_ALIASES: Record<string, StoreId> = {
@@ -30,9 +55,13 @@ export const INVITE_STORE_KEY = "th-invite-store";
 
 /** 계정에 보여 줄 매장. 마스터(플랫폼 대표)만 전체 매장이고, 매장 대표·매니저·직원은 승인 때 배정된 매장만 본다. */
 export function scopedStores(role: Role | string, stores?: readonly string[] | null): StoreId[] {
-  if (role === "master") return [...STORE_IDS];
+  if (role === "master") {
+    const out = [...STORE_IDS];
+    for (const s of stores ?? []) if (isCustomStoreId(s) && !out.includes(s as StoreId)) out.push(s as StoreId);
+    return out;
+  }
   const out: StoreId[] = [];
-  for (const s of stores ?? []) if (STORE_IDS.includes(s as StoreId) && !out.includes(s as StoreId)) out.push(s as StoreId);
+  for (const s of stores ?? []) if ((STORE_IDS.includes(s as StoreId) || isCustomStoreId(s)) && !out.includes(s as StoreId)) out.push(s as StoreId);
   return out;
 }
 /** 이 계정이 그 매장을 볼 수 있는지. 서버 액션의 매장 검사와 같은 기준. */

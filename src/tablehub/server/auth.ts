@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type { Member, MemberRole, MemberStatus, Mode, Role, StoreId } from "../lib/types";
-import { STORE_IDS, scopedStores } from "../lib/stores";
+import { STORE_IDS, isCustomStoreId, scopedStores } from "../lib/stores";
 
 import { SESSION_DAYS, makeSession, readSession } from "./authCore";
 
@@ -21,7 +21,7 @@ export function setSessionCookie(memberId: string) {
 export function clearSessionCookie() { cookies().delete(SESSION_COOKIE); }
 
 export function toMember(id: string, d: MemberData, createdAt?: string): Member {
-  return { id, email: d.email, name: d.name, phone: d.phone, stores: (d.stores ?? []).filter((s) => STORE_IDS.includes(s)), reqRole: d.reqRole, role: d.role, status: d.status, createdAt, decidedAt: d.decidedAt, google: !!(d.google || d.googleSub) || undefined };
+  return { id, email: d.email, name: d.name, phone: d.phone, stores: (d.stores ?? []).filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)), reqRole: d.reqRole, role: d.role, status: d.status, createdAt, decidedAt: d.decidedAt, google: !!(d.google || d.googleSub) || undefined };
 }
 
 export async function getMemberRow(id: string): Promise<{ id: string; data: MemberData; created_at: string } | null> {
@@ -34,13 +34,28 @@ export async function getMemberRow(id: string): Promise<{ id: string; data: Memb
 // 매장 배정이 없는 플랫폼 직원 계정·매장 접근코드는 테이블허브 데이터를 하나도 보지 못한다(체험 모드와 같은 빈 매장).
 export async function who(): Promise<Who> {
   const user = await getAppUserOrNull().catch(() => null);
-  if (user && user.role === "owner") return { mode: "live", role: "master", name: user.name ?? "대표", stores: scopedStores("master") };
+  if (user && user.role === "owner") {
+    // 마스터(플랫폼 대표)는 기본 4매장과, 사업자등록증으로 새로 등록된 매장 설정을 모두 본다.
+    const base = scopedStores("master");
+    const extra = await customStoreIds().catch(() => []);
+    return { mode: "live", role: "master", name: user.name ?? "대표", stores: [...new Set([...base, ...extra])] };
+  }
   let sid: string | null = null;
   try { sid = readSession(cookies().get(SESSION_COOKIE)?.value); } catch { sid = null; }
   if (sid) {
     const row = await getMemberRow(sid).catch(() => null);
-    const stores = scopedStores(row?.data.role ?? "", (row?.data.stores ?? []).filter((s) => STORE_IDS.includes(s)));
+    const stores = scopedStores(row?.data.role ?? "", (row?.data.stores ?? []).filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)));
     if (row && row.data.status === "approved" && stores.length) return { mode: "live", role: row.data.role, name: row.data.name, stores, memberId: row.id };
   }
   return { mode: "demo", role: "guest", name: "게스트", stores: [] };
+}
+
+/** 사업자등록증으로 만든 새 매장 id 목록(설정 기록 기준). 마스터가 전체 매장을 볼 때만 쓴다. */
+async function customStoreIds(): Promise<StoreId[]> {
+  const { data } = await createSupabaseServiceClient().from("th_records").select("store_id,data").eq("kind", "settings");
+  const out: StoreId[] = [];
+  for (const r of (data ?? []) as { store_id: string; data: { customStore?: boolean } }[]) {
+    if (r.data?.customStore && isCustomStoreId(r.store_id) && !out.includes(r.store_id as StoreId)) out.push(r.store_id as StoreId);
+  }
+  return out;
 }

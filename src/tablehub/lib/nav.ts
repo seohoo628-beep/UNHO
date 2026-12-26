@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { href: "/tablehub/closing", label: "오늘 마감", short: "마감", group: "TEAM & OPERATIONS" },
   { href: "/tablehub/schedule", label: "근무 스케줄", short: "스케줄", group: "TEAM & OPERATIONS" },
   { href: "/tablehub/attendance", label: "현장 근태", short: "근태", group: "TEAM & OPERATIONS" },
+  { href: "/tablehub/stores", label: "매장 등록·관리", short: "매장", group: "TEAM & OPERATIONS", need: "settings" },
   { href: "/tablehub/staff", label: "직원·급여", short: "직원", group: "TEAM & OPERATIONS", need: "staff" },
   { href: "/tablehub/members", label: "가입 승인·권한", short: "승인", group: "TEAM & OPERATIONS", need: "members" },
   { href: "/tablehub/checklist", label: "업무 체크리스트", short: "체크", group: "TEAM & OPERATIONS" },

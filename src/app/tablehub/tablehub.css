@@ -1141,3 +1141,195 @@
   .th[data-theme="dark"] .th .th-rp-trigger:hover { border-color:#FF9A91; background:rgba(200,50,43,.24); }
   .th[data-theme="dark"] .th .th-rp-trigger .th-rp-dot { background:#FF7A70; box-shadow:0 0 0 3px rgba(255,122,112,.18); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   2026-12-26 UX-2 — 사업자등록증 3초 매장 등록 · 가입 유형(점주/프랜차이즈 본사)
+   · 신규 점주 2단계 시작 카드 · 영수증 기장 완료 순익 변동 토스트
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* 가입 유형 선택 — 매장 점주용 / 프랜차이즈 본사용 */
+.th-acct { margin-bottom:16px; padding:18px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.th-acct-head h2 { margin:4px 0 4px; font-size:20px; font-weight:800; letter-spacing:-.03em; }
+.th-acct-head p { margin:0 0 14px; font-size:13px; line-height:1.55; color:var(--sub); }
+.th-acct-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.th-acctcard { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:4px; width:100%; min-height:184px; padding:14px; border:1.5px solid #DDE7E3; border-radius:16px; background:#fff; color:#161C1A; text-align:left; cursor:pointer; white-space:normal; height:auto; }
+.th-acctcard:hover { border-color:#9CC7C0; }
+.th-acctcard.on { border-color:#0F766E; background:#F2FAF8; box-shadow:0 0 0 3px rgba(15,118,110,.12); }
+.th-acctcard .ico { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:#E2F1ED; color:#0F766E; }
+.th-acctcard .ico svg { width:22px; height:22px; }
+.th-acctcard .kind { margin-top:6px; padding:1px 8px; border-radius:99px; background:#E2F1ED; color:#0F766E; font-size:10.5px; font-weight:700; }
+.th-acctcard b { font-size:16px; font-weight:800; letter-spacing:-.02em; color:#161C1A; }
+.th-acctcard strong { font-size:12.5px; font-weight:700; color:#0F766E; }
+.th-acctcard .desc { font-size:12px; line-height:1.5; color:#66726D; word-break:keep-all; }
+.th-acctcard .pick { display:flex; justify-content:space-between; align-items:center; width:100%; margin-top:auto; padding-top:8px; font-size:12px; font-weight:700; color:#0F766E; }
+.th-acctcard .pick i { font-style:normal; font-size:17px; line-height:1; }
+
+.th-acctnext { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:16px; padding:16px 18px; border-radius:16px; background:linear-gradient(135deg,#0F766E 0%,#0B5E58 100%); color:#fff; box-shadow:0 8px 20px rgba(15,118,110,.2); }
+.th-acctnext .grow { min-width:0; }
+.th-acctnext .th-eyebrow { color:rgba(255,255,255,.74); }
+.th-acctnext h2 { margin:4px 0 4px; font-size:18px; font-weight:800; letter-spacing:-.03em; color:#fff; }
+.th-acctnext p { margin:0; font-size:12.5px; line-height:1.55; color:rgba(255,255,255,.84); word-break:keep-all; }
+.th-acctcta { flex:none; min-height:46px; height:auto; padding:10px 18px; border:0; border-radius:12px; background:#fff; color:#0F766E; font-size:14.5px; font-weight:800; white-space:normal; text-align:center; }
+
+/* 프랜차이즈 본사 등록 뒤 준비 안내 */
+.th-hq { margin-bottom:16px; padding:18px; border:1.5px solid #B9DAD3; border-radius:18px; background:#F3FAF8; }
+.th-hqtop h2 { margin:8px 0 4px; font-size:20px; font-weight:800; letter-spacing:-.03em; }
+.th-hqtop p { margin:0 0 12px; font-size:13px; line-height:1.55; color:#5E6B66; }
+.th-hqgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+.th-hqcard { padding:14px; border:1px solid #D7E7E3; border-radius:14px; background:#fff; }
+.th-hqcard b { display:block; font-size:14px; font-weight:800; letter-spacing:-.02em; color:#161C1A; }
+.th-hqcard p { margin:6px 0 10px; font-size:12.5px; line-height:1.55; color:#5E6B66; word-break:keep-all; }
+.th-hq .th-btn.pri { background:#0F766E; border-color:#0F766E; color:#fff; font-weight:800; }
+
+/* 매장 목록 */
+.th-stores { margin-top:16px; }
+.th-storegrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.th-storecard { display:flex; flex-direction:column; gap:10px; }
+.th-storecard .top { display:flex; align-items:center; gap:10px; }
+.th-storecard .top .grow { flex:1; min-width:0; }
+.th-storecard h3 { margin:0; font-size:15.5px; font-weight:800; letter-spacing:-.02em; }
+.th-storefacts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; margin:0; padding:10px 0 0; border-top:1px dashed #DDE7E3; }
+.th-storefacts > div { min-width:0; }
+.th-storefacts > div.wide { grid-column:1 / -1; }
+.th-storefacts dt { font-size:10.5px; color:#8A958F; }
+.th-storefacts dd { margin:1px 0 0; font-size:12.5px; color:#28312E; overflow-wrap:anywhere; }
+.th-storechips { display:flex; flex-wrap:wrap; gap:5px; }
+.th-storechips span { padding:2px 8px; border-radius:99px; background:#EDF2F0; color:#55706A; font-size:11px; font-weight:600; }
+.th-storecard .th-actions { margin-top:auto; padding-top:2px; }
+.th-storesnote { margin:14px 0 0; }
+
+/* 사업자등록증 온보딩 시트 */
+.th-bc-lead { margin:0 0 10px; font-size:13px; line-height:1.55; color:var(--sub); word-break:keep-all; }
+.th-bc-demo { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:8px 10px; border:1px solid #CBE2DC; border-radius:10px; background:#E8F3F0; color:#12574F; font-size:12px; line-height:1.5; }
+.th-bc-demo span { flex:1; min-width:180px; }
+.th-bc-drop { position:relative; display:flex; align-items:center; gap:12px; padding:12px; margin-bottom:12px; border:1.5px dashed #C7D7D2; border-radius:14px; background:#F8FBFA; overflow:hidden; }
+.th-bc-drop.busy { background:#EDF7F4; }
+.th-bc-prev { flex:none; width:64px; height:64px; border:1px solid #DCE7E3; border-radius:10px; background:#fff; overflow:hidden; display:grid; place-items:center; }
+.th-bc-prev img { width:100%; height:100%; object-fit:cover; }
+.th-bc-prev .pdf { font-size:12px; font-weight:800; letter-spacing:.06em; color:#0F766E; }
+.th-bc-prev .ico { display:grid; place-items:center; color:#0F766E; }
+.th-bc-prev .ico svg { width:28px; height:28px; }
+.th-bc-drop .grow { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.th-bc-drop .grow b { font-size:13.5px; font-weight:700; color:#161C1A; overflow-wrap:anywhere; }
+.th-bc-drop .grow span { font-size:11.5px; line-height:1.45; color:#66726D; }
+.th-bc-drop .acts { flex:none; }
+.th-bc-scanline { position:absolute; left:0; right:0; top:0; z-index:1; height:2px; background:linear-gradient(90deg,transparent,#0F766E,transparent); box-shadow:0 0 8px rgba(15,118,110,.55); animation:th-bc-scan 1.4s ease-in-out infinite alternate; pointer-events:none; }
+@keyframes th-bc-scan { from { transform:translateY(0); opacity:.4; } to { transform:translateY(86px); opacity:1; } }
+.th-bc-note { margin:8px 0 0; }
+.th-bc-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end; margin-top:10px; }
+.th-bc-preset { margin-top:12px; padding:12px; border:1px solid #E2E8E5; border-radius:12px; background:#F6F9F8; }
+.th-bc-presethead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.th-bc-presethead b { font-size:12.5px; font-weight:800; color:#28312E; }
+.th-bc-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.th-bc-chip { height:28px; padding:0 10px; border:1px solid #CDE0DB; border-radius:99px; background:#fff; color:#55706A; font-size:11.5px; font-weight:600; cursor:pointer; }
+.th-bc-chip.on { border-color:#0F766E; background:#0F766E; color:#fff; }
+.th-bc-preset p { margin:8px 0 0; font-size:11.5px; line-height:1.5; color:#74817C; word-break:keep-all; }
+.th-bc-verify { margin-top:10px; padding:10px 12px; border:1px solid #F0E0B8; border-radius:12px; background:#FFF8E8; }
+.th-bc-verify .hd { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.th-bc-verify b { font-size:12.5px; font-weight:800; color:#7A5A22; }
+.th-bc-verify p { margin:4px 0 0; font-size:11.5px; line-height:1.5; color:#8A6A32; word-break:keep-all; }
+.th-bc-error { margin:10px 0 0; }
+.th-bc-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:14px; }
+.th-bc-foot > span { flex:1; min-width:180px; font-size:11.5px; color:var(--sub); }
+.th .th-bc-submit { min-height:46px; height:auto; padding:10px 20px; border:0; border-radius:12px; background:#0F766E; color:#fff; font-size:15px; font-weight:800; box-shadow:0 6px 14px rgba(15,118,110,.22); }
+.th .th-bc-submit:disabled { opacity:.55; }
+
+/* 신규 점주 2단계 시작 카드 (기록 0건) */
+.th-start { max-width:680px; margin:2px 0 18px; padding:22px; border:1px solid #E2E8E5; border-radius:20px; background:#fff; box-shadow:0 2px 10px rgba(18,40,35,.05); }
+.th-start-eyebrow { display:inline-block; padding:3px 9px; border-radius:99px; background:#E2F1ED; color:#0F766E; font-size:11px; font-weight:800; letter-spacing:.02em; }
+.th-start h2 { margin:10px 0 4px; font-size:24px; font-weight:800; letter-spacing:-.04em; color:#161C1A; }
+.th-start-lead { margin:0 0 16px; font-size:13.5px; line-height:1.55; color:#5E6B66; word-break:keep-all; }
+.th-start-steps { display:flex; flex-direction:column; gap:10px; }
+.th .th-startstep { display:flex; align-items:center; gap:12px; width:100%; height:auto; min-height:74px; padding:12px 14px; border:1.5px solid #DDE7E3; border-radius:16px; background:#fff; color:#161C1A; text-align:left; white-space:normal; cursor:pointer; }
+.th .th-startstep:hover { border-color:#9CC7C0; }
+.th .th-startstep.pri { border-color:#0F766E; background:#F2FAF8; }
+.th-startstep .num { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:#E2F1ED; color:#0F766E; font-size:13px; font-weight:800; }
+.th .th-startstep.pri .num { background:#0F766E; color:#fff; }
+.th-startstep .ico { flex:none; width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:#EDF2F0; color:#0F766E; }
+.th-startstep .ico svg { width:21px; height:21px; }
+.th-startstep .grow { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.th-startstep .grow b { font-size:15px; font-weight:800; letter-spacing:-.02em; color:#161C1A; }
+.th-startstep .grow small { font-size:12px; line-height:1.4; color:#66726D; }
+.th-startstep .arrow { flex:none; font-size:22px; line-height:1; color:#0F766E; }
+.th-start-alt { margin:12px 0 0; font-size:12.5px; color:#66726D; }
+.th-start-alt a { color:#0F766E; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+.th-start-note { margin:6px 0 0; font-size:11.5px; color:#8A958F; }
+
+/* 영수증 기장 완료 — 감열지 띠 토스트 + 0.5초 스캔 애니메이션 */
+.th-rtoast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:86; width:min(420px,calc(100vw - 24px)); padding:14px 18px 12px; border-top:1.5px dashed #CBD6D2; border-bottom:1.5px dashed #CBD6D2; background:linear-gradient(#FFFEFA,#FBF9F3); color:#1B2220; box-shadow:0 14px 30px rgba(10,25,22,.24); overflow:hidden; font-variant-numeric:tabular-nums; animation:th-rtoast-in .18s ease-out both; }
+.th-rtoast::before, .th-rtoast::after { content:""; position:absolute; left:8px; right:8px; height:4px; background:repeating-linear-gradient(90deg,#CBD6D2 0 4px,transparent 4px 8px); opacity:.55; }
+.th-rtoast::before { top:0; } .th-rtoast::after { bottom:0; }
+.th-rtoast-scan { position:absolute; left:0; right:0; top:0; z-index:2; height:3px; background:linear-gradient(90deg,transparent,#0F766E 35%,#52C4B8 50%,#0F766E 65%,transparent); box-shadow:0 0 12px rgba(15,118,110,.65); animation:th-rtoast-scan 0.5s ease-out 1 both; pointer-events:none; }
+@keyframes th-rtoast-scan { 0% { transform:translateY(-2px); opacity:.95; } 70% { opacity:.85; } 100% { transform:translateY(132px); opacity:0; } }
+@keyframes th-rtoast-in { from { opacity:0; transform:translate(-50%,10px) scale(.985); } to { opacity:1; transform:translate(-50%,0) scale(1); } }
+.th-rtoast-head { display:flex; justify-content:space-between; align-items:center; font-size:10px; font-weight:700; letter-spacing:.14em; color:#8B9792; }
+.th-rtoast-title { margin-top:2px; font-size:16px; font-weight:800; letter-spacing:-.02em; color:#1B2220; }
+.th-rtoast-main { margin-top:5px; font-size:14px; font-weight:700; color:#28312E; }
+.th-rtoast-main b, .th-rtoast-sub b { font-size:20px; font-weight:800; letter-spacing:-.03em; }
+.th-rtoast-main b.pos, .th-rtoast-sub b.pos { color:#0F766E; }
+.th-rtoast-main b.neg, .th-rtoast-sub b.neg { color:#B4433A; }
+.th-rtoast-sub { margin-top:1px; font-size:12.5px; color:#5E6B66; }
+.th-rtoast-sub b { font-size:14px; }
+.th-rtoast-foot { display:flex; align-items:center; gap:8px; margin-top:9px; font-size:10px; letter-spacing:.08em; color:#8B9792; }
+.th-rtoast-foot::before, .th-rtoast-foot::after { content:""; flex:1; height:1px; background:#D9E2DF; }
+
+.th-loginstart { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); font-size:12.5px; color:var(--sub); }
+.th-loginstart a { color:var(--accent); font-weight:700; }
+
+@media (max-width: 980px) {
+  .th-rtoast { bottom:calc(92px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .th-acct { padding:16px 14px; }
+  .th-acct-head h2 { font-size:19px; }
+  .th-acctcard { min-height:196px; padding:12px; }
+  .th-acctcard b { font-size:15px; }
+  .th-acctcard .desc { font-size:11.5px; }
+  .th-acctnext { flex-direction:column; align-items:stretch; }
+  .th-acctcta { width:100%; }
+  .th-hqgrid, .th-storegrid { grid-template-columns:1fr; }
+  .th-start { padding:18px 16px; }
+  .th-start h2 { font-size:22px; }
+  .th-bc-form { grid-template-columns:1fr 1fr; }
+  .th-bc-drop { flex-wrap:wrap; }
+  .th-bc-drop .acts { width:100%; }
+  .th-bc-drop .acts .th-btn { width:100%; }
+  .th-bc-foot { flex-direction:column; align-items:stretch; }
+  .th .th-bc-submit { width:100%; }
+}
+
+/* 모바일 390×844에서 사업자등록증 시트의 핵심(필드·카테고리·검증·등록 버튼)이 한 화면에 들어오도록 압축 */
+@media (max-width: 640px) {
+  .th-bc-lead { display:none; }
+  .th-bc-demo { padding:6px 8px; margin-bottom:8px; font-size:11px; line-height:1.4; flex-wrap:nowrap; }
+  .th-bc-demo span { min-width:0; }
+  .th-bc-demo .th-btn { flex:none; height:28px; padding:0 9px; font-size:11.5px; white-space:nowrap; }
+  .th-bc-drop { flex-wrap:nowrap; padding:8px; gap:8px; margin-bottom:8px; }
+  .th-bc-prev { width:48px; height:48px; border-radius:9px; }
+  .th-bc-drop .grow b { font-size:12.5px; }
+  .th-bc-drop .grow span { display:none; }
+  .th-bc-drop .acts { width:auto; }
+  .th-bc-drop .acts .th-btn { width:auto; height:30px; padding:0 9px; font-size:11.5px; white-space:nowrap; }
+  .th-bc-form { gap:7px 8px; margin-top:8px; }
+  .th-bc-form .th-field { font-size:11.5px; gap:3px; }
+  .th-bc-form .th-input { height:34px; font-size:13px; padding:0 8px; }
+  .th-bc-preset { margin-top:8px; padding:9px 10px; }
+  .th-bc-presethead { margin-bottom:6px; }
+  .th-bc-chip { height:26px; padding:0 8px; font-size:11px; }
+  .th-bc-preset p { display:none; }
+  .th-bc-verify { margin-top:8px; padding:8px 10px; }
+  .th-bc-verify p { font-size:11px; }
+  .th-bc-foot { margin-top:10px; gap:6px; }
+  .th-bc-foot > span { display:none; }
+  .th .th-bc-submit { min-height:44px; }
+}
+
+/* 390×844 사업자등록증 시트: 등록 버튼까지 한 화면에 들어오도록 여백만 조금 더 줄인다 */
+@media (max-width: 640px) {
+  .th-bc { margin-top:-6px; }
+  .th-bc-demo { padding:4px 8px; }
+  .th-bc-drop { padding:6px 8px; }
+  .th-bc-prev { width:44px; height:44px; }
+  .th-bc-chip { height:24px; }
+  .th-bc-verify { padding:7px 10px; }
+}

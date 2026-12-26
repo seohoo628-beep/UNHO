@@ -3,12 +3,15 @@
 
 export type StoreId = "black" | "daewoon" | "saebyeok" | "matignon";
 
+export type AccountType = "store_owner" | "franchise_hq";
+
 export interface StoreDef {
   id: StoreId;
   name: string;
   en: string;
   concept: string;
   mark: string;
+  custom?: boolean;
 }
 
 export type Channel = "홀" | "포장" | "배민" | "쿠팡이츠" | "요기요" | "땡겨요" | "기타";
@@ -188,6 +191,20 @@ export interface StoreSettings extends Base {
   resvSms?: boolean; // 예약 등록 즉시 접수 문자(고객·대표). 기본 켜짐
   resvTemplate?: string;
   ownerPhones?: string; // 예약 접수 알림을 받을 대표 번호(쉼표)
+  // 사업자등록증으로 새 매장을 등록할 때 함께 저장하는 사업자·온보딩 정보
+  storeName?: string; // 매장 표시 이름(새 매장은 상호명에서 만든다)
+  bizNo?: string; // 사업자등록번호(000-00-00000)
+  ceo?: string; // 대표자명
+  bizType?: string; // 업태
+  bizItem?: string; // 종목
+  openDate?: string; // 개업일 YYYY-MM-DD
+  categoryPreset?: string; // 업종별 기본 지출 카테고리 키
+  categoryPresetLabel?: string; // 업종별 기본 지출 카테고리 이름
+  expenseCategories?: string[]; // 장부 지출 분류에 먼저 보여 줄 업종별 카테고리
+  customStore?: boolean; // 사업자등록증으로 만든 새 매장
+  onboardedAt?: string; // 사업자등록증 확인을 마친 시각(ISO)
+  accountType?: AccountType; // 가입 유형: 매장 점주용 · 프랜차이즈 본사용
+  brandName?: string; // 프랜차이즈 본사 계정의 브랜드명
 }
 
 /** 일 마감 때 센 금고 현금. expected = 준비금 + 그날 현금 매출, diff = counted − expected. */

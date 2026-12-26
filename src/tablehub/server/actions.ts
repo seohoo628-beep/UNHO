@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash, randomUUID } from "crypto";
+import { createHash, randomBytes, randomUUID } from "crypto";
 import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
@@ -8,11 +8,12 @@ import { sendSmsCore, smsConfig } from "@/lib/sms";
 import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
 import { canOf } from "../lib/types";
 import { emailTypo } from "../lib/validate";
-import { RESV_TEMPLATE, STORE_IDS, storeName } from "../lib/stores";
+import { RESV_TEMPLATE, STORE_IDS, defaultSettings, isCustomStoreId, storeDefFromSettings, storeName } from "../lib/stores";
 import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
 import { coordsFromMapUrl } from "../lib/distance";
 import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
+import { bizCertProblems, expensePresetOf, formatBizNo, normalizeAccountType, normalizeBizCert, normalizeBizDate, settingsPatchFromFields, type BizCertCreateInput, type BizCertFields, type BizCertRead } from "../lib/bizcert";
 import { normalizePhotoIngredients, normalizePhotoReservations, normalizePhotoShifts, type PhotoKind } from "../lib/photoInput";
 import { dedupKeyChunks } from "../lib/importer";
 import { applyTxEdit, validateTxEdit, type TxEditInput } from "../lib/txEdit";
@@ -42,8 +43,7 @@ async function requireLive(need?: Need): Promise<Who> {
   return w;
 }
 function needStore(w: Who, storeId: string) {
-  if (!STORE_IDS.includes(storeId as StoreId)) throw new Error("매장을 선택해 주세요.");
-  if (!w.stores.includes(storeId as StoreId)) throw new Error("권한이 없는 매장입니다.");
+  if (!storeId || !w.stores.includes(storeId as StoreId)) throw new Error("매장을 선택해 주세요.");
 }
 /** 기록 종류별 쓰기 권한. 급여·근태 수정은 매니저 이상, 매장 설정은 대표 이상. */
 function needKind(w: Who, kind: string) {
@@ -335,6 +335,86 @@ export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesRece
     const data = await askJson<unknown>(SALES_RECEIPT_SYSTEM, [file, { type: "text", text: SALES_RECEIPT_ASK }]);
     return { ok: true, data: normalizeSalesReceipt(data) };
   } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
+}
+
+// ── 사업자등록증으로 새 매장 등록 ─────────────────────────────────────
+/** 사업자등록증 사진(data:image/...) 또는 PDF(data:application/pdf)에서 사업자 정보를 읽는다. */
+export async function thReadBizCert(dataUrl: string): Promise<Res<BizCertRead>> {
+  try {
+    await requireLive();
+    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
+    if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
+    if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 3MB 이하로 올려 주세요.");
+    const file = m[1] === "application/pdf"
+      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
+      : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+    const data = await askJson<unknown>(
+      "대한민국 사업자등록증(일반·간이과세자 포함) 사진·PDF에서 적힌 값을 그대로 읽어 JSON만 출력한다. 보이지 않거나 흐린 값은 지어내지 말고 빈 문자열로 두며, 흐리거나 짐작한 칸은 unsure에 필드명을 적는다.",
+      [file, { type: "text", text: '형식: {"name":"상호명(법인명)","biz_no":"사업자등록번호","ceo":"대표자명","address":"사업장 주소","biz_type":"업태","biz_item":"종목","open_date":"개업일 YYYY-MM-DD","email":"전자세금계산서용 이메일(있으면)","unsure":["흐리거나 추정한 필드명"]}' }],
+      1200,
+    );
+    const read = normalizeBizCert(data);
+    if (!read.name && !read.bizNo) throw new Error("사업자등록증에서 상호명과 사업자등록번호를 찾지 못했습니다. 더 밝고 선명한 사진으로 다시 올리거나 아래에서 직접 입력해 주세요.");
+    return { ok: true, data: read };
+  } catch (e) {
+    const msg = friendlyAiError(e);
+    return { ok: false, error: /API 키가 설정되지|ANTHROPIC API 키/.test(msg) ? "AI 키가 없어 자동으로 읽지 못했습니다. 아래에서 직접 입력해 주세요." : msg };
+  }
+}
+
+/** 사업자등록증 정보로 새 매장을 만든다. 만든 사람(대표 권한)의 계정 매장 목록에도 바로 붙는다. */
+export async function thCreateStore(input: BizCertCreateInput): Promise<Res<{ storeId: StoreId; settings: StoreSettings; store: ReturnType<typeof storeDefFromSettings> }>> {
+  try {
+    const w = await requireLive("settings");
+    const clean: BizCertFields = {
+      name: String(input.name ?? "").trim().slice(0, 60),
+      bizNo: formatBizNo(input.bizNo),
+      ceo: String(input.ceo ?? "").trim().slice(0, 40),
+      address: String(input.address ?? "").trim().slice(0, 200),
+      bizType: String(input.bizType ?? "").trim().slice(0, 80),
+      bizItem: String(input.bizItem ?? "").trim().slice(0, 80),
+      openDate: normalizeBizDate(input.openDate),
+    };
+    const problems = bizCertProblems(clean);
+    if (problems.length) throw new Error(problems.join(" "));
+    const preset = expensePresetOf(clean.bizType, clean.bizItem);
+    const categories = [...new Set((input.expenseCategories ?? []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 20);
+    if (!categories.length) categories.push(...preset.categories);
+    const accountType = normalizeAccountType(input.accountType);
+    const brandName = String(input.brandName ?? "").trim().slice(0, 60);
+    const displayName = accountType === "franchise_hq" ? `${brandName || clean.name} 본사` : clean.name;
+
+    const svc = createSupabaseServiceClient();
+    const digits = clean.bizNo.replace(/\D/g, "");
+    const { data: settingsRows } = await svc.from("th_records").select("store_id,data").eq("kind", "settings");
+    const dup = ((settingsRows ?? []) as { store_id: string; data: Partial<StoreSettings> }[]).find((r) => typeof r.data?.bizNo === "string" && r.data.bizNo.replace(/\D/g, "") === digits);
+    if (dup) throw new Error(`이미 등록된 사업자등록번호입니다: ${dup.data.storeName || storeName(dup.store_id)}`);
+
+    const storeId = `store-${randomBytes(4).toString("hex")}` as StoreId;
+    const settings: StoreSettings = {
+      ...defaultSettings(storeId),
+      ...settingsPatchFromFields(clean),
+      id: `settings-${storeId}`, kind: "settings", storeId,
+      storeName: displayName,
+      accountType, brandName: brandName || (accountType === "franchise_hq" ? clean.name : undefined),
+      expenseCategories: categories,
+      categoryPreset: input.categoryPreset || preset.key,
+      categoryPresetLabel: input.categoryPresetLabel || preset.label,
+      customStore: true,
+      onboardedAt: new Date().toISOString(),
+    };
+    const { error } = await svc.from("th_records").upsert(toRow(settings, w.name), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+    // 매장 대표 계정은 새 매장을 자기 계정 배정에 바로 더한다(마스터는 설정 기록 기준으로 전체 매장을 본다).
+    if (w.memberId && w.role !== "master") {
+      const row = await getMemberRow(w.memberId);
+      if (row) {
+        const stores = [...new Set([...(row.data.stores ?? []), storeId])];
+        await svc.from("th_records").update({ data: { ...row.data, stores }, updated_at: new Date().toISOString() }).eq("id", row.id);
+      }
+    }
+    return { ok: true, data: { storeId, settings, store: storeDefFromSettings(settings) } };
+  } catch (e) { return fail(e); }
 }
 
 // 사진·캡처 자동 입력 프롬프트 — 예약·고객 / 식자재·원가 / 근무 스케줄 3곳이 같은 인식 모듈(thReadPhoto)을 쓴다.
@@ -791,7 +871,7 @@ export async function thMemberUpdate(id: string, p: MemberPatch): Promise<Res<Me
     }
     const d: MemberData = { ...row.data };
     if (p.role) { if (!ROLES.includes(p.role)) throw new Error("권한을 선택해 주세요."); d.role = p.role; }
-    if (p.stores) { const st = [...new Set(p.stores)].filter((s) => STORE_IDS.includes(s)); if (!st.length) throw new Error("매장을 한 곳 이상 선택해 주세요."); d.stores = st; }
+    if (p.stores) { const st = [...new Set(p.stores)].filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)); if (!st.length) throw new Error("매장을 한 곳 이상 선택해 주세요."); d.stores = st; }
     if (p.status) { d.status = p.status; d.decidedAt = new Date().toISOString(); }
     if (p.password != null) { if (p.password.length < 8 || p.password.length > 72) throw new Error("비밀번호는 8자 이상으로 정해 주세요."); Object.assign(d, hashPassword(p.password), { fails: 0, lockUntil: undefined }); }
     const { error } = await svc.from("th_records").update({ data: d, store_id: d.stores[0], updated_at: new Date().toISOString() }).eq("id", id);

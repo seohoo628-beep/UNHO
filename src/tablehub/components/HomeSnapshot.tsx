@@ -6,10 +6,10 @@
 // · 이번 달 인건비 · 식자재 · 지출을 누르면 분류 필터가 걸린 장부로 간다.
 // · 영업 중인 오늘 실매출은 맨 아래에 작게 보조 표기한다(0원이거나 부분일 때 당황스럽지 않게).
 // 숫자는 장부(tx)·고정비·명부·근태에서 계산한 값만 쓰고, 기록이 없으면 「기록 없음」으로 정직하게 표시한다(가짜 숫자 금지).
-// 기록이 하나도 없는 새 매장에는 0원 대신 시작 안내와 「사진 촬영」 버튼을 보여 준다.
+// 기록이 하나도 없는 새 매장에는 0원 대신 사업자등록증 확인 → 영수증 1장 찍기 2단계 시작 카드를 보여 준다.
 import Link from "next/link";
-import { openPhotoSheet } from "./PhotoSheet";
 import type { HomeKpiCard, HomeKpiResult } from "../lib/homeKpi";
+import { EmptyStoreStartCard } from "./EmptyStoreStartCard";
 
 export interface HomeSnapshotProps {
   dateLabel: string; // "12월 26일 토요일"
@@ -24,10 +24,6 @@ export interface HomeSnapshotProps {
 
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 const pctText = (v: number | null) => (v == null ? "기록 없음" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}%`);
-
-function CameraIcon() {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.1-1.8h6.4L16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.4" r="3.4" /></svg>;
-}
 
 /** 카드 하나 — 매출 · 진짜 남은 돈(추정) · 전주/전월 대비 %. 누르면 그 기간 장부로 이동한다. */
 function KpiCard({ c, main }: { c: HomeKpiCard; main?: boolean }) {
@@ -51,18 +47,8 @@ function KpiCard({ c, main }: { c: HomeKpiCard; main?: boolean }) {
 }
 
 export function HomeSnapshot(p: HomeSnapshotProps) {
-  // 새 매장(기록 없음): 0원 대신 시작 안내. 모바일·데스크톱 모두 보여 준다.
-  if (!p.hasAnyData) {
-    return (
-      <section className="th-hs th-hs-start" aria-label="시작 안내">
-        <div className="th-hs-startico" aria-hidden="true"><CameraIcon /></div>
-        <b>아직 기록이 없습니다</b>
-        <p>영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다.</p>
-        <button type="button" className="th-hs-startbtn" onClick={openPhotoSheet}>사진 촬영</button>
-        <span className="th-hs-startnote">영수증은 매출로, 거래명세서는 식자재로 자동 정리됩니다.</span>
-      </section>
-    );
-  }
+  // 새 매장(기록 없음): 0원 대신 2단계 시작 카드. 모바일·데스크톱 모두 보여 준다.
+  if (!p.hasAnyData) return <EmptyStoreStartCard />;
 
   const k = p.kpi;
   const wow = p.wowDiff;

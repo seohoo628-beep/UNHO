@@ -2,11 +2,12 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { canOf, type AnyRecord, type Can, type Kind, type Mode, type Role, type StoreId, type StoreSettings, type Tx } from "./types";
-import { INVITE_STORE_KEY, STORE_IDS, mergeSettings, resolveStoreParam } from "./stores";
+import { INVITE_STORE_KEY, STORE_IDS, defaultSettings, mergeSettings, registerStoreDef, registerStoresFromSettings, resolveStoreParam, storeDefFromSettings } from "./stores";
 import { buildSeed } from "./seed";
 import { todayKst } from "./finance";
-import { thBootstrap, thImport, thRemove, thSave, thUndoBatch, thUpdateTx } from "../server/actions";
+import type { BizCertCreateInput } from "./bizcert";
 import type { TxEditInput } from "./txEdit";
+import { thBootstrap, thCreateStore, thImport, thRemove, thSave, thUndoBatch, thUpdateTx } from "../server/actions";
 
 type Scope = StoreId | "all";
 interface Ctx {
@@ -24,6 +25,7 @@ interface Ctx {
   remove: (id: string | string[]) => Promise<boolean>;
   importRows: (batch: AnyRecord, rows: AnyRecord[]) => Promise<{ saved: number; skipped: number } | null>;
   undoBatch: (batchId: string) => Promise<boolean>;
+  createStore: (input: BizCertCreateInput) => Promise<{ ok: true; storeId: StoreId } | { ok: false; error: string }>;
   merge: (r: AnyRecord[]) => void;
   toast: (msg: string, bad?: boolean) => void;
 }
@@ -70,6 +72,9 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
         setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: true, ai: false, sms: false, stores, member: false, pending: 0 });
         return;
       }
+      // 사업자등록증으로 만든 새 매장은 설정 기록에 이름·업종이 있다. 화면의 매장 목록(STORES)에 먼저 붙여야
+      // 매장 선택 바·카드·설정 화면이 저장된 이름을 그대로 보여 준다.
+      registerStoresFromSettings(b.records.filter((r): r is StoreSettings => r.kind === "settings"));
       setRecords(b.records);
       setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: b.dbReady, ai: b.ai, sms: b.sms, stores: b.stores, member: b.member, pending: b.pending });
     }).catch(() => {
@@ -147,6 +152,39 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [meta.mode, toast]);
 
+  // 사업자등록증으로 새 매장 등록: 실제 모드에서는 서버에 설정 기록을 만들고, 체험 모드에서는 이 탭 안에서만 만든다(새로고침하면 사라짐).
+  const createStore = useCallback(async (input: BizCertCreateInput): Promise<{ ok: true; storeId: StoreId } | { ok: false; error: string }> => {
+    if (meta.mode === "live") {
+      const res = await thCreateStore(input);
+      if (!res.ok) { toast(res.error, true); return { ok: false, error: res.error }; }
+      const { storeId, settings, store } = res.data;
+      registerStoreDef(store);
+      merge([settings]);
+      setMeta((m) => ({ ...m, stores: m.stores.includes(storeId) ? m.stores : [...m.stores, storeId] }));
+      setScope(storeId);
+      return { ok: true, storeId };
+    }
+    const storeId = `store-${Math.random().toString(36).slice(2, 10)}` as StoreId;
+    const accountType = input.accountType === "franchise_hq" ? "franchise_hq" : "store_owner";
+    const brandName = (input.brandName ?? "").trim();
+    const settings: StoreSettings = {
+      ...defaultSettings(storeId),
+      id: `settings-${storeId}`, kind: "settings", storeId,
+      storeName: accountType === "franchise_hq" ? `${brandName || input.name.trim()} 본사` : input.name.trim(),
+      bizNo: input.bizNo, ceo: input.ceo, address: input.address,
+      bizType: input.bizType, bizItem: input.bizItem, openDate: input.openDate,
+      expenseCategories: input.expenseCategories,
+      categoryPreset: input.categoryPreset, categoryPresetLabel: input.categoryPresetLabel,
+      customStore: true, onboardedAt: new Date().toISOString(), accountType,
+      brandName: brandName || (accountType === "franchise_hq" ? input.name.trim() : undefined),
+    };
+    registerStoreDef(storeDefFromSettings(settings));
+    merge([settings]);
+    setMeta((m) => ({ ...m, stores: [...m.stores, storeId] }));
+    setScope(storeId);
+    return { ok: true, storeId };
+  }, [meta.mode, merge, setScope, toast]);
+
   const storeIds = useMemo(() => (scope === "all" || !meta.stores.includes(scope) ? meta.stores : [scope]), [scope, meta.stores]);
   // 체험 모드는 모든 화면을 볼 수 있게 한다.
   const can = useMemo<Can>(() => (meta.mode === "demo" ? { staff: true, settings: true, members: false } : canOf(meta.role)), [meta.mode, meta.role]);
@@ -155,7 +193,7 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
   const of = useCallback(<T extends AnyRecord>(kind: T["kind"]) => ((byKind.get(kind) ?? []) as T[]).filter((r) => storeIds.includes(r.storeId)), [byKind, storeIds]);
   const settings = useCallback((s: StoreId) => mergeSettings(s, (byKind.get("settings") ?? []).find((r) => r.storeId === s) as StoreSettings | undefined), [byKind]);
 
-  const value: Ctx = { ...meta, can, records, of, all, scope, setScope, storeIds, today, settings, save, updateTx, remove, importRows, undoBatch, merge, toast };
+  const value: Ctx = { ...meta, can, records, of, all, scope, setScope, storeIds, today, settings, save, updateTx, remove, importRows, undoBatch, createStore, merge, toast };
   return (
     <C.Provider value={value}>
       {children}
