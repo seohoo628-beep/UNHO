@@ -4,7 +4,7 @@
 // 하단 탭: 홈 · 장부 · [사진 촬영] · 매출분석 · 매장/직원. 나머지 메뉴(손익·예약·식자재·마감 등)는 상단 메뉴 버튼으로 연다.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV } from "../lib/nav";
+import { NAV, navAllowed } from "../lib/nav";
 import { useTh } from "../lib/store";
 import { Modal } from "./ui";
 import { openPhotoSheet } from "./PhotoSheet";
@@ -58,7 +58,7 @@ export function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () 
   const th = useTh();
   const path = usePathname();
   if (!open) return null;
-  const list = NAV.filter((n) => !n.need || th.can[n.need]);
+  const list = NAV.filter((n) => navAllowed(n, th.role, th.stores, th.can));
   const groups = [...new Set(list.map((n) => n.group))];
   return (
     <Modal title="전체 메뉴" onClose={onClose}>
