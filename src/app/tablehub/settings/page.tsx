@@ -14,6 +14,7 @@ import { daysInMonth } from "@th/lib/finance";
 import { POS_VENDOR_LABEL, type PosVendor } from "@th/lib/posVendors";
 import { thAuditLog, thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
 import type { AuditLogItem } from "@th/lib/audit";
+import { AccountDeleteCard } from "@th/components/AccountDeleteCard";
 
 type Tab = "매장 설정" | "매장 위치" | "포스 연동";
 
@@ -43,7 +44,15 @@ export default function Settings() {
         <h2>정기 알림</h2>
         <p className="th-muted" style={{ margin: "8px 0 0" }}>예약을 등록하면 고객에게 접수 문자, 대표 번호로 접수 알림을 바로 보냅니다(매장별로 끌 수 있음). 매일 08:00에 전날 실적(매장별 매출, 목표 달성률, 확인 필요 항목, 오늘 예약)을 아침 리포트 수신 번호로 문자로 보냅니다. 같은 시각에 내일 예약 고객에게 확인 문자를 보냅니다(매장별로 켠 경우). 수신 번호가 없거나 문자 설정이 없으면 보내지 않습니다.</p>
       </div>
+      <div className="th-card">
+        <div className="th-cardhead">
+          <div><h2>구독·결제</h2><div className="th-muted th-small">30일 무료 체험과 매장 플랜(월 19,900원)을 관리합니다.</div></div>
+          <Link className="th-btn sm" href="/tablehub/billing">구독·결제 보기</Link>
+        </div>
+        <p className="th-muted" style={{ margin: 0, lineHeight: 1.7 }}>체험 잔여일, 다음 결제일, 결제내역을 확인하고 카드 등록·구독 해지를 할 수 있습니다. 결제는 웹에서만 진행되며 앱 안에서는 안내하지 않습니다.</p>
+      </div>
       {th.mode === "live" && th.can.settings && <AuditPanel />}
+      {th.ready && <AccountDeleteCard />}
     </>
   );
 }

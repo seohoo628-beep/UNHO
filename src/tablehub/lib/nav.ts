@@ -17,6 +17,7 @@ export const NAV: NavItem[] = [
   { href: "/tablehub/checklist", label: "업무 체크리스트", short: "체크", group: "TEAM & OPERATIONS" },
   { href: "/tablehub/marketing", label: "마케팅·리뷰", short: "마케팅", group: "GROWTH" },
   { href: "/tablehub/channels", label: "채널 허브", short: "채널", group: "GROWTH" },
+  { href: "/tablehub/billing", label: "구독·결제", short: "구독", group: "GROWTH" },
   { href: "/tablehub/settings", label: "설정·알림", short: "설정", group: "GROWTH" },
   { href: "/tablehub/guide", label: "이용 가이드", short: "가이드", group: "GROWTH" },
 ];

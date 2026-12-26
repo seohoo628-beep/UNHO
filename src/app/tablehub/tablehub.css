@@ -1333,3 +1333,53 @@
   .th-bc-chip { height:24px; }
   .th-bc-verify { padding:7px 10px; }
 }
+
+/* ── 구독·결제 (/tablehub/billing) ─────────────────────────────────────────── */
+.th-billhero { position:relative; overflow:hidden; background:linear-gradient(140deg,var(--lead-a),var(--lead-b)); border-color:transparent; color:#f3f1ea; padding:20px; }
+.th-billhero.tone-bad { background:linear-gradient(140deg,#4a1f1b,#6b2c25); }
+.th-billhero.tone-neutral { background:var(--card); color:var(--ink); border-color:var(--line); }
+.th-billhero-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.th-billhero-top .th-tag { background:rgba(255,255,255,.16); color:#f3f1ea; }
+.th-billhero.tone-neutral .th-tag { background:var(--soft); color:var(--sub); }
+.th-billcard { font-size:12px; color:rgba(243,241,234,.78); }
+.th-billhero.tone-neutral .th-billcard { color:var(--sub); }
+.th-billhero-title { font-size:23px; font-weight:700; letter-spacing:-.03em; margin:12px 0 4px; line-height:1.3; }
+.th-billhero-detail { margin:0; font-size:13.5px; color:rgba(243,241,234,.78); line-height:1.65; }
+.th-billhero.tone-neutral .th-billhero-detail { color:var(--sub); }
+.th-billfacts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:16px; }
+.th-billfacts > div { background:rgba(255,255,255,.08); border-radius:10px; padding:9px 10px; min-width:0; }
+.th-billhero.tone-neutral .th-billfacts > div { background:var(--soft); }
+.th-billfacts span { display:block; font-size:11px; color:rgba(243,241,234,.66); }
+.th-billhero.tone-neutral .th-billfacts span { color:var(--sub); }
+.th-billfacts b { display:block; font-size:14px; font-variant-numeric:tabular-nums; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.th-plan { position:relative; }
+.th-plan.rec { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+.th-plan-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.th-plan-price { font-size:28px; font-weight:750; letter-spacing:-.04em; margin:12px 0 2px; font-variant-numeric:tabular-nums; }
+.th-plan-price small { font-size:13px; font-weight:500; color:var(--sub); letter-spacing:-.01em; }
+.th-plan-sum { margin:6px 0 10px; color:var(--sub); font-size:13px; line-height:1.65; }
+.th-plan-feats { list-style:none; margin:0 0 14px; padding:0; display:flex; flex-direction:column; gap:6px; }
+.th-plan-feats li { position:relative; padding-left:18px; font-size:13px; line-height:1.5; }
+.th-plan-feats li::before { content:""; position:absolute; left:2px; top:7px; width:7px; height:7px; border-radius:99px; background:var(--accent); }
+.th-plan-cta { width:100%; height:44px; font-size:14.5px; font-weight:650; }
+.th-managenote { margin-top:16px; display:flex; flex-direction:column; gap:2px; }
+.th-managenote span { font-size:12.5px; color:var(--sub); }
+.th-legal.links { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; font-size:13px; color:var(--sub); }
+.th-legal.links a { text-decoration:underline; text-underline-offset:2px; }
+.th-legal.links a:hover { color:var(--ink); }
+@media (max-width:640px) {
+  .th-billhero { padding:18px 16px; }
+  .th-billhero-title { font-size:21px; }
+  .th-billfacts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .th-billfacts > div:only-child { grid-column:1 / -1; }
+  .th-plan-price { font-size:26px; }
+}
+
+/* 구독·결제: 정기결제(자동결제) 안내 고지 · 사업자 정보 푸터 */
+.th-notice-card { margin-top: 16px; }
+.th-notice-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--sub); font-size: 13px; line-height: 1.65; }
+.th-notice-list li::marker { color: var(--accent); }
+.th-legal-foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--sub); }
+.th-legal-foot-grid { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; line-height: 1.6; }
+.th-legal-foot-grid em { font-style: normal; color: var(--sub); opacity: .8; }
+.th-legal-foot-grid b { font-weight: 600; color: var(--warn); }
