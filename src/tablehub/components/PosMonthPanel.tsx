@@ -11,10 +11,10 @@ import { man } from "@th/lib/finance";
 import { discountRate, monthsOfYear, payGap, posMonthTotals, yearsOf, POSMONTH_SOURCE_LABEL } from "@th/lib/posMonth";
 import { defaultPosStore } from "@th/lib/analysis";
 import type { PosMonth, StoreId, Tx } from "@th/lib/types";
+import { rateText, ratioText, signedPctText } from "@th/lib/kpiLabels";
 
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 const pad = (n: number) => String(n).padStart(2, "0");
-const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 
 export function PosMonthPanel() {
   const th = useTh();
@@ -82,7 +82,7 @@ export function PosMonthPanel() {
       ) : (
         <>
           <div className="th-grid c4">
-            <Kpi lead label={`${year}년 실매출`} value={won(totals.net)} unit="원" sub={`총매출 ${won(totals.gross)}원 · 할인 ${discountRate(totals)}%`} />
+            <Kpi lead label={`${year}년 실매출`} value={won(totals.net)} unit="원" sub={`총매출 ${won(totals.gross)}원 · 할인 ${rateText(discountRate(totals), totals.gross)}`} />
             <Kpi label="영수건수 · 객단가" value={won(totals.count)} unit="건" sub={`객단가 ${won(totals.avgTicket)}원`} />
             <Kpi label="영업일수 · 일평균" value={won(totals.businessDays)} unit="일" sub={`일평균 ${won(totals.businessDays ? totals.net / totals.businessDays : 0)}원`} />
             <Kpi label="공급가액 · 부가세" value={won(totals.supply)} unit="원" sub={`부가세 ${won(totals.vat)}원`} />
@@ -107,7 +107,7 @@ export function PosMonthPanel() {
                     </div>
                     <div className="side">
                       <b>{won(m.net)}원</b>
-                      <span className={`th-small ${d == null ? "th-muted" : d >= 0 ? "th-pos" : "th-neg"}`}>{d == null ? "실매출" : `${d >= 0 ? "+" : ""}${d}%`}</span>
+                      <span className={`th-small ${d == null ? "th-muted" : d >= 0 ? "th-pos" : "th-neg"}`}>{d == null ? "실매출" : signedPctText(d)}</span>
                     </div>
                   </div>
                 ) : <div className="th-mcard" key={i}><div className="grow"><span className="th-muted">{i + 1}월 · 기록 없음</span></div></div>;
@@ -138,7 +138,7 @@ export function PosMonthPanel() {
                             <td className="num">{m.businessDays}일</td>
                             <td className="num">{won(m.count)}</td>
                             <td className="num">{won(m.avgTicket)}</td>
-                            <td className={`num ${d == null ? "th-muted" : d >= 0 ? "th-pos" : "th-neg"}`}>{d == null ? "—" : `${d >= 0 ? "+" : ""}${d}%`}</td>
+                            <td className={`num ${d == null ? "th-muted" : d >= 0 ? "th-pos" : "th-neg"}`}>{d == null ? "—" : signedPctText(d)}</td>
                           </>
                         ) : <td colSpan={7} className="th-muted">기록 없음</td>}
                       </tr>
@@ -163,11 +163,11 @@ export function PosMonthPanel() {
           <div className="th-grid c2" style={{ marginTop: 14 }}>
             <div className="th-card">
               <div className="th-cardhead"><div><h2>결제수단</h2><div className="th-muted th-small">{year}년 실매출 기준</div></div></div>
-              {paying.map((p) => <div key={p.l} className="th-row"><div className="grow">{p.l}</div><b>{won(p.v)}원</b><span className="th-muted th-small" style={{ width: 48, textAlign: "right" }}>{pct(p.v, totals.net)}%</span></div>)}
+              {paying.map((p) => <div key={p.l} className="th-row"><div className="grow">{p.l}</div><b>{won(p.v)}원</b><span className="th-muted th-small" style={{ width: 48, textAlign: "right" }}>{ratioText(p.v, totals.net)}</span></div>)}
             </div>
             <div className="th-card">
               <div className="th-cardhead"><div><h2>채널</h2><div className="th-muted th-small">{year}년 실매출 기준</div></div></div>
-              {channels.map((c) => <div key={c.l} className="th-row"><div className="grow">{c.l}</div><b>{won(c.v)}원</b><span className="th-muted th-small" style={{ width: 48, textAlign: "right" }}>{pct(c.v, totals.net)}%</span></div>)}
+              {channels.map((c) => <div key={c.l} className="th-row"><div className="grow">{c.l}</div><b>{won(c.v)}원</b><span className="th-muted th-small" style={{ width: 48, textAlign: "right" }}>{ratioText(c.v, totals.net)}</span></div>)}
             </div>
           </div>
 

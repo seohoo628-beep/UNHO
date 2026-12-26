@@ -8,6 +8,7 @@ import { useTh } from "@th/lib/store";
 import { Modal, StoreSelect, useDefaultStore } from "@th/components/ui";
 import { storeName } from "@th/lib/stores";
 import { buildClosingReceipt, receiptFileName, receiptText, type ClosingReceipt } from "@th/lib/closingReceipt";
+import { wonText } from "@th/lib/kpiLabels";
 import type { Attendance, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const num = (n: number) => Math.round(n).toLocaleString("ko-KR");
@@ -63,14 +64,14 @@ function ReceiptSheet({ refEl, store, r }: { refEl: RefObject<HTMLDivElement>; s
           {r.lines.map((l) => (
             <div className="th-rcp-row" key={l.key}>
               <span>{l.label}{l.amount > 0 && <i>{statusText(l.status)}</i>}</span>
-              <b>{l.amount > 0 ? `-${num(l.amount)}원` : "0원"}</b>
+              <b>{l.amount > 0 ? wonText(-l.amount) : "0원"}</b>
             </div>
           ))}
 
           <div className="th-rcp-netbox">
             <div className="lbl">오늘 내 주머니에 진짜 남은 돈</div>
             <div className={`amt${r.net < 0 ? " neg" : ""}`}>{r.net < 0 ? "−" : ""}{num(Math.abs(r.net))}<small>원</small></div>
-            <div className="rate">순이익률 {r.netRate}% · 매출의 {keepPct}%가 내 것</div>
+            <div className="rate">매출의 {keepPct}%가 내 것</div>
           </div>
           {r.net < 0 && <div className="th-rcp-warn">매출을 다 써도 {num(-r.net)}원이 더 나갔습니다</div>}
           <div className="th-rcp-foot">테이블허브 · 자동 마감</div>

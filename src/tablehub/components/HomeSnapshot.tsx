@@ -68,7 +68,8 @@ export function HomeSnapshot(p: HomeSnapshotProps) {
         <div className="th-kpcosts-grid">
           <Link href={k.costHrefs.labor} data-cost="인건비"><span>인건비</span><b>{won(k.costs.labor)}원</b></Link>
           <Link href={k.costHrefs.food} data-cost="식자재"><span>식자재</span><b>{won(k.costs.food)}원</b></Link>
-          <Link href={k.costHrefs.spend} data-cost="지출"><span>지출</span><b>{won(k.costs.spend)}원</b></Link>
+          {/* 지출은 인건비·식자재까지 포함한 전체 나간 돈이다(합계 칸). 인건비·식자재와 나란히 있어 부분 항목처럼 보이지 않게 「전체」를 붙인다. */}
+          <Link href={k.costHrefs.spend} data-cost="지출"><span>지출(전체)</span><b>{won(k.costs.spend)}원</b></Link>
         </div>
       </div>
 
