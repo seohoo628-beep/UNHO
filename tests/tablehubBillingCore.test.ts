@@ -763,18 +763,19 @@ test("/refund: 무료 체험→유료 전환 30일 전 별도 동의 고지 · �
   assert.ok(privacyText.includes("토스페이먼츠"));
 });
 
-test("법무·푸터 사업자정보: 확정 전 항목은 [확인 필요] · 이메일 uc@unocompany.net · 전화는 050 안심번호 자리만(010·타 법인 번호 금지)", () => {
+test("법무·푸터 사업자정보: 확정 전 항목은 [확인 필요] · 이메일 uc@unocompany.net · 전화는 공식 050 안심번호 0507-0179-3633(010·타 법인 번호 금지)", () => {
   const legal = src("../src/tablehub/lib/legal.ts");
   assert.ok(!legal.includes("02-6405-6667")); // 뷰티밤 번호 사용 금지
   assert.ok(!legal.includes("010-8861-9468")); // 대표님 개인 번호를 공개 페이지에 적지 않는다
   assert.ok(!/010-\d{4}-\d{4}/.test(legal));
   assert.ok(!/\d{3}-\d{2}-\d{5}/.test(legal)); // 사업자등록번호를 지어내지 않는다
   assert.ok(legal.includes("uc@unocompany.net"));
-  assert.ok(legal.includes("[050 안심번호 발급 후 입력]"));
+  assert.ok(legal.includes("0507-0179-3633"));
+  assert.ok(!legal.includes("050 안심번호 발급 후 입력")); // 발급 완료 — 자리표시자 제거
   assert.ok(legal.includes("서울특별시 강남구 압구정로4길 13-13, 302호"));
   for (const f of BUSINESS_INFO) {
     if (f.label === "고객센터 이메일") assert.equal(f.value, "uc@unocompany.net");
-    else if (f.label === "고객센터 연락처") assert.equal(f.value, "[050 안심번호 발급 후 입력]");
+    else if (f.label === "고객센터 연락처") assert.equal(f.value, "0507-0179-3633");
     else if (f.label === "사업장 주소") assert.equal(f.value, "서울특별시 강남구 압구정로4길 13-13, 302호");
     else assert.equal(f.value, CONFIRM_PLACEHOLDER, f.label);
   }
@@ -785,5 +786,7 @@ test("법무·푸터 사업자정보: 확정 전 항목은 [확인 필요] · �
   const refundText = REFUND_SECTIONS.map((s) => [...(s.paragraphs ?? []), ...(s.bullets ?? [])].join("\n")).join("\n");
   assert.ok(privacyText.includes("uc@unocompany.net"));
   assert.ok(refundText.includes("uc@unocompany.net"));
+  assert.ok(privacyText.includes("0507-0179-3633"));
+  assert.ok(refundText.includes("0507-0179-3633"));
   assert.ok(!privacyText.includes("010-8861-9468") && !refundText.includes("010-8861-9468"));
 });

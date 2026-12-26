@@ -5,11 +5,12 @@ import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
-import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
+import type { AnyRecord, Attendance, GpsIssue, Kind, Member, Notice, NoticeSms, MemberRole, Mode, QrCard, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
 import { canOf, hiddenKindsFor } from "../lib/types";
 import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, defaultSettings, isCustomStoreId, storeDefFromSettings, storeName } from "../lib/stores";
-import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
+import { isCardToken, makeCardToken, makeQrToken, verifyCardToken, verifyQrToken } from "../lib/geo";
+import { isOwnAttendance, punchVerdict, sanitizeGpsIssue, sanitizeGpsNote, validPoint } from "../lib/attendance";
 import { coordsFromMapUrl } from "../lib/distance";
 import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
@@ -32,7 +33,7 @@ const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: 
 
 // 화면 저장 창구(thSave)로는 다룰 수 없는 기록. 전용 함수로만 쓴다.
 // audit(수정·삭제 감사 로그)는 서버가 직접 남기기만 하고 화면 저장으로는 쓰지 못한다.
-const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey", "audit"];
+const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey", "audit", "qrcard"];
 type Need = "staff" | "settings" | "members";
 const NEED_MSG: Record<Need, string> = { staff: "매니저 이상 권한이 필요합니다.", settings: "대표 권한이 필요합니다.", members: "마스터(대표) 전용 기능입니다." };
 
@@ -64,8 +65,12 @@ export async function thBootstrap(): Promise<Bootstrap> {
   try { ai = !!(await getAnthropicKey()); } catch { /* 키 없음 */ }
   try { const c = await smsConfig(); sms = !!(c.key && c.secret && c.from); } catch { /* 설정 없음 */ }
   try {
-    // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)를 내려 보내지 않는다.
-    const records = (await loadAll(hiddenKindsFor(w.role))).filter((r) => w.stores.includes(r.storeId));
+    const canStaff = canOf(w.role).staff;
+    // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)를 내려 보내지 않는다(hiddenKindsFor).
+    // 직원(staff) 역할에는 근태(attendance)도 본인 기록만 내려준다(타 직원 근태 조회 차단).
+    const records = (await loadAll(hiddenKindsFor(w.role)))
+      .filter((r) => w.stores.includes(r.storeId))
+      .filter((r) => canStaff || r.kind !== "attendance" || isOwnAttendance(r as Attendance, w));
     let pending = 0;
     if (w.role === "master") {
       const { count } = await createSupabaseServiceClient().from("th_records").select("id", { count: "exact", head: true }).eq("kind", "member").eq("data->>status", "pending");
@@ -492,8 +497,55 @@ export async function thQrToken(storeId: StoreId): Promise<Res<{ token: string; 
   } catch (e) { return fail(e); }
 }
 
-export interface PunchInput { storeId: StoreId; action: "in" | "out"; lat?: number; lng?: number; accuracy?: number; qr?: string }
-/** 출퇴근 기록. 시간은 서버 시각. GPS 반경과 QR을 각각 판정해 검증 수준을 남긴다. 좌표 원본은 저장하지 않는다. */
+const qrCardId = (storeId: string) => `qrcard-${storeId}`;
+/** 매장 고정 QR 카드 기록(서버 전용). 화면 싣기(loadAll)에서 빠지고 발급받은 매니저 이상에게만 토큰을 돌려준다. */
+async function readQrCard(storeId: StoreId): Promise<QrCard | null> {
+  const { data, error } = await createSupabaseServiceClient().from("th_records").select("*").eq("id", qrCardId(storeId)).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const r = fromRow(data as Row);
+  return r.kind === "qrcard" && (r as QrCard).nonce ? (r as QrCard) : null;
+}
+async function saveQrCard(w: Who, storeId: StoreId, prev: QrCard | null): Promise<QrCard> {
+  const rec: QrCard = { id: qrCardId(storeId), kind: "qrcard", storeId, nonce: randomBytes(12).toString("hex"), issuedAt: new Date().toISOString(), issuedBy: w.name, version: (prev?.version ?? 0) + 1 };
+  const { error } = await createSupabaseServiceClient().from("th_records").upsert(toRow(rec, w.name), { onConflict: "id" });
+  if (error) throw new Error(error.message);
+  return rec;
+}
+type QrCardPayload = { token: string; path: string; issuedAt: string; version: number };
+function qrCardPayload(storeId: StoreId, card: QrCard): QrCardPayload {
+  const token = makeCardToken(qrSecret(), storeId, card.nonce);
+  return { token, path: `/tablehub/attendance?store=${storeId}&qr=${encodeURIComponent(token)}`, issuedAt: card.issuedAt, version: card.version };
+}
+
+/** 매장별 고정 출퇴근 QR 카드(인쇄용) 토큰. 없으면 처음 발급한다. 매니저·대표·마스터만. */
+export async function thQrCard(storeId: StoreId): Promise<Res<QrCardPayload>> {
+  try {
+    const w = await requireLive();
+    needStore(w, storeId);
+    if (!canOf(w.role).staff) throw new Error("매장 고정 QR 카드는 매니저 이상 권한에서만 발급·확인할 수 있습니다.");
+    const card = (await readQrCard(storeId)) ?? (await saveQrCard(w, storeId, null));
+    return { ok: true, data: qrCardPayload(storeId, card) };
+  } catch (e) { return fail(e); }
+}
+
+/** 고정 QR 카드 재발급 — 새 토큰을 만들고 예전 카드는 무효로 만든다. 매니저·대표·마스터만. */
+export async function thQrCardReissue(storeId: StoreId): Promise<Res<QrCardPayload>> {
+  try {
+    const w = await requireLive();
+    needStore(w, storeId);
+    if (!canOf(w.role).staff) throw new Error("매장 고정 QR 카드는 매니저 이상 권한에서만 재발급할 수 있습니다.");
+    const card = await saveQrCard(w, storeId, await readQrCard(storeId));
+    return { ok: true, data: qrCardPayload(storeId, card) };
+  } catch (e) { return fail(e); }
+}
+
+export interface PunchInput { storeId: StoreId; action: "in" | "out"; lat?: number; lng?: number; accuracy?: number; qr?: string; gpsIssue?: GpsIssue; gpsNote?: string }
+/**
+ * 출퇴근 기록. 시간은 서버 시각.
+ * QR은 30초마다 바뀌는 롤링 QR과 매장 고정 QR 카드 둘 다 받는다. GPS 반경·QR을 각각 판정해 검증 수준을 남긴다.
+ * GPS 미확인 사유(gpsIssue·gpsNote)는 부분 검증일 때만 직원 선택 그대로 저장한다. 좌표 원본은 저장하지 않는다.
+ */
 export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
   try {
     const w = await requireLive();
@@ -502,15 +554,22 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
     const recs = await loadKinds(["settings", "staff"]);
     const st = recs.find((r) => r.kind === "settings" && r.storeId === i.storeId) as StoreSettings | undefined;
     const staff = recs.find((r) => r.kind === "staff" && r.storeId === i.storeId && (r as Staff).name === w.name) as Staff | undefined;
-    let gpsOk = false, dist: number | undefined;
-    if (st?.lat != null && st?.lng != null && i.lat != null && i.lng != null) {
-      dist = distanceM(st.lat, st.lng, i.lat, i.lng);
-      gpsOk = dist <= (st.radiusM || 100) + Math.min(i.accuracy ?? 0, 50);
+    let qrKind: "rolling" | "card" | "none" = "none";
+    if (i.qr) {
+      if (verifyQrToken(qrSecret(), i.storeId, i.qr)) qrKind = "rolling";
+      else if (isCardToken(i.qr)) {
+        const card = await readQrCard(i.storeId).catch(() => null);
+        if (card && verifyCardToken(qrSecret(), i.storeId, i.qr, card.nonce)) qrKind = "card";
+      }
+      if (qrKind === "none") throw new Error("QR이 만료됐거나 다른 매장·재발급 전 QR입니다. 매장 화면의 QR을 다시 찍어 주세요.");
     }
-    const qrOk = !!i.qr && verifyQrToken(qrSecret(), i.storeId, i.qr);
-    if (i.qr && !qrOk) throw new Error("QR이 만료됐거나 다른 매장의 QR입니다. 매장 화면의 QR을 다시 찍어 주세요.");
-    if (!gpsOk && !qrOk) throw new Error(st?.lat == null ? "매장 위치가 아직 등록되지 않았습니다. 대표에게 설정의 매장 위치 등록을 요청하거나 매장 QR로 출근해 주세요." : i.lat == null ? "현재 위치를 확인하지 못했습니다. 휴대폰 위치 권한을 허용한 뒤 다시 눌러 주세요." : `매장 반경 밖입니다${dist != null ? ` (약 ${dist}m)` : ""}. 매장에서 다시 시도해 주세요.`);
-    const verify: Attendance["verify"] = (st?.qrRequired ? qrOk && (gpsOk || st.lat == null) : gpsOk || qrOk) ? "검증됨" : "부분 검증";
+    const hasLocation = st?.lat != null && st?.lng != null;
+    const pos = validPoint(i.lat, i.lng, i.accuracy);
+    const v = punchVerdict({ qrRequired: !!st?.qrRequired, hasLocation, pos, store: st ?? {}, qrKind });
+    if (!v.allowed) throw new Error(v.error);
+    const verify = v.verify;
+    const gpsIssue = v.gpsOk ? undefined : sanitizeGpsIssue(i.gpsIssue);
+    const gpsNote = v.gpsOk ? undefined : sanitizeGpsNote(i.gpsNote);
     const date = todayKst();
     const staffId = staff?.id ?? `user-${w.memberId ?? w.name}`;
     const now = new Date().toISOString();
@@ -519,7 +578,11 @@ export async function thPunch(i: PunchInput): Promise<Res<Attendance>> {
     const mine = ((open ?? []) as Row[]).map(fromRow).filter((r) => (r as Attendance).staffId === staffId) as Attendance[];
     if (i.action === "in") {
       if (mine.some((r) => r.date === date && !r.outAt)) throw new Error("이미 출근 기록이 있습니다.");
-      const rec: Attendance = { id: `att-${randomUUID()}`, kind: "attendance", storeId: i.storeId, staffId, staffName: w.name, memberId: w.memberId, date, inAt: now, verify, gpsOk, qrOk, distanceM: dist };
+      const rec: Attendance = {
+        id: `att-${randomUUID()}`, kind: "attendance", storeId: i.storeId, staffId, staffName: w.name, memberId: w.memberId, date, inAt: now,
+        verify, gpsOk: v.gpsOk, qrOk: qrKind !== "none", distanceM: v.dist, qrKind,
+        ...(gpsIssue ? { gpsIssue } : {}), ...(gpsNote ? { gpsNote } : {}),
+      };
       const { error } = await svc.from("th_records").insert(toRow(rec, w.name));
       if (error) throw new Error(error.message);
       if (w.role !== "master") await addNotice(i.storeId, rec.outAt ? "퇴근" : "출근", `${w.name} 님이 ${rec.outAt ? "퇴근" : "출근"}을 기록했습니다.`, w.name, "/tablehub/attendance", "punch");
