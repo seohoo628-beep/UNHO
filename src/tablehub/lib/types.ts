@@ -22,7 +22,7 @@ export type Kind =
   | "tx" | "batch" | "template" | "fixed" | "vendor"
   | "ingredient" | "recipe" | "menusale" | "stockcount"
   | "reservation" | "table"
-  | "staff" | "shift" | "attendance"
+  | "staff" | "shift" | "attendance" | "qrcard"
   | "checkTemplate" | "checkItem"
   | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly";
 
@@ -146,6 +146,8 @@ export interface Staff extends Base {
   active: boolean;
 }
 export interface Shift extends Base { kind: "shift"; staffId: string; date: string; start: string; end: string; breakMin?: number }
+// GPS로 위치를 확인하지 못했을 때 직원이 고른 사유(부분 검증 사유). 좌표 원본은 저장하지 않는다.
+export type GpsIssue = "denied" | "unavailable" | "timeout" | "unsupported" | "outside";
 export interface Attendance extends Base {
   kind: "attendance";
   staffId: string;
@@ -159,7 +161,12 @@ export interface Attendance extends Base {
   qrOk?: boolean;
   distanceM?: number;
   editedBy?: string;
+  qrKind?: "rolling" | "card" | "none"; // 출근 때 쓴 QR 종류: 30초 롤링 QR / 매장 고정 카드 QR / 없음
+  gpsIssue?: GpsIssue; // GPS 미확인 사유(직원 선택)
+  gpsNote?: string; // 사유 메모(직원 입력, 최대 120자)
 }
+// 매장별 고정 출퇴근 QR 카드 토큰(서버 전용, 화면으로 내보내지 않고 발급한 매니저 이상에게만 돌려준다).
+export interface QrCard extends Base { kind: "qrcard"; nonce: string; issuedAt: string; issuedBy?: string; version: number }
 
 export interface CheckTemplate extends Base { kind: "checkTemplate"; title: string; days: number[]; photoRequired: boolean; priority: boolean; phase: "오픈" | "마감" | "주간" | "월간" }
 export interface CheckItem extends Base { kind: "checkItem"; date: string; title: string; done: boolean; doneBy?: string; photo?: string; photoRequired?: boolean; priority?: boolean; templateId?: string }
@@ -244,7 +251,7 @@ export interface PosHourly extends Base {
 
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
-  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
+  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | QrCard | CheckTemplate | CheckItem | Content | Review | StoreSettings;
 
 export type Mode = "demo" | "live";
 // master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.

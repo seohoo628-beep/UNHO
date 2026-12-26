@@ -1,15 +1,12 @@
 // 근태 집계와 급여 참고 계산(순수 함수). 실제 지급 판단은 대표가 한다.
 import type { Attendance, Shift, Staff, StoreId, TaxType, Tx } from "./types";
+import { shiftHours, weeklySummary, weeksOfMonth, workedHours, type WeekSummary } from "./attendance";
+
+// 근태 기본 계산은 attendance.ts 에 모아 두고, 기존 호출부는 payroll.ts 에서 그대로 가져다 쓴다.
+export { judge, shiftHours, weekStart, workedHours } from "./attendance";
+export type { WeekSummary } from "./attendance";
 
 const H = 3600 * 1000;
-export function workedHours(a: Pick<Attendance, "inAt" | "outAt">): number {
-  if (!a.inAt || !a.outAt) return 0;
-  const raw = (new Date(a.outAt).getTime() - new Date(a.inAt).getTime()) / H;
-  if (raw <= 0) return 0;
-  // 휴게시간: 4시간 이상 30분, 8시간 이상 1시간을 뺀다(근로기준법 제54조 기준 참고값).
-  const rest = raw >= 8 ? 1 : raw >= 4 ? 0.5 : 0;
-  return Math.round((raw - rest) * 100) / 100;
-}
 
 /** 22:00~06:00 구간 시간(한국 시간). */
 export function nightHours(a: Pick<Attendance, "inAt" | "outAt">): number {
@@ -23,39 +20,48 @@ export function nightHours(a: Pick<Attendance, "inAt" | "outAt">): number {
   return n;
 }
 
-// 주의 시작(월요일) 날짜
-export function weekStart(date: string): string {
-  const d = new Date(date + "T00:00:00Z");
-  const dow = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - dow);
-  return d.toISOString().slice(0, 10);
-}
+// 주의 시작(월요일) 날짜는 attendance.ts 의 weekStart 를 그대로 쓴다.
 
-export interface PayOpts { minWage: number; fivePlus: boolean }
+export interface PayOpts {
+  minWage: number; fivePlus: boolean;
+  /** 근무표: 있으면 주차별 소정근로시간·개근을 판정해 주휴수당을 계산한다(없으면 실근무 시간만으로 판정). */
+  shifts?: Shift[];
+  /** 오늘(YYYY-MM-DD). 진행 중인 주의 결근 판정에 쓴다. */
+  today?: string;
+}
 export interface PayResult {
   staffId: string; name: string; wageType: string; wage: number;
   hours: number; days: number; base: number;
   weeklyHoliday: number; overtime: number; night: number; total: number;
   belowMinWage: boolean; missingOut: number;
+  weeks: WeekSummary[]; // 월~일 주차별 소정근로·개근·주휴수당 판정
+  lateCount: number; earlyCount: number; // 지각·조퇴 횟수(근무표 대비)
+  overtimeHours: number; // 근무표 종료를 넘긴 연장근무 합(시간)
 }
 
-/** 한 달 근태로 급여 참고액을 계산한다. 시급제만 시간 계산, 월급제는 월급 그대로. */
+/** 한 달 근태로 급여 참고액을 계산한다. 시급제만 시간 계산, 월급제는 월급 그대로(대표·월급제 기존 기준 유지). */
 export function calcPay(staff: Staff, records: Attendance[], month: string, o: PayOpts): PayResult {
   const mine = records.filter((r) => r.staffId === staff.id && r.date.startsWith(month));
   const missingOut = mine.filter((r) => r.inAt && !r.outAt).length;
-  const hours = Math.round(mine.reduce((a, r) => a + workedHours(r), 0) * 100) / 100;
+  const shifts = o.shifts ?? [];
+  const myShifts = shifts.filter((s) => s.staffId === staff.id);
+  const shiftOf = (date: string) => myShifts.find((s) => s.date === date);
+  const hours = Math.round(mine.reduce((a, r) => a + workedHours(r, shiftOf(r.date)?.breakMin), 0) * 100) / 100;
   const days = new Set(mine.filter((r) => r.outAt).map((r) => r.date)).size;
-  const res: PayResult = { staffId: staff.id, name: staff.name, wageType: staff.wageType, wage: staff.wage, hours, days, base: 0, weeklyHoliday: 0, overtime: 0, night: 0, total: 0, belowMinWage: false, missingOut };
+  const res: PayResult = { staffId: staff.id, name: staff.name, wageType: staff.wageType, wage: staff.wage, hours, days, base: 0, weeklyHoliday: 0, overtime: 0, night: 0, total: 0, belowMinWage: false, missingOut, weeks: [], lateCount: 0, earlyCount: 0, overtimeHours: 0 };
   if (staff.wageType === "월급") { res.base = staff.wage; res.total = staff.wage; return res; }
   res.belowMinWage = staff.wage < o.minWage;
   res.base = Math.round(hours * staff.wage);
-  // 주휴수당: 주 15시간 이상 근무한 주마다 (주 근무시간 ÷ 40) × 8시간 × 시급, 최대 8시간분.
-  const byWeek = new Map<string, number>();
-  for (const r of mine) byWeek.set(weekStart(r.date), (byWeek.get(weekStart(r.date)) ?? 0) + workedHours(r));
-  for (const h of byWeek.values()) {
-    if (h >= 15) res.weeklyHoliday += Math.round(Math.min(h, 40) / 40 * 8 * staff.wage);
+  // 주휴수당: 일요일이 그 달에 있는 월~일 주차마다 소정근로시간 15시간 이상 + 개근이면 (주 소정근로 ÷ 40) × 8시간 × 시급.
+  // 근무표가 없는 주는 예전처럼 실근무 시간으로 15시간 여부만 본다.
+  const weeks = weeksOfMonth(month).map((ws) => weeklySummary(staff.id, ws, shifts, records, { wage: staff.wage, today: o.today }));
+  res.weeks = weeks;
+  for (const w of weeks) {
+    res.weeklyHoliday += w.holidayPay;
+    res.lateCount += w.lateCount; res.earlyCount += w.earlyCount;
+    res.overtimeHours = Math.round((res.overtimeHours + w.overtimeHours) * 100) / 100;
     // 연장 가산(주 40시간 초과분 50%)은 상시 5인 이상 사업장만.
-    if (o.fivePlus && h > 40) res.overtime += Math.round((h - 40) * staff.wage * 0.5);
+    if (o.fivePlus && w.workedHours > 40) res.overtime += Math.round((w.workedHours - 40) * staff.wage * 0.5);
   }
   if (o.fivePlus) res.night = Math.round(mine.reduce((a, r) => a + nightHours(r), 0) * staff.wage * 0.5);
   res.total = res.base + res.weeklyHoliday + res.overtime + res.night;
@@ -223,27 +229,7 @@ export function estimateLaborWithLedger(
   return { amount: Math.round(amount), estimated };
 }
 
-export function shiftHours(s: Pick<Shift, "start" | "end">): number {
-  const m = (t: string) => { const [h, mi] = t.split(":").map(Number); return h * 60 + (mi || 0); };
-  let diff = m(s.end) - m(s.start);
-  if (diff <= 0) diff += 1440;
-  return Math.round((diff / 60) * 100) / 100;
-}
 
-export type Punctuality = "정상" | "지각" | "조퇴" | "결근" | "퇴근 미기록" | "스케줄 없음";
-/** 스케줄 대비 근태 판정. 5분까지는 지각으로 보지 않는다. */
-export function judge(shift: Shift | undefined, att: Attendance | undefined, isPast: boolean): Punctuality {
-  if (!shift) return att ? "스케줄 없음" : "스케줄 없음";
-  if (!att || !att.inAt) return isPast ? "결근" : "정상";
-  const kst = (iso: string) => { const d = new Date(new Date(iso).getTime() + 9 * H); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
-  const m = (t: string) => { const [h, mi] = t.split(":").map(Number); return h * 60 + (mi || 0); };
-  if (kst(att.inAt) > m(shift.start) + 5) return "지각";
-  if (!att.outAt) return isPast ? "퇴근 미기록" : "정상";
-  const end = m(shift.end) <= m(shift.start) ? m(shift.end) + 1440 : m(shift.end);
-  let out = kst(att.outAt); if (out < m(shift.start)) out += 1440;
-  if (out < end - 5) return "조퇴";
-  return "정상";
-}
 
 export interface DocAlert { staffId: string; name: string; doc: string; date: string; daysLeft: number }
 export function docAlerts(staff: Staff[], today: string, within = 30): DocAlert[] {

@@ -23,3 +23,28 @@ export function verifyQrToken(secret: string, storeId: string, token: string, no
   const got = Buffer.from(sig);
   return want.length === got.length && timingSafeEqual(want, got);
 }
+
+// ── 매장 고정 QR 카드(인쇄용) ────────────────────────────────────────────
+// 카운터 화면 QR과 달리 인쇄해 매장에 붙여 두는 QR. 매장 설정과 무관하게 매장마다 nonce 하나를 두고,
+// 서명은 그 nonce로 만든다. 재발급하면 nonce가 바뀌어 예전 카드의 토큰은 전부 무효가 된다.
+const CARD_TAG = "c";
+const cardSign = (secret: string, storeId: string, nonce: string) =>
+  createHmac("sha256", secret).update(`card:${storeId}:${nonce}`).digest("hex").slice(0, 24);
+
+export function makeCardToken(secret: string, storeId: string, nonce: string): string {
+  return `${storeId}.${CARD_TAG}.${nonce}.${cardSign(secret, storeId, nonce)}`;
+}
+
+/** 고정 QR 카드 토큰인지(형식만 확인 — 서명·재발급 여부는 verifyCardToken 이 본다). */
+export function isCardToken(token: string): boolean {
+  const [sid, tag, nonce, sig] = String(token || "").split(".");
+  return !!sid && tag === CARD_TAG && !!nonce && !!sig;
+}
+
+export function verifyCardToken(secret: string, storeId: string, token: string, nonce: string): boolean {
+  const [sid, tag, tokNonce, sig] = String(token || "").split(".");
+  if (!nonce || sid !== storeId || tag !== CARD_TAG || tokNonce !== nonce || !sig) return false;
+  const want = Buffer.from(cardSign(secret, storeId, nonce));
+  const got = Buffer.from(sig);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
