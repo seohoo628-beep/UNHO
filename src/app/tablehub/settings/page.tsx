@@ -73,7 +73,7 @@ function AuditPanel() {
           : (
             <div className="th-tablewrap">
               <table>
-                <thead><tr><th>일시</th><th>매장</th><th>사람</th><th>동작</th><th>대상</th><th>바뀌기 전 내용</th></tr></thead>
+                <thead><tr><th>일시</th><th>매장</th><th>사람</th><th>동작</th><th>대상</th><th>바뀌기 전 내용</th><th>바뀐 뒤 내용</th></tr></thead>
                 <tbody>
                   {items.map((a) => (
                     <tr key={a.id}>
@@ -83,6 +83,7 @@ function AuditPanel() {
                       <td><span className={`th-tag ${a.action === "delete" ? "bad" : "warn"}`}>{a.action === "delete" ? "삭제" : "수정"}</span></td>
                       <td className="th-muted">{a.targetKind === "tx" ? "장부" : a.targetKind}{a.targetId ? ` · ${a.targetId}` : ""}</td>
                       <td className="th-muted">{a.prevSummary}</td>
+                      <td className="th-muted">{a.action === "delete" ? "—" : a.nextSummary ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

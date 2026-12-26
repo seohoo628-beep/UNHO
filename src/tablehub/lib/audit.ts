@@ -17,6 +17,8 @@ export interface AuditEntry {
   targetKind: string;
   action: AuditAction;
   prevSummary: string;
+  /** 수정(update)일 때 바뀐 뒤 내용 요약. 삭제에는 없다. */
+  nextSummary?: string;
 }
 
 /** 화면에 보여 줄 감사 로그 항목. */

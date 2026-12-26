@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
@@ -9,11 +9,14 @@ import { PosMonthStrip } from "@th/components/PosMonthSummaryCard";
 import { openPhotoSheet } from "@th/components/PhotoSheet";
 import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
-import { periodRange, summarize, won, type Period } from "@th/lib/finance";
+import { periodRange, summarize, todayKst, won, type Period } from "@th/lib/finance";
+import { applyTxEdit, TX_EDIT_TYPES, validateTxEdit, type TxEditInput } from "@th/lib/txEdit";
+import { matchLedgerCategory, parseLedgerQuery, type LedgerFilter } from "@th/lib/homeKpi";
 import { posPeriodTotals, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
+import { isChanged } from "@th/lib/audit";
 import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type Ingredient, type PosMonth, type StoreId, type Tx, type TxItem } from "@th/lib/types";
 import { thAiText, thReadReceipt, thReadSalesReceipt, thSavePhoto } from "@th/server/actions";
 import { CLOSE_HALL, CASH_ALERT, buildCashCount, buildCloseTxs, cashCountId, closeAmountsOf, closeKey, closeTotals, isCloseTx, RECEIPT_SALES_MEMO, type CloseAmounts } from "@th/lib/close";
@@ -21,7 +24,7 @@ import { salesAmounts, salesCheck } from "@th/lib/receiptSales";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
-type Filter = "전체" | "매출" | "매입·지출";
+type Filter = LedgerFilter;
 // 화면에는 사장님 말로: 거래내역(tx) → 「돈 들어온 것·나간 것」, 매출 → 들어온 돈, 매입·지출 → 나간 돈.
 const FILTER_OPTIONS: { v: Filter; l: string }[] = [{ v: "전체", l: "전체" }, { v: "매출", l: "들어온 돈" }, { v: "매입·지출", l: "나간 돈" }];
 /** 장부 한 줄에 덧붙이는 메모: 거래처·메모·할인. */
@@ -32,23 +35,38 @@ function Ledger() {
   // 장부(tx) 삭제는 매니저 이상만. 직원(staff) 계정에는 삭제 버튼을 비활성으로 두고 사유를 알린다(서버 thRemove 도 막는다).
   const canDeleteTx = th.can.staff;
   const qs = useSearchParams();
-  const [period, setPeriod] = useState<Period>("월");
-  const [filter, setFilter] = useState<Filter>("전체");
+  const router = useRouter();
+  // 홈 카드·인건비·식자재·지출 드릴다운: 주소의 period·date·filter·category 로 기간·필터를 바로 건다.
+  const q0 = parseLedgerQuery((k) => qs.get(k), th.today || todayKst());
+  const [period, setPeriod] = useState<Period>(q0.period);
+  const [anchor, setAnchor] = useState<string>(q0.anchor); // 기간 기준일(어제 카드는 어제 날짜)
+  const [filter, setFilter] = useState<Filter>(q0.filter);
+  const [category, setCategory] = useState<string>(q0.category);
   const [heroTab, setHeroTab] = useState<HeroTab>("매출");
+  const [editing, setEditing] = useState<Tx | null>(null); // 장부 행 수정 모달에 올린 거래
   const [modal, setModal] = useState<null | "import" | "bank" | "purchase" | "add" | "receipt" | "paste" | "batches" | "close">(null);
   const [more, setMore] = useState(false);
   const [sales, setSales] = useState<{ file: File; key: number } | null>(null);
   const heroStore = useDefaultStore();
   useEffect(() => { if (qs.get("import")) setModal("import"); if (qs.get("close")) setModal("close"); }, [qs]);
-  const { from, to } = periodRange(period, th.today);
+  // 주소가 바뀌어 들어오면(드릴다운·뒤로가기) 그 기간·필터를 다시 건다.
+  useEffect(() => {
+    const q = parseLedgerQuery((k) => qs.get(k), th.today || todayKst());
+    setPeriod(q.period); setAnchor(q.anchor); setFilter(q.filter); setCategory(q.category);
+  }, [qs, th.today]);
+  const { from, to } = periodRange(period, anchor);
+  const hasQuery = !!(qs.get("period") || qs.get("date") || qs.get("filter") || qs.get("category"));
   const txs = th.of<Tx>("tx").filter((t) => t.date >= from && t.date <= to);
-  const shown = txs.filter((t) => filter === "전체" || (filter === "매출" ? t.type === "매출" : t.type !== "매출")).sort((a, b) => (b.date + (b.time ?? "")).localeCompare(a.date + (a.time ?? "")));
+  const shown = txs.filter((t) => (filter === "전체" || (filter === "매출" ? t.type === "매출" : t.type !== "매출")) && matchLedgerCategory(t, category)).sort((a, b) => (b.date + (b.time ?? "")).localeCompare(a.date + (a.time ?? "")));
+  /** 기간을 직접 바꿀 때는 기준일을 오늘로 돌린다(어제로 들어왔던 날짜 기준이 남지 않게). */
+  function pickPeriod(p: Period) { setPeriod(p); setAnchor(th.today || todayKst()); }
+  function clearQuery() { setPeriod("월"); setAnchor(th.today || todayKst()); setFilter("전체"); setCategory(""); if (hasQuery) router.replace("/tablehub/ledger"); }
   // 장부 목록은 비영업 분리 항목까지 그대로 보여 주므로 합계도 전부 포함한다(영업손익은 대시보드·손익 화면 기준).
   const sum = summarize({ txs: th.all<Tx>("tx"), fixed: [], from, to, storeIds: th.storeIds, includeNonOperating: true });
   // 월·년 기간에 POS 월별 원본(posmonth)이 있으면 「조회 매출」은 tx 에 더하지 않고 POS 실매출을 바로 쓴다.
   const posRecords = th.of<PosMonth>("posmonth");
   const posKind: PosPeriodKind | null = period === "월" || period === "년" ? period : null;
-  const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, th.today) : null;
+  const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, anchor) : null;
   const view = pos ? withPosSales(sum, pos.net) : sum;
   const pending = th.of<Tx>("tx").filter((t) => t.type === "매출" && t.settle && t.settleDate && t.settleDate >= th.today).reduce((a, t) => a + (t.settle ?? 0), 0);
 
@@ -59,13 +77,17 @@ function Ledger() {
 
   return (
     <>
-      <PageHead eyebrow="FINANCIAL OVERVIEW" title="돈 들어온 것·나간 것" lead="매출은 영수증 사진 한 장, 매입·지출은 영수증·은행내역·직접 입력으로 끝냅니다." />
-      <PosMonthStrip />
-      <ReceiptHero
-        tab={heroTab} onTab={setHeroTab} storeLabel={storeName(heroStore)} highlight={!!qs.get("shot")}
-        onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")}
-        onReceipt={() => setModal("receipt")} onBank={() => setModal("bank")} onManual={() => setModal("add")}
-      />
+      <PageHead eyebrow="FINANCIAL OVERVIEW" title="돈 들어온 것·나간 것" lead={hasQuery ? "홈에서 고른 기간·분류의 장부만 보고 있습니다. 다른 기간·유형은 아래에서 바로 바꿉니다." : "매출은 영수증 사진 한 장, 매입·지출은 영수증·은행내역·직접 입력으로 끝냅니다."} />
+      {/* 홈 카드·인건비·식자재·지출을 누르면 이 화면으로: 입력용 히어로는 접고(filtered view) */}
+      {!hasQuery && <PosMonthStrip />}
+      {!hasQuery && (
+        <ReceiptHero
+          tab={heroTab} onTab={setHeroTab} storeLabel={storeName(heroStore)} highlight={!!qs.get("shot")}
+          onFile={(file) => setSales({ file, key: Date.now() })} onClose={() => setModal("close")}
+          onReceipt={() => setModal("receipt")} onBank={() => setModal("bank")} onManual={() => setModal("add")}
+        />
+      )}
+      {!hasQuery && (
       <div className="th-more">
         <button className="th-morebtn" aria-expanded={more} aria-controls="th-more-tools" onClick={() => setMore((v) => !v)}>
           <b>관리자·기타 도구</b><span>더보기 {more ? "▴" : "▾"}</span>
@@ -79,8 +101,21 @@ function Ledger() {
           </div>
         )}
       </div>
-      <button className="th-fab" onClick={() => setModal("close")} aria-label="일 매출 마감 입력">일 매출 마감</button>
+      )}
+      {!hasQuery && <button className="th-fab" onClick={() => setModal("close")} aria-label="일 매출 마감 입력">일 매출 마감</button>}
+      {/* 홈 카드·인건비·식자재·지출 드릴다운: 기간·분류 필터를 맨 위에 먼저 보여 준다. */}
+      {hasQuery && (
+        <div className="th-lqbar" role="status" aria-label="적용된 필터">
+          <b>적용된 필터</b>
+          <span className="th-lqtip">기간 {period} · {from === to ? from : `${from} — ${to}`}</span>
+          <span className="th-lqtip">유형 {filter}</span>
+          {category && <span className="th-lqtip">분류 {category}<button type="button" aria-label="분류 필터 해제" onClick={() => setCategory("")}>×</button></span>}
+          <button type="button" className="th-btn sm" onClick={clearQuery}>필터 해제</button>
+        </div>
+      )}
 
+      {/* 드릴다운(dd)으로 들어오면 필터 바 바로 아래에 장부 목록을 먼저, 요약 KPI 는 그 아래에 둔다. */}
+      <div className={hasQuery ? "th-ldwrap dd" : "th-ldwrap"}>
       <div className="th-grid c4">
         <Kpi label="조회 매출" badge={pos ? <span className="th-tag">POS 원본 반영</span> : undefined} value={view.sales.toLocaleString("ko-KR")} unit="원" sub={pos ? `${pos.count.toLocaleString("ko-KR")}건 · ${pos.label} POS 월별종합` : `${sum.salesCount}건`} />
         <Kpi label="매입·지출" value={(sum.food + sum.otherExpense + sum.labor).toLocaleString("ko-KR")} unit="원" sub={`식자재 원가율 ${sum.costRate}%`} />
@@ -88,16 +123,16 @@ function Ledger() {
         <Kpi label="정산 예정액" value={pending.toLocaleString("ko-KR")} unit="원" sub="오늘 이후 입금 예정 배달앱 정산" />
       </div>
 
-      <div className="th-card">
+      <div className="th-card" id="th-ledger-list">
         <div className="th-cardhead">
           <div><h2>돈 들어온 것·나간 것</h2><div className="th-muted th-small">{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""}</div></div>
           <div className="th-actions">
             <Seg value={filter} options={FILTER_OPTIONS} onChange={setFilter} />
-            <Seg value={period} options={PERIODS} onChange={setPeriod} />
+            <Seg value={period} options={PERIODS} onChange={pickPeriod} />
           </div>
         </div>
         {shown.length === 0 ? (
-          <Empty>{from} — {to} 기간에 기록이 없습니다. 영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다.<div style={{ marginTop: 10 }}><button type="button" className="th-btn pri sm" onClick={openPhotoSheet}>사진 촬영</button></div></Empty>
+          <Empty>{from} — {to} 기간{category ? ` · ${category}` : ""}에 기록이 없습니다.{category ? <div style={{ marginTop: 8 }}><button type="button" className="th-btn sm" onClick={() => setCategory("")}>분류 필터 해제</button></div> : null} 영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다.<div style={{ marginTop: 10 }}><button type="button" className="th-btn pri sm" onClick={openPhotoSheet}>사진 촬영</button></div></Empty>
         ) : (
           <>
           <div className="th-mcards">
@@ -108,9 +143,9 @@ function Ledger() {
                   <div className="l2">{t.date.slice(5).replace("-", ".")} {t.time} · {storeName(t.storeId)}{noteOf(t) ? ` · ${noteOf(t)}` : ""}</div>
                   {t.fee ? <div className="l2">수수료 {t.fee.toLocaleString("ko-KR")}원{t.feeEstimated ? " 추정" : ""}</div> : null}
                 </div>
-                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b>{canDeleteTx
+                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b><div className="acts"><button className="th-btn sm ghost" data-edit="1" onClick={() => setEditing(t)}>수정</button>{canDeleteTx
                   ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
-                  : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div>
+                  : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div></div>
               </div>
             ))}
           </div>
@@ -127,9 +162,9 @@ function Ledger() {
                     <td className="th-muted">{noteOf(t)}{t.items?.length ? ` · 품목 ${t.items.length}개` : ""}</td>
                     <td className="num th-strong">{t.amount.toLocaleString("ko-KR")}</td>
                     <td className="num th-muted">{t.fee ? `${t.fee.toLocaleString("ko-KR")}${t.feeEstimated ? " 추정" : ""}` : ""}</td>
-                    <td className="num">{canDeleteTx
+                    <td className="num"><div className="th-rowacts"><button className="th-btn sm ghost" data-edit="1" onClick={() => setEditing(t)}>수정</button>{canDeleteTx
                       ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
-                      : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</td>
+                      : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div></td>
                   </tr>
                 ))}
               </tbody>
@@ -140,12 +175,14 @@ function Ledger() {
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{pos ? `${pos.label} POS 실매출은 위 「조회 매출」에 반영 · 아래 목록은 일별 장부 기록입니다 · ` : ""}{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
         {!canDeleteTx && <p className="th-small th-muted" style={{ marginTop: 6 }}>직원 계정은 기존 장부 기록을 삭제할 수 없습니다(입력·금액 수정은 가능). 삭제는 매니저·대표에게 요청해 주세요.</p>}
       </div>
+      </div>
 
       {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "tx-purchase", "menusale"]} />}
       {modal === "bank" && <ImportWizard onClose={() => setModal(null)} only={["tx-expense", "tx-purchase"]} initialSource="은행 거래내역(지출)" title="은행 CSV·엑셀 등록" />}
       {modal === "purchase" && <ImportWizard onClose={() => setModal(null)} only={["tx-purchase"]} />}
       {modal === "close" && <DailyClose onClose={() => setModal(null)} initDate={/^\d{4}-\d{2}-\d{2}$/.test(qs.get("close") ?? "") ? qs.get("close")! : undefined} initStore={STORES.find((x) => x.id === qs.get("store"))?.id} />}
       {modal === "add" && <AddTx onClose={() => setModal(null)} initType="매입" />}
+      {editing && <TxEdit key={editing.id} tx={editing} onClose={() => setEditing(null)} />}
       {modal === "receipt" && <Receipt onClose={() => setModal(null)} />}
       {modal === "paste" && <PasteTx onClose={() => setModal(null)} />}
       {modal === "batches" && <Batches onClose={() => setModal(null)} />}
@@ -396,6 +433,58 @@ function AddTx({ onClose, initType = "매출" }: { onClose: () => void; initType
         <Field label="메모" wide><input className="th-input" value={f.memo} onChange={(e) => set({ memo: e.target.value })} /></Field>
       </div>
       <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}><button className="th-btn pri" onClick={submit}>등록</button></div>
+    </Modal>
+  );
+}
+
+/** 장부 한 줄 수정 — 날짜 · 구분(매출/지출) · 채널/분류 · 금액 · 거래처 · 메모를 고쳐 저장한다. 서버가 수정 전·후 요약을 감사 로그에 남긴다. */
+function TxEdit({ tx, onClose }: { tx: Tx; onClose: () => void }) {
+  const th = useTh();
+  const [saving, setSaving] = useState(false);
+  const [f, setF] = useState(() => ({
+    date: tx.date,
+    type: tx.type as Tx["type"],
+    channel: (tx.channel ?? "홀") as Channel,
+    category: tx.type === "매출" ? "기타" : (tx.category || "기타"),
+    amount: Math.abs(tx.amount),
+    vendor: tx.vendor ?? "",
+    memo: tx.memo ?? "",
+  }));
+  const set = (p: Partial<typeof f>) => setF((v) => ({ ...v, ...p }));
+  const sales = f.type === "매출";
+  const input: TxEditInput = { date: f.date, type: f.type, channel: sales ? f.channel : undefined, category: sales ? undefined : f.category, amount: f.amount, vendor: f.vendor, memo: f.memo };
+  const invalid = validateTxEdit(input);
+  const next = invalid ? null : applyTxEdit(tx, input);
+  const changed = !!next && isChanged(tx, next);
+  // POS 일별 자동 동기화로 들어온 매출은 다시 동기화할 때 덮어써질 수 있다.
+  const posAuto = tx.id.startsWith("posdaily-") || tx.id.startsWith("firstpos-") || /FirstPOS|포스 연동/.test(tx.memo ?? "");
+  const cats = EXP_CATS.includes(f.category) ? EXP_CATS : [f.category, ...EXP_CATS];
+  async function submit() {
+    if (saving || invalid || !changed) return;
+    setSaving(true);
+    const ok = await th.updateTx(tx.id, input);
+    setSaving(false);
+    if (ok) { th.toast("거래를 수정했습니다. 수정 전·후 내용은 감사 로그에 남습니다."); onClose(); }
+  }
+  return (
+    <Modal title="거래 수정" onClose={onClose}>
+      <p className="th-small th-muted" style={{ margin: "0 0 10px" }}>{storeName(tx.storeId)} · {tx.date.slice(5).replace("-", ".")} 기록을 고칩니다. 수정 전·후 내용은 감사 로그(설정 → 장부 수정·삭제 이력)에 남습니다.</p>
+      {posAuto && <p className="th-banner" style={{ marginBottom: 10 }}>POS 자동 동기화로 들어온 매출입니다. 고쳐도 다음 동기화 때 원본 값으로 덮어써질 수 있습니다.</p>}
+      <div className="th-form">
+        <Field label="거래일"><input className="th-input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+        <Field label="구분"><select value={f.type} onChange={(e) => set({ type: e.target.value as Tx["type"] })}>{TX_EDIT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        {sales
+          ? <Field label="채널"><select value={f.channel} onChange={(e) => set({ channel: e.target.value as Channel })}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+          : <Field label="분류"><select value={f.category} onChange={(e) => set({ category: e.target.value })}>{cats.map((c) => <option key={c}>{c}</option>)}</select></Field>}
+        <Field label="금액(원, 부가세 포함)"><WonInput className="th-input" value={f.amount} onValueChange={(amount) => set({ amount })} /></Field>
+        <Field label="거래처"><input className="th-input" value={f.vendor} onChange={(e) => set({ vendor: e.target.value })} /></Field>
+        <Field label="메모" wide><input className="th-input" value={f.memo} onChange={(e) => set({ memo: e.target.value })} /></Field>
+      </div>
+      {invalid && <p className="th-small th-neg" style={{ margin: "8px 0 0" }}>{invalid}</p>}
+      {!invalid && next && changed && <div className="th-txdiff"><span>전 {tx.type === "매출" ? tx.channel ?? "홀" : tx.category} {tx.date.slice(5)} {tx.amount.toLocaleString("ko-KR")}원{tx.vendor ? ` · ${tx.vendor}` : ""}</span><span>후 {next.type === "매출" ? next.channel ?? "홀" : next.category} {next.date.slice(5)} {next.amount.toLocaleString("ko-KR")}원{next.vendor ? ` · ${next.vendor}` : ""}</span></div>}
+      {!invalid && next && !changed && <p className="th-small th-muted" style={{ margin: "8px 0 0" }}>바뀐 내용이 없습니다.</p>}
+      <p className="th-small th-muted" style={{ margin: "8px 0 0" }}>수수료·정산·품목·증빙처럼 여기 없는 칸은 그대로 둡니다.</p>
+      <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}><button className="th-btn" onClick={onClose}>취소</button><button className="th-btn pri" disabled={saving || !!invalid || !changed} onClick={submit}>{saving ? "저장 중…" : "수정 저장"}</button></div>
     </Modal>
   );
 }

@@ -12,6 +12,7 @@ import { InstallApp } from "./InstallApp";
 import { HeaderTools } from "./HeaderTools";
 import { MENU_ICON, MobileMenuSheet, MobileTabBar } from "./MobileNav";
 import { PhotoSheetHost } from "./PhotoSheet";
+import { StorePicker } from "./StorePicker";
 import { UnhoHubChip } from "./UnhoHubChip";
 
 /**
@@ -85,17 +86,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/tablehub" className="th-mbrand" aria-label="테이블허브 홈">테이블허브</Link>
           {/* 대표(마스터)에게만: 운호컴퍼니 운영 플랫폼(/hub)으로 돌아가는 칩. 다른 역할에는 그리지 않는다. */}
           <UnhoHubChip role={th.role} />
-          <div className="th-seg" role="tablist" aria-label="매장 선택">
-            {th.ready && tabs.canSwitch && (
-              <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{tabs.allLabel}</button>
-            )}
-            {th.ready && myStores.length > 1 && myStores.map((s) => (
-              <button key={s.id} className={th.scope === s.id ? "on" : ""} onClick={() => th.setScope(s.id)}><i className={`th-sdot sc-${s.id}`} />{s.name}</button>
-            ))}
-            {th.ready && myStores.length === 1 && (
-              <span className="th-onestore" style={{ padding: "6px 12px", borderRadius: 8, background: "var(--card)", color: "var(--ink)", fontWeight: 600, fontSize: 13 }}><i className={`th-sdot sc-${myStores[0].id}`} />{myStores[0].name}</span>
-            )}
-          </div>
+          {/* 상단 매장 선택: 가로 스크롤 칩 대신 검색 가능한 컴팩트 드롭다운(모바일은 바텀시트). */}
+          {th.ready && <StorePicker myStores={myStores} canSwitch={tabs.canSwitch} allLabel={tabs.allLabel} scope={th.scope} onSelect={th.setScope} />}
           <div className="who">
             {th.today && <span className="th-date">{th.today.replace(/-/g, ".")}</span>}
             <button type="button" className="th-icon th-mmenubtn" onClick={() => setMenuOpen(true)} aria-label="전체 메뉴" title="전체 메뉴">{MENU_ICON}</button>
