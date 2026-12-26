@@ -117,7 +117,7 @@ export default function Pnl() {
       </div>
 
       <div className="th-card">
-        <div className="th-cardhead"><h2>월 고정비</h2><span className="th-muted th-small">일·주 화면에는 일할 계산해 반영합니다</span></div>
+        <div className="th-cardhead"><h2>월 고정비</h2><span className="th-muted th-small">일·주 화면에는 하루치로 나눠 반영합니다</span></div>
         <div className="th-form" style={{ marginBottom: 12 }}>
           <Field label="매장"><StoreSelect value={f.storeId} onChange={(storeId) => setF({ ...f, storeId })} /></Field>
           <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{["임대료", "관리비", "리스·렌탈", "보험", "통신", "기타"].map((c) => <option key={c}>{c}</option>)}</select></Field>

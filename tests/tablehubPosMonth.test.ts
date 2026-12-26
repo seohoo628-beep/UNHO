@@ -195,8 +195,8 @@ test("소스: 대시보드에 POS 연간·월별 요약 카드가 붙고, 월별
   assert.ok(page.includes("<PosMonthSummaryCard />"));
   const card = readFileSync(new URL("../src/tablehub/components/PosMonthSummaryCard.tsx", import.meta.url), "utf8");
   for (const key of [
-    "POS 연간·월별 요약 (원본)", "일별 장부와 별도 · 합산 안 함", "확인 {board.gapCount}건", "/tablehub/analysis?tab=posmonth",
-    "posMonthBoard", "전월 대비", "연간 누적 실매출", "객단가", "영업 ", "월별 POS 엑셀 올리기 →", "th-pmbars",
+    "이번 달 마감", "POS 원본", "일별 장부와 별도 · 합산 안 함", "확인 {board.gapCount}건", "/tablehub/analysis?tab=posmonth",
+    "posMonthBoard", "전월 대비", "연간 누적 실매출", "객단가", "영업 ", "이번 달 마감 올리기 →", "th-pmbars",
   ]) assert.ok(card.includes(key), key);
   const analysis = readFileSync(new URL("../src/app/tablehub/analysis/page.tsx", import.meta.url), "utf8");
   assert.ok(analysis.includes("initialAnalysisTab")); // ?tab=posmonth → 월별 종합(POS) 탭
@@ -374,7 +374,7 @@ test("소스: 대시보드 월·년 KPI 는 POS 원본 우선 + 라벨, POS 카�
   // POS 모드에서 tx 매출에 POS 를 더하는 코드가 없어야 한다
   assert.ok(!page.includes("sum.sales + pos"));
   const card = readFileSync(new URL("../src/tablehub/components/PosMonthSummaryCard.tsx", import.meta.url), "utf8");
-  for (const key of ["export function PosMonthStrip", "POS 월별 종합", "th-posmonth-strip", "월별 종합(POS) →"]) assert.ok(card.includes(key), key);
+  for (const key of ["export function PosMonthStrip", "이번 달 마감", "th-posmonth-strip", "이번 달 마감 →"]) assert.ok(card.includes(key), key);
   const ledger = readFileSync(new URL("../src/app/tablehub/ledger/page.tsx", import.meta.url), "utf8");
   for (const key of ["<PosMonthStrip />", "POS 원본 반영", "posPeriodTotals", "withPosSales", "아래 목록은 일별 장부 기록입니다"]) assert.ok(ledger.includes(key), key);
   assert.ok(ledger.indexOf("<PosMonthStrip />") < ledger.indexOf("<ReceiptHero"), "매입·매출 상단(히어로 위)에 붙는다");

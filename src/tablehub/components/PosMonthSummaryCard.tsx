@@ -1,6 +1,7 @@
 "use client";
 
-// 대시보드 POS 연간·월별 요약 카드 — FirstPOS 월별종합(posmonth) 원본을 자동으로 요약한다.
+// 대시보드 「이번 달 마감」 요약 카드 — FirstPOS 월별종합(posmonth) 원본을 자동으로 요약한다.
+// (posmonth 는 내부 기록 종류 이름이고, 화면에는 사장님 말로 「이번 달 마감」이라고 쓴다.)
 // 일별 장부(tx)와는 따로 보여 주며 합산하지 않는다. posmonth 가 없으면 한 줄 안내만 남긴다.
 import Link from "next/link";
 import { useState } from "react";
@@ -20,8 +21,8 @@ export function PosMonthSummaryCard() {
   if (records.length === 0) {
     return (
       <Link className="th-card th-posmonth-link" href="/tablehub/analysis?tab=posmonth">
-        <span className="th-strong">월별 POS 엑셀 올리기 →</span>
-        <span className="th-muted th-small">FirstPOS 「매출관리 → 월별종합」 엑셀을 올리면 POS 연간·당월 매출이 여기에 자동으로 나타납니다.</span>
+        <span className="th-strong">이번 달 마감 올리기 →</span>
+        <span className="th-muted th-small">FirstPOS 「매출관리 → 월별종합」 엑셀을 올리면 POS 기준 이번 달·올해 매출이 여기에 자동으로 나타납니다.</span>
       </Link>
     );
   }
@@ -37,7 +38,7 @@ export function PosMonthSummaryCard() {
     <div className="th-card th-posmonth">
       <div className="th-cardhead">
         <div>
-          <h2>POS 연간·월별 요약 (원본) <span className="th-tag">FirstPOS 월별종합</span></h2>
+          <h2>이번 달 마감 <span className="th-tag">POS 원본</span></h2>
           <div className="th-muted th-small">일별 장부와 별도 · 합산 안 함 · 엑셀 업로드·API 수신 시 자동 반영</div>
         </div>
         <div className="th-actions">
@@ -47,7 +48,7 @@ export function PosMonthSummaryCard() {
               {[...new Set([board.year, ...board.years])].sort().reverse().map((y) => <option key={y} value={y}>{y}년</option>)}
             </select>
           )}
-          <Link className="th-btn sm" href="/tablehub/analysis?tab=posmonth">월별 종합(POS) →</Link>
+          <Link className="th-btn sm" href="/tablehub/analysis?tab=posmonth">이번 달 마감 →</Link>
         </div>
       </div>
 
@@ -73,7 +74,7 @@ export function PosMonthSummaryCard() {
         </div>
       </div>
 
-      <Link className="th-pmchart" href="/tablehub/analysis?tab=posmonth" aria-label={`${board.year}년 POS 월별 실매출 — 월별 종합(POS) 열기`}>
+      <Link className="th-pmchart" href="/tablehub/analysis?tab=posmonth" aria-label={`${board.year}년 POS 월별 실매출 — 이번 달 마감 열기`}>
         <div className="th-pmbars" role="img" aria-label={`${board.year}년 POS 월별 실매출 막대`}>
           {rows.map((r, i) => (
             <div
@@ -89,34 +90,34 @@ export function PosMonthSummaryCard() {
         </div>
       </Link>
       <div className="th-small th-muted th-pmfoot">
-        <span>{board.gapCount > 0 ? `${gapMonthsText} 결제합계가 실매출과 ${won(gapTotal)}원 다릅니다 · 주황 점은 확인이 필요한 달` : "막대를 누르면 「월별 종합(POS)」 탭이 열립니다"}</span>
+        <span>{board.gapCount > 0 ? `${gapMonthsText} 결제합계가 실매출과 ${won(gapTotal)}원 다릅니다 · 주황 점은 확인이 필요한 달` : "막대를 누르면 「이번 달 마감」 탭이 열립니다"}</span>
       </div>
     </div>
   );
 }
 
-/** 매입·매출 탭 상단 한 줄 요약 — POS 월별 종합 원본으로 바로 연결한다(일별 장부 목록과 별도 · 합산 안 함). */
+/** 매입·매출 탭 상단 한 줄 요약 — 「이번 달 마감」(posmonth) 원본으로 바로 연결한다(일별 장부 목록과 별도 · 합산 안 함). */
 export function PosMonthStrip() {
   const th = useTh();
   const records = th.of<PosMonth>("posmonth");
   if (records.length === 0) {
     return (
       <Link className="th-card th-posmonth-link" href="/tablehub/analysis?tab=posmonth">
-        <span className="th-strong">POS 월별 종합 · 월별 POS 엑셀 올리기 →</span>
-        <span className="th-muted th-small">FirstPOS 「매출관리 → 월별종합」 엑셀을 올리면 POS 연간·당월 매출이 대시보드와 여기에 자동으로 나타납니다.</span>
+        <span className="th-strong">이번 달 마감 · POS 엑셀 올리기 →</span>
+        <span className="th-muted th-small">FirstPOS 「매출관리 → 월별종합」 엑셀을 올리면 POS 기준 이번 달·올해 매출이 대시보드와 여기에 자동으로 나타납니다.</span>
       </Link>
     );
   }
   const board = posMonthBoard(records, th.today);
   const { totals, latest } = board;
   return (
-    <Link className="th-card th-posmonth-strip" href="/tablehub/analysis?tab=posmonth" aria-label="POS 월별 종합 원본 열기">
-      <span className="th-strong th-pmstriplbl">POS 월별 종합 <span className="th-tag">원본</span></span>
+    <Link className="th-card th-posmonth-strip" href="/tablehub/analysis?tab=posmonth" aria-label="이번 달 마감 열기">
+      <span className="th-strong th-pmstriplbl">이번 달 마감 <span className="th-tag">POS 원본</span></span>
       <span className="th-pmstripv">
         <span>{board.year}년 <b>{won(totals.net)}원</b></span>
         {latest && <span> · {monthOf(latest.month)} <b>{won(latest.net)}원</b>{board.mom != null && <em className={board.mom >= 0 ? "th-pos" : "th-neg"}> {board.mom >= 0 ? "▲ +" : "▼ "}{board.mom}%</em>}</span>}
       </span>
-      <span className="th-btn sm">월별 종합(POS) →</span>
+      <span className="th-btn sm">이번 달 마감 →</span>
     </Link>
   );
 }

@@ -3,6 +3,13 @@ import type { PosMonth, StoreId, Tx } from "./types";
 
 export type AnalysisTab = "요일·시간대" | "월별 종합(POS)" | "메뉴별 판매량" | "현금 시재";
 export const ANALYSIS_TABS: readonly AnalysisTab[] = ["요일·시간대", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"];
+// 화면에 보여 주는 탭 이름(사장님 말). 내부 값(ANALYSIS_POS_TAB 등)과 주소(?tab=posmonth)는 그대로 두고 표시만 바꾼다.
+export const ANALYSIS_TAB_LABEL: Record<AnalysisTab, string> = {
+  "요일·시간대": "요일·시간대",
+  "월별 종합(POS)": "이번 달 마감",
+  "메뉴별 판매량": "메뉴별 판매량",
+  "현금 시재": "현금 시재",
+};
 export const ANALYSIS_DEFAULT_TAB: AnalysisTab = "요일·시간대";
 export const ANALYSIS_POS_TAB: AnalysisTab = "월별 종합(POS)";
 export const ANALYSIS_MENU_TAB: AnalysisTab = "메뉴별 판매량";

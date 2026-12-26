@@ -69,7 +69,7 @@ export const PosExcelImport = forwardRef<PosExcelImportHandle, { onDone?: (r: Po
           const records = buildPosMonthRecords(uploadStore, months);
           const ok = await th.save(records);
           if (!ok) return;
-          th.toast(`${storeName(uploadStore)} ${months.length}개월 월별 종합 매출을 저장했습니다.`);
+          th.toast(`${storeName(uploadStore)} ${months.length}개월 이번 달 마감 자료를 저장했습니다.`);
           setPending(null);
           onDone?.({ kind: "monthly", storeId: uploadStore, year: months[months.length - 1].month.slice(0, 4), months: months.length, net: pending.result.parsed.totals.net });
         } else if (pending.result.kind === "daily") {
@@ -128,7 +128,7 @@ export const PosExcelImport = forwardRef<PosExcelImportHandle, { onDone?: (r: Po
             )}
             <p className="th-small th-muted" style={{ marginTop: 10 }}>
               같은 달의 월별 종합 기록이 있으면 이 엑셀 값으로 덮어씁니다. <b>일별 매출 기록(tx)은 바뀌지 않으며</b> 합산하지도 않습니다.
-              저장하면 「{POSMONTH_SOURCE_LABEL}」 월별 종합(POS) 탭으로 이동합니다.
+              저장하면 「{POSMONTH_SOURCE_LABEL}」 이번 달 마감 탭으로 이동합니다.
             </p>
             <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}>
               <button className="th-btn" onClick={() => setPending(null)}>취소</button>
@@ -169,7 +169,7 @@ export const PosExcelImport = forwardRef<PosExcelImportHandle, { onDone?: (r: Po
               </p>
             )}
             <p className="th-small th-muted" style={{ marginTop: 10 }}>
-              저장하면 일별 매출이 <b>요일·시간대</b> 탭에 바로 반영됩니다. 월별 종합(posmonth) 기록은 바뀌지 않습니다.
+              저장하면 일별 매출이 <b>요일·시간대</b> 탭에 바로 반영됩니다. 이번 달 마감(posmonth) 기록은 바뀌지 않습니다.
             </p>
             <div className="th-actions" style={{ marginTop: 14, justifyContent: "flex-end" }}>
               <button className="th-btn" onClick={() => setPending(null)}>취소</button>

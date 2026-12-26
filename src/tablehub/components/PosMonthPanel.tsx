@@ -74,7 +74,7 @@ export function PosMonthPanel() {
       {!filled.length ? (
         <div className="th-card">
           <Empty>
-            아직 POS 월별 종합 매출이 없습니다.<br />
+            아직 이번 달 마감 자료가 없습니다.<br />
             위 <b>POS 엑셀 올리기</b>로 FirstPOS <b>매출관리 → 월별종합</b> 엑셀을 올리면 1~12월 표와 인사이트를 보여 드립니다.<br />
             <span className="th-small">일별 장부(매출 기록)와는 따로 보관해 중복 합산되지 않습니다.</span>
           </Empty>
@@ -91,7 +91,7 @@ export function PosMonthPanel() {
           <div className="th-card" style={{ marginTop: 14 }}>
             <div className="th-cardhead">
               <div>
-                <h2>월별 종합 매출 <span className="th-tag">{POSMONTH_SOURCE_LABEL}</span></h2>
+                <h2>이번 달 마감 <span className="th-tag">{POSMONTH_SOURCE_LABEL}</span></h2>
                 <div className="th-muted th-small">{year}년 · 일별 장부와 별도로 저장한 POS 원본입니다(합산하지 않음)</div>
               </div>
             </div>
@@ -218,7 +218,7 @@ export function PosMonthPanel() {
               {overlaps.length > 0 && (
                 <>
                   <p className="th-small th-muted" style={{ margin: "10px 0 6px" }}>
-                    아래 달은 일별 매출 기록(tx)이 이미 있습니다. POS 월별 종합은 이 표에 더하지 않습니다.
+                    아래 달은 일별 매출 기록(tx)이 이미 있습니다. 이번 달 마감(POS) 자료는 이 표에 더하지 않습니다.
                   </p>
                   <div className="th-tablewrap">
                     <table>

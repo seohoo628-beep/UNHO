@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV as ALL_NAV } from "../lib/nav";
@@ -10,6 +10,8 @@ import { ROLE_LABEL, type CheckItem } from "../lib/types";
 import { thLogout } from "../server/actions";
 import { InstallApp } from "./InstallApp";
 import { HeaderTools } from "./HeaderTools";
+import { MENU_ICON, MobileMenuSheet, MobileTabBar } from "./MobileNav";
+import { PhotoSheetHost } from "./PhotoSheet";
 
 /**
  * 옆으로 밀리는 줄(매장 탭·하단 메뉴 등)에 「더 있음」 흐림을 표시하고, 선택된 항목을 가운데로 가져온다.
@@ -17,12 +19,11 @@ import { HeaderTools } from "./HeaderTools";
  */
 function useScrollHints(key: string) {
   useEffect(() => {
-    const SEL = ".th-seg, .th-mnav";
+    const SEL = ".th-seg";
     const mark = (el: HTMLElement) => {
       const max = el.scrollWidth - el.clientWidth;
       const v = (max > 2 && el.scrollLeft > 2 ? "l" : "") + (max > 2 && el.scrollLeft < max - 2 ? "r" : "");
-      const t = el.classList.contains("th-mnav") ? el.parentElement : el;
-      if (t && t.dataset.more !== v) t.dataset.more = v;
+      if (el.dataset.more !== v) el.dataset.more = v;
     };
     const center = (el: HTMLElement) => {
       const a = el.querySelector<HTMLElement>("a.on, button.on");
@@ -32,7 +33,7 @@ function useScrollHints(key: string) {
       el.scrollLeft += ar.left - pr.left - (pr.width - ar.width) / 2;
     };
     const all = () => document.querySelectorAll<HTMLElement>(SEL).forEach(mark);
-    const id = requestAnimationFrame(() => { document.querySelectorAll<HTMLElement>(".th-mnav, .th-top .th-seg").forEach(center); all(); });
+    const id = requestAnimationFrame(() => { document.querySelectorAll<HTMLElement>(".th-top .th-seg").forEach(center); all(); });
     const onScroll = (e: Event) => { const el = e.target; if (el instanceof HTMLElement && el.matches(SEL)) mark(el); };
     document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", all);
@@ -56,6 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // 상단 매장 바: 마스터(플랫폼 대표)만 전체 매장 + 4개 매장 전환. 그 외 계정은 배정된 매장만 보인다.
   const tabs = storeTabs(th.role, th.stores);
   const myStores = STORES.filter((s) => tabs.stores.includes(s.id));
+  const [menuOpen, setMenuOpen] = useState(false);
   useScrollHints(`${path}|${th.ready}|${th.stores.join()}|${th.scope}`);
   return (
     <div className="th-shell">
@@ -79,6 +81,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="th-main">
         <InstallApp />
         <header className="th-top">
+          <Link href="/tablehub" className="th-mbrand" aria-label="테이블허브 홈">테이블허브</Link>
           <div className="th-seg" role="tablist" aria-label="매장 선택">
             {th.ready && tabs.canSwitch && (
               <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{tabs.allLabel}</button>
@@ -92,6 +95,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="who">
             {th.today && <span className="th-date">{th.today.replace(/-/g, ".")}</span>}
+            <button type="button" className="th-icon th-mmenubtn" onClick={() => setMenuOpen(true)} aria-label="전체 메뉴" title="전체 메뉴">{MENU_ICON}</button>
             <HeaderTools />
             {th.ready && (th.mode === "live"
               ? <><Link href="/tablehub/join" className="th-tag dark" title="내 계정·비밀번호 변경">{ROLE_LABEL[th.role]} · {th.userName}</Link>{th.member && <button className="th-btn sm ghost" onClick={async () => { await thLogout(); location.href = "/tablehub/join"; }}>로그아웃</button>}</>
@@ -116,11 +120,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             : (th.ready ? children : <div className="th-empty">불러오는 중입니다…</div>)}
         </main>
       </div>
-      <div className="th-mnavw">
-        <nav className="th-mnav" aria-label="메뉴">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>{n.short ?? n.label}</Link>)}
-        </nav>
-      </div>
+      <MobileTabBar />
+      <MobileMenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <PhotoSheetHost />
     </div>
   );
 }
