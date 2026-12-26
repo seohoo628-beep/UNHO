@@ -2815,19 +2815,32 @@ table.tbl tbody tr:hover td {
     padding-bottom: env(safe-area-inset-bottom, 0);
     box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.08);
   }
-  .tabbar a {
+  /* 탭(a)과 '더보기' 버튼을 같은 모양으로 — 버튼은 브라우저 기본 회색 상자 대신 탭과 같은 글자·아이콘 크기 */
+  .tabbar a,
+  .tabbar button {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
     padding: 8px 2px 7px;
+    font-family: inherit;
     font-size: 10.5px;
     font-weight: 600;
+    line-height: 1.55;
     color: var(--ink-2);
     position: relative;
+    white-space: nowrap;
   }
-  .tabbar a .ico {
+  .tabbar button {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar a .ico,
+  .tabbar button .ico {
     font-size: 20px;
     line-height: 1;
   }
@@ -2842,7 +2855,8 @@ table.tbl tbody tr:hover td {
   .tabbar.dense button .ico {
     font-size: 18px;
   }
-  .tabbar a.on {
+  .tabbar a.on,
+  .tabbar button.on {
     color: var(--accent);
   }
   .tabbar a .tabbadge {
@@ -2865,6 +2879,18 @@ table.tbl tbody tr:hover td {
   /* 하단 탭바에 가리지 않도록 본문 여백 */
   .main {
     padding-bottom: 78px;
+  }
+}
+/* 좁은 폰(320~359px)에서도 6칸 라벨(테이블허브)이 한 줄에 들어가게 */
+@media (max-width: 359px) {
+  .tabbar a,
+  .tabbar button {
+    font-size: 9.5px;
+    letter-spacing: -0.03em;
+  }
+  .tabbar a .ico,
+  .tabbar button .ico {
+    font-size: 18px;
   }
 }
 
