@@ -1652,3 +1652,44 @@
   .th-dlv-bar { align-items:center; }
   .th-mm-row .nums { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   2026-12-26 베타 마감 — 프랜차이즈 지점 초대 링크 · 초대 수락 화면
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* 본사 준비 안내: 지점 초대 카드가 들어가도록 한 줄 전체를 쓴다 */
+.th-hqgrid { grid-template-columns:minmax(0,1fr); }
+.th-hqinv { padding:14px; }
+.th-binv { margin-top:2px; }
+.th-binv-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px; margin-bottom:10px; }
+.th-binv-head b { font-size:14.5px; font-weight:800; letter-spacing:-.02em; color:#161C1A; }
+.th-binv-form { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:end; }
+.th-binv-form .th-seg { width:100%; }
+.th-binv-form .th-seg button { flex:1; }
+.th-binv-err { margin:10px 0 0; }
+.th-binv-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.th-binv .th-btn.pri { background:#0F766E; border-color:#0F766E; color:#fff; font-weight:800; }
+.th-binv-created { margin-top:12px; padding:12px; border:1px solid #B9DAD3; border-radius:12px; background:#F3FAF8; }
+.th-binv-created .hd { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.th-binv-created .hd b { font-size:13px; font-weight:800; color:#12574F; }
+.th-binv-url { display:block; padding:9px 10px; border:1px solid #D7E7E3; border-radius:9px; background:#fff; color:#161C1A; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; line-height:1.5; word-break:break-all; user-select:all; }
+.th-binv-created .ft { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.th-binv-created .ft > span { flex:1; min-width:180px; }
+.th-binv-list { margin-top:14px; padding-top:12px; border-top:1px dashed #D7E7E3; }
+.th-binv-listhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.th-binv-listhead b { font-size:12.5px; font-weight:800; color:#28312E; }
+.th-binv-row { align-items:flex-start; flex-wrap:wrap; gap:8px; }
+.th-binv-row .th-muted { margin-top:2px; }
+
+/* 지점 초대 수락 화면 (/tablehub/join?invite=...) */
+.th-invmeta { display:flex; flex-wrap:wrap; gap:6px; }
+.th-invjoin .th-btn.pri { background:#0F766E; border-color:#0F766E; color:#fff; font-weight:800; }
+
+@media (max-width: 640px) {
+  .th-binv-form { grid-template-columns:1fr 1fr; }
+  .th-binv-form .th-field[style] { grid-column:1 / -1; }
+  .th-binv-actions .th-btn { width:100%; }
+  .th-binv-created .ft .th-btn { width:100%; }
+  .th-invjoin .th-actions { flex-direction:column; align-items:stretch; }
+  .th-invjoin .th-btn.pri { width:100%; }
+}

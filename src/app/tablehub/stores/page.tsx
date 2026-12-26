@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useTh } from "@th/lib/store";
 import { PageHead } from "@th/components/ui";
 import { BizCertOnboarding } from "@th/components/BizCertOnboarding";
+import { BranchInviteCard } from "@th/components/BranchInviteCard";
 import { ACCOUNT_TYPE_GUIDE, type AccountType } from "@th/lib/bizcert";
 import { STORES } from "@th/lib/stores";
 import type { StoreId, StoreSettings } from "@th/lib/types";
@@ -111,13 +112,10 @@ export default function StoresPage() {
                 <Link className="th-btn sm" href="/tablehub/pnl">지점 손익 비교</Link>
               </div>
             </div>
-            <div className="th-hqcard">
-              <b>2. 지점 초대 준비</b>
-              <p>지점 점주가 자기 사업자등록증으로 매장을 등록한 뒤 본사 계정에서 지점을 연결하면 이 대시보드에 합쳐집니다.</p>
-              <div className="th-actions">
-                <span className="th-tag warn">지점 초대 링크 발급 준비 중</span>
-                <button type="button" className="th-btn sm ghost" disabled title="지점 초대 링크·연결은 다음 단계로 준비 중입니다.">초대 링크 준비 중</button>
-              </div>
+            <div className="th-hqcard th-hqinv">
+              <b>2. 지점 초대 링크</b>
+              <p>지점명과 권한(매니저·직원)을 골라 1회용 초대 링크를 만듭니다. 링크로 들어온 사람은 그 지점 매장 하나에만 연결되고 다른 지점 데이터는 볼 수 없습니다.</p>
+              {hqStoreId && <BranchInviteCard hqStoreId={hqStoreId} brandName={hqName} />}
             </div>
           </div>
           <button type="button" className="th-btn pri" onClick={() => router.push("/tablehub")}>본사 홈으로 이동</button>

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useTh } from "@th/lib/store";
 import { Field, Modal, readFileDataUrl, shrinkImage } from "@th/components/ui";
 import {
-  ACCOUNT_TYPE_GUIDE, BIZ_CERT_LABELS, DEMO_BIZ_CERT, EMPTY_BIZ_CERT, bizCertProblems, expensePresetOf, fieldsFromSettings,
+  ACCOUNT_TYPE_GUIDE, BIZ_CERT_LABELS, DEMO_BIZ_CERT, EMPTY_BIZ_CERT, bizCertProblems, bizVerifyBadge, expensePresetOf, fieldsFromSettings,
   formatBizNo, normalizeAccountType, settingsPatchFromFields, verifyBizStatus,
   type AccountType, type BizCertFieldKey, type BizCertFields, type BizCertRead, type BizStatusResult,
 } from "@th/lib/bizcert";
@@ -118,7 +118,7 @@ export function BizCertOnboarding({ mode, accountType, storeId, onClose, onDone 
       const r = await thReadBizCert(url);
       setBusy(false);
       if (!r.ok) {
-        setNotice(`자동으로 읽지 못했습니다: ${r.error} 아래에서 직접 입력해 주세요.`);
+        setNotice(r.error.includes("직접 입력") ? r.error : `자동으로 읽지 못했습니다: ${r.error} 아래에서 직접 입력해 주세요.`);
         return;
       }
       applyRead(r.data);
@@ -184,7 +184,7 @@ export function BizCertOnboarding({ mode, accountType, storeId, onClose, onDone 
   }
 
   const un = (key: BizCertFieldKey) => (unsure.includes(key) ? " th-unsure" : "");
-  const verifyBadge = bizStatus?.status === "unconfigured" ? "미연동" : bizStatus?.status === "invalid" ? "확인 필요" : "미연동";
+  const verifyBadge = bizVerifyBadge(bizStatus);
   const submitLabel = saving ? "등록 중…" : mode === "profile" ? "매장 정보 저장" : type === "franchise_hq" ? "본사 등록 완료" : "3초 매장 등록 완료";
 
   return (
@@ -200,6 +200,9 @@ export function BizCertOnboarding({ mode, accountType, storeId, onClose, onDone 
             <span>{notice}</span>
             <button type="button" className="th-btn sm" onClick={fillDemo}>예시 값 채우기</button>
           </div>
+        )}
+        {th.mode === "live" && !th.ai && (
+          <p className="th-banner th-bc-note">AI 키가 설정되지 않아 자동 인식을 쓸 수 없습니다. 사업자등록증을 보면서 아래에 직접 입력해 주세요.</p>
         )}
 
         <div className={`th-bc-drop${busy ? " busy" : ""}`}>

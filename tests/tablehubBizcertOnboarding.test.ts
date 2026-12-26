@@ -179,9 +179,12 @@ test("영수증 변동 계산: 고정비가 있어도 실제 지출을 넣으면
 
 test("소스: 가입 유형 선택 · 사업자등록증 온보딩 · 시작 카드 · 순익 토스트가 실제 화면에 연결돼 있다", () => {
   const stores = src("../src/app/tablehub/stores/page.tsx");
-  for (const k of ["매장 점주용", "프랜차이즈 본사용", "/tablehub/report", "/tablehub/pnl", "지점 초대 준비", "지점 초대 링크 발급 준비 중", "BizCertOnboarding", "franchise_hq", "store_owner"]) assert.ok(stores.includes(k), k);
+  for (const k of ["매장 점주용", "프랜차이즈 본사용", "/tablehub/report", "/tablehub/pnl", "지점 초대 준비", "지점 초대 링크", "BranchInviteCard", "BizCertOnboarding", "franchise_hq", "store_owner"]) assert.ok(stores.includes(k), k);
+  assert.equal(stores.includes("지점 초대 링크 발급 준비 중"), false); // 이제 실제 지점 초대 링크 카드로 대체
   const bc = src("../src/tablehub/components/BizCertOnboarding.tsx");
-  for (const k of ["thReadBizCert", "직접 입력해 주세요", "verifyBizStatus", "expenseCategories", "accountType", "brandName", "브랜드명", "국세청 사업자 상태 검증", "미연동"]) assert.ok(bc.includes(k), k);
+  for (const k of ["thReadBizCert", "직접 입력해 주세요", "verifyBizStatus", "bizVerifyBadge", "expenseCategories", "accountType", "brandName", "브랜드명", "국세청 사업자 상태 검증"]) assert.ok(bc.includes(k), k);
+  const bizcert = src("../src/tablehub/lib/bizcert.ts");
+  for (const k of ["미연동 · 수동 확인", "bizVerifyBadge"]) assert.ok(bizcert.includes(k), k);
   const actions = src("../src/tablehub/server/actions.ts");
   for (const k of ["thReadBizCert", "thCreateStore", "accountType", "brandName", "customStore", "onboardedAt", "이미 등록된 사업자등록번호입니다"]) assert.ok(actions.includes(k), k);
   const start = src("../src/tablehub/components/EmptyStoreStartCard.tsx");

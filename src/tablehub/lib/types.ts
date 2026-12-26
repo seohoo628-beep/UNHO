@@ -25,7 +25,7 @@ export type Kind =
   | "staff" | "shift" | "attendance" | "qrcard"
   | "checkTemplate" | "checkItem"
   | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly"
-  | "compliance" | "menucost" | "dlvsettle";
+  | "compliance" | "menucost" | "dlvsettle" | "invite";
 
 export interface Base {
   id: string;
@@ -236,6 +236,8 @@ export interface StoreSettings extends Base {
   onboardedAt?: string; // 사업자등록증 확인을 마친 시각(ISO)
   accountType?: AccountType; // 가입 유형: 매장 점주용 · 프랜차이즈 본사용
   brandName?: string; // 프랜차이즈 본사 계정의 브랜드명
+  parentStoreId?: StoreId; // 프랜차이즈 지점 초대를 수락해 만든 매장의 본사 매장 id
+  branchInviteId?: string; // 지점 매장을 만든 초대 기록 id(감사·추적용)
 }
 
 /** 일 마감 때 센 금고 현금. expected = 준비금 + 그날 현금 매출, diff = counted − expected. */

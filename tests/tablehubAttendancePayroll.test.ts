@@ -218,12 +218,14 @@ test("권한 가드: 직원(staff)은 본인 근태만, 고정 QR 발급·재발
   assert.equal(isOwnAttendance({ staffId: "user-member-a", staffName: "김직원" }, { memberId: "member-a", name: "김직원" }), true);
 
   const actions = src("../src/tablehub/server/actions.ts");
-  assert.ok(actions.includes("isOwnAttendance(r as Attendance, w)")); // 직원 역할 부트스트랩에서 타 직원 근태 제외
+  const tenant = src("../src/tablehub/lib/tenant.ts");
+  assert.ok(actions.includes("visibleRecordsFor(")); // 직원 역할 부트스트랩은 공용 격리 필터를 거친다
+  assert.ok(tenant.includes("isOwnAttendance(r as Attendance, { memberId: viewer.memberId, name: viewer.name ?? \"\" })")); // 직원 역할 부트스트랩에서 타 직원 근태 제외
   // 고정 QR 발급·재발급은 canOf(role).staff 가드
   const cardFns = actions.slice(actions.indexOf("export async function thQrCard"), actions.indexOf("export interface PunchInput"));
   assert.equal((cardFns.match(/if \(!canOf\(w\.role\)\.staff\) throw/g) ?? []).length, 2);
-  assert.ok(actions.includes("SYSTEM_KINDS = [\"member\", \"photo\", \"push\", \"notice\", \"poskey\", \"audit\", \"qrcard\"]")); // 화면 저장으로 못 만든다
-  assert.ok(src("../src/tablehub/server/db.ts").includes("photo,member,push,notice,poskey,audit,qrcard")); // 토큰은 화면으로 내보내지 않는다
+  assert.ok(tenant.includes('SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey", "audit", "qrcard", "invite"]')); // 화면 저장으로 못 만든다
+  assert.ok(src("../src/tablehub/server/db.ts").includes("photo,member,push,notice,poskey,audit,qrcard,invite")); // 토큰은 화면으로 내보내지 않는다
   // 급여 합산 탭·고정 QR 카드 섹션은 매니저 이상에게만 그려진다
   assert.ok(src("../src/app/tablehub/attendance/page.tsx").includes("th.can.staff ? [\"출퇴근 기록\", \"주휴·급여 집계\", \"근무표\"] : [\"출퇴근 기록\"]"));
   assert.ok(src("../src/app/tablehub/attendance/qr/page.tsx").includes("{th.can.staff ? ("));
