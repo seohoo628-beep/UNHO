@@ -4,7 +4,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { STORE_IDS } from "../lib/stores";
 import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
 import { normalizePosMonths } from "../lib/posMonth";
-import { normalizePosSyncDaily, normalizePosSyncMenu, posSyncMenuPrefix } from "../lib/posSync";
+import { normalizePosSyncDaily, normalizePosSyncHourly, normalizePosSyncMenu, posSyncMenuPrefix } from "../lib/posSync";
 import { matchSyncToken } from "../lib/posSyncAuth";
 import { toRow } from "./db";
 import type { StoreId } from "../lib/types";
@@ -135,4 +135,18 @@ export async function receivePosSyncMenu(storeId: StoreId, list: unknown[]): Pro
   }
   await touchPosKey(storeId, { count: n.menus.length, vendor: "firstpos", errors: n.errors });
   return { saved: n.menus.length, failed: n.errors.length, errors: n.errors };
+}
+
+/** POS 시간대별 매출(FirstPOS 자동 동기화 mode: hourly → poshourly) 수신. 날짜·시간마다 id 가 고정이라 다시 보내면 그 시간대를 덮어쓴다. */
+export async function receivePosSyncHourly(storeId: StoreId, list: unknown[]): Promise<{ saved: number; failed: number; errors: string[] }> {
+  const n = normalizePosSyncHourly(storeId, list);
+  if (!n.rows.length) return { saved: 0, failed: n.errors.length, errors: n.errors };
+  const svc = createSupabaseServiceClient();
+  const rows = n.rows.map((r) => toRow(r, "FirstPOS 자동연동"));
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await svc.from("th_records").upsert(rows.slice(i, i + 500), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  await touchPosKey(storeId, { count: n.rows.length, vendor: "firstpos", errors: n.errors });
+  return { saved: n.rows.length, failed: n.errors.length, errors: n.errors };
 }

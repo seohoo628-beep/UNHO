@@ -41,7 +41,7 @@ test("새 매장 판별(hasStoreData): 장부(tx)·이번 달 마감(posmonth) �
 });
 
 test("사장님 언어: 탭 표시 이름은 「이번 달 마감」, 내부 탭 값·주소는 그대로다", () => {
-  assert.deepEqual([...ANALYSIS_TABS], ["요일·시간대", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"]);
+  assert.deepEqual([...ANALYSIS_TABS], ["요일·시간대", "시간대별", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"]);
   assert.equal(ANALYSIS_TAB_LABEL["월별 종합(POS)"], "이번 달 마감");
   assert.equal(ANALYSIS_TAB_LABEL["요일·시간대"], "요일·시간대");
   const page = src("../src/app/tablehub/analysis/page.tsx");

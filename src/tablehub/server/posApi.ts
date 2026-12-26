@@ -1,7 +1,7 @@
 // POS 수신 API 공통 처리(서버 전용). /tablehub/api/pos 와 /tablehub/api/pos/sync 가 함께 쓴다.
 import { NextResponse } from "next/server";
 import { POS_SYNC_MAX, posSyncRequestOf, posSyncStoreAllowed, adaptPosMonthSyncList } from "../lib/posSync";
-import { receivePosMonthly, receivePosSyncDaily, receivePosSyncMenu } from "./pos";
+import { receivePosMonthly, receivePosSyncDaily, receivePosSyncHourly, receivePosSyncMenu } from "./pos";
 import type { StoreId } from "../lib/types";
 
 export const posJson = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -14,7 +14,7 @@ export function posTokenOf(req: Request): string {
 }
 
 /**
- * mode(daily·monthly·menu)가 있는 자동 동기화 본문을 처리한다.
+ * mode(daily·monthly·menu·hourly)가 있는 자동 동기화 본문을 처리한다.
  * storeId 는 토큰으로 이미 확정된 매장 — 본문에 다른 매장을 적으면 403 으로 거절한다(최소 권한).
  */
 export async function handlePosSyncBody(storeId: StoreId, body: unknown, via: "env" | "poskey"): Promise<NextResponse> {
@@ -34,6 +34,10 @@ export async function handlePosSyncBody(storeId: StoreId, body: unknown, via: "e
     if (p.mode === "monthly") {
       const r = await receivePosMonthly(storeId, adaptPosMonthSyncList(p.list), { vendor: "firstpos" });
       return posJson({ ok: r.saved > 0 || !r.errors.length, mode: p.mode, store: storeId, via, saved: r.saved, failed: r.errors.length, errors: r.errors }, r.errors.length && !r.saved ? 400 : 200);
+    }
+    if (p.mode === "hourly") {
+      const r = await receivePosSyncHourly(storeId, p.list);
+      return posJson({ ok: r.saved > 0 || !r.errors.length, mode: p.mode, store: storeId, via, ...r }, r.errors.length && !r.saved ? 400 : 200);
     }
     const r = await receivePosSyncMenu(storeId, p.list);
     return posJson({ ok: r.saved > 0 || !r.errors.length, mode: p.mode, store: storeId, via, ...r }, r.errors.length && !r.saved ? 400 : 200);

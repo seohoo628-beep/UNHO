@@ -740,6 +740,43 @@
 }
 
 
+/* 매출 분석 → 시간대별 탭: FirstPOS 시간대별 매출(poshourly) — 00~23시 막대 · 피크타임 Top 3 · 인력 배치 참고 */
+.th-hourly-filter { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; padding:12px 16px; margin-bottom:14px; }
+.th-hourly-period { font-variant-numeric:tabular-nums; }
+.th-hourly .th-hbars.hours > div { grid-template-columns:44px 1fr auto 46px; }
+.th-hourly .th-hbars .zero b { color:var(--sub); font-weight:400; }
+.th-hourly .th-hbars .zero .track i { width:0 !important; }
+.th-hourly .th-hourbars { margin-top:4px; }
+.th-hourly .th-cardhead { margin-bottom:6px; }
+.th-peaklist { list-style:none; margin:0; padding:0; }
+.th-peakrow { display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-top:1px solid var(--hair); }
+.th-peakrow:first-child { border-top:0; padding-top:2px; }
+.th-peakrow .no { flex:none; width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:12px; font-weight:700; background:var(--soft); color:var(--sub); font-variant-numeric:tabular-nums; }
+.th-peakrow .no.top { background:var(--accent); color:var(--accent-ink); }
+.th-peakrow .body { flex:1; min-width:0; }
+.th-peakrow .line { display:flex; align-items:baseline; gap:6px 8px; flex-wrap:wrap; }
+.th-peakrow .hr { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.th-peakrow .rg { font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+.th-peakrow .amt { margin-left:auto; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.th-peakrow .share { width:46px; text-align:right; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+.th-peakrow .bar { height:7px; border-radius:99px; background:var(--soft); overflow:hidden; margin-top:6px; }
+.th-peakrow .bar i { display:block; height:100%; border-radius:99px; background:var(--bar2); }
+.th-peakrow.r1 .bar i { background:var(--accent); }
+.th-peakrow .sub { margin-top:4px; }
+.th-staffhints { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.th-staffhint { display:flex; flex-direction:column; gap:3px; padding:10px 12px; border-radius:11px; background:var(--soft); }
+.th-staffhint .t { font-size:12px; font-weight:700; color:var(--accent); }
+.th-staffhint .b { font-size:13px; line-height:1.55; }
+.th-staffhint.k-peak { background:var(--ban-bg); }
+.th-hourly-empty .th-empty { line-height:1.7; }
+@media (max-width:640px) {
+  .th-hourly-filter { padding:12px; }
+  .th-hourly-filter .th-menufilter-g { flex-wrap:wrap; }
+  .th-hourly .th-hbars.hours > div { grid-template-columns:40px 1fr auto 40px; gap:8px; font-size:12.5px; }
+  .th-hourly .th-hbars b { font-size:12.5px; }
+}
+
+
 /* ═══════════════════════════════════════════════════════════════════════
    2026-12-26 모바일 UI 리디자인
    · 하단 4탭(홈·장부·매출분석·매장/직원) + 가운데 원형 「사진 촬영(+)」 버튼

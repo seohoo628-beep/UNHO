@@ -4,7 +4,7 @@
 
 매장/사무실 PC(한국 IP)에서만 asp.firstpos.co.kr 에 접속되므로 이 PC에서 돌린다.
   · 계정·비밀번호·토큰은 이 폴더의 `.env` 에서만 읽는다(코드·저장소에 적지 않는다).
-  · 엑셀을 읽어 daily(일별) · monthly(월별 종합) · menu(메뉴별 판매) 모드로 나눠 보낸다.
+  · 엑셀을 읽어 daily(일별) · monthly(월별 종합) · menu(메뉴별 판매) · hourly(시간대별 매출) 모드로 나눠 보낸다.
   · 같은 파일·같은 날을 다시 보내도 서버가 덮어쓰므로 중복이 생기지 않는다.
 
 쓰는 법
@@ -36,7 +36,7 @@ LOG_DIR = ROOT / "logs"
 STATE_FILE = ROOT / "state.json"
 SYNC_PATH = "/tablehub/api/pos/sync"
 
-CHUNK = {"daily": 180, "monthly": 24, "menu": 500}  # 한 요청에 보내는 기록 수(서버 상한: 500 / 36 / 3000)
+CHUNK = {"daily": 180, "monthly": 24, "menu": 500, "hourly": 500}  # 한 요청에 보내는 기록 수(서버 상한: 500 / 36 / 3000 / 2000)
 
 
 # ── 설정(.env) ──────────────────────────────────────────────
@@ -405,14 +405,103 @@ def parse_menu(grid, default_date: str) -> list[dict] | None:
     return None
 
 
+# ── 시간대별 매출 (mode: hourly) ─────────────────────────────
+# FirstPOS 당일매출상세현황(000183 · /sale/sale/day_detail010.do)의 영수증별 시각, 또는
+# 모바일 시간대별 매출(mob_sale_time010.do) 표를 0~23시 합계로 묶는다.
+
+HOURLY_SPEC = [
+    ("date", ["일자", "날짜", "거래일", "매출일자", "매출일"]),
+    ("hour", ["시간대", "시간", "시각", "시간별", "타임"]),
+    ("grossSales", ["총매출"]),
+    ("netSales", ["실매출", "매출액", "매출합계", "매출", "합계"]),
+    ("discount", ["총할인", "할인"]),
+    ("count", ["영수건수", "건수", "수량"]),
+]
+
+
+def _hour_of(v) -> int | None:
+    """'18' · '18시' · '18:32' · '1832' · '오후 6시' → 0~23. 못 읽으면 None."""
+    if v is None or v == "" or isinstance(v, bool):
+        return None
+    s = str(v).strip()
+    if not s:
+        return None
+    m = re.match(r"^(오전|오후)?\s*(\d{1,2})\s*(?:[:시]|$)", s)
+    if m:
+        h = int(m.group(2))
+        if m.group(1) == "오후" and h < 12:
+            h += 12
+        if m.group(1) == "오전" and h == 12:
+            h = 0
+        return h if 0 <= h <= 23 else None
+    if re.fullmatch(r"\d{3,4}(\.0)?", s):
+        h = int(float(s)) // 100
+        return h if 0 <= h <= 23 else None
+    return None
+
+
+def _has_hour_label(labels: list[str]) -> bool:
+    for l in labels:
+        if l and ("시간" in l or l in ("시각", "시", "타임", "hour", "hourly")):
+            return True
+    return False
+
+
+def parse_hourly(grid, default_date: str, base_year: int | None) -> list[dict] | None:
+    """시간대별 매출 엑셀(시간대·매출액·건수 …) → [{date, hour, netSales, count}] 시간대 합계."""
+    for r in range(min(15, len(grid))):
+        labels = labels_of(grid, r)
+        if not _has_hour_label(labels):
+            continue
+        cols = map_cols(labels, HOURLY_SPEC)
+        if "hour" not in cols or ("netSales" not in cols and "grossSales" not in cols):
+            continue
+        merged: dict[tuple[str, int], dict] = {}
+        for row in grid[r + 1:]:
+            if not row or not any(str(c or "").strip() for c in row):
+                continue
+            first = next((str(c).strip() for c in row if str(c or "").strip()), "")
+            if TOTAL_RE.match(first):
+                continue
+            hour = _hour_of(cell(row, cols.get("hour")))
+            if hour is None:
+                continue
+            date = parse_date(cell(row, cols.get("date")), base_year) or default_date
+            net = hwon(cell(row, cols.get("netSales")))
+            disc = hwon(cell(row, cols.get("discount")))
+            gross = hwon(cell(row, cols.get("grossSales")))
+            if net <= 0 and gross > 0:
+                net = gross - disc
+            cnt = hwon(cell(row, cols.get("count")))
+            if net <= 0 and cnt <= 0:
+                continue
+            key = (date, hour)
+            cur = merged.get(key)
+            if cur is None:
+                cur = {"date": date, "hour": hour, "netSales": 0, "count": 0}
+                merged[key] = cur
+            cur["netSales"] += net
+            cur["count"] += cnt
+            if gross > 0:
+                cur["grossSales"] = cur.get("grossSales", 0) + gross
+            if disc:
+                cur["discount"] = cur.get("discount", 0) + disc
+        if merged:
+            return [merged[k] for k in sorted(merged)]
+    return None
+
+
 def reports_of(grid, default_date: str, base_year: int | None) -> list[tuple[str, list[dict]]]:
-    """표 머리글을 보고 월별 → 메뉴별 → 일별 순으로 판별한다."""
+    """표 머리글을 보고 월별 → 메뉴별 → 시간대별 → 일별 순으로 판별한다."""
     monthly = parse_monthly(grid)
     if monthly:
         return [("monthly", monthly)]
     menu = parse_menu(grid, default_date)
     if menu:
         return [("menu", menu)]
+    hourly = parse_hourly(grid, default_date, base_year)
+    if hourly:
+        return [("hourly", hourly)]
     daily = parse_daily(grid, base_year)
     if daily:
         return [("daily", daily)]
@@ -545,6 +634,7 @@ MENU_CODE_MAP = {
     "daily": "000199",    # 매출관리 > 매출현황 > 일자별 (/sale/day/day_jump010.do)
     "monthly": "000213",  # 매출관리 > 매출현황 > 월별 (/sale/month/month_jump010.do)
     "menu": "000029",     # 매출관리 > 매출현황 > 상품별 (/sale/sale/prod010.do)
+    "hourly": "000183",   # 매출관리 > 매출현황 > 당일매출상세현황 (/sale/sale/day_detail010.do) — 영수증별 시각
 }
 
 
@@ -704,13 +794,16 @@ def browser_download(log: Logger) -> list[Path]:
 
 
 
-def _read_ibsheet_rows(fr, log: Logger, mode: str = "") -> list[dict]:
+def _read_ibsheet_rows(fr, log: Logger, mode: str = "", d_from_ov: str = "", d_to_ov: str = "") -> list[dict]:
     """FirstPOS IBSheet(mySheet1)에서 조회 후 행 배열을 JSON으로 직접 추출한다."""
-    if mode == "menu":
+    if mode in ("menu", "daily", "hourly"):
         try:
-            days_back = int(env("FIRSTPOS_MENU_DAYS_BACK", "7") or "7")
-            d_from = (dt.date.today() - dt.timedelta(days=max(0, days_back))).isoformat()
-            d_to = dt.date.today().isoformat()
+            if d_from_ov and d_to_ov:
+                d_from, d_to = d_from_ov, d_to_ov
+            else:
+                days_back = int(env("FIRSTPOS_MENU_DAYS_BACK", "7") or "7") if mode == "menu" else (0 if mode == "hourly" else 29)
+                d_from = (dt.date.today() - dt.timedelta(days=max(0, days_back))).isoformat()
+                d_to = dt.date.today().isoformat()
             fr.evaluate(f"""() => {{
               const d1 = document.getElementById('date1_1');
               const d2 = document.getElementById('date1_2');
@@ -719,9 +812,9 @@ def _read_ibsheet_rows(fr, log: Logger, mode: str = "") -> list[dict]:
               const ps = document.getElementById('page_size');
               if (ps && ps.options.length > 0) ps.selectedIndex = ps.options.length - 1;
             }}""")
-            log(f"  [menu] 조회 기간 설정: {d_from} ~ {d_to} (조회수 최대)")
+            log(f"  [{mode}] 조회 기간 설정: {d_from} ~ {d_to}")
         except Exception as e:
-            log(f"  [menu] 기간 설정 경고: {e}")
+            log(f"  [{mode}] 기간 설정 경고: {e}")
     try:
         if fr.evaluate("typeof fnSearch === 'function'"):
             fr.evaluate("fnSearch()")
@@ -899,8 +992,135 @@ def _convert_ibsheet_menu(rows: list[dict]) -> list[dict]:
     return out
 
 
+# ── 시간대별 매출 (mode: hourly) — IBSheet · 모바일 표 ───────────
+
+HOURLY_TIME_KEYS = ("SALE_TIME", "SALE_TM", "APPR_TIME", "APPR_TM", "PAY_TIME", "SALE_HM", "SALE_HH", "TIME")
+HOURLY_DATE_KEYS = ("SALE_DATE", "SALE_DT", "BUSI_DATE", "STD_DATE", "SALE_YMD")
+HOURLY_NET_KEYS = ("DCM_SALE_AMT", "NET_SALE_AMT", "SALE_AMT", "TOT_SALE_AMT")
+HOURLY_CNT_KEYS = ("TOT_SALE_CNT", "SALE_CNT", "CNT", "COUNT")
+_MOBILE_HOURLY_URL = "https://asp.firstpos.co.kr/mobile/sale/mob_sale_time010.do"
+_NUM_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
+
+
+def _convert_ibsheet_hourly(rows: list[dict], default_date: str = "") -> list[dict]:
+    """FirstPOS 당일매출상세현황(000183)의 영수증별 행 → 날짜·시간대(0~23시) 매출 합계."""
+    agg: dict[tuple[str, int], dict] = {}
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        date = ""
+        for k in HOURLY_DATE_KEYS:
+            date = _norm_date(r.get(k))
+            if date:
+                break
+        date = date or default_date
+        if not date:
+            continue
+        hour = None
+        for k in HOURLY_TIME_KEYS:
+            hour = _hour_of(r.get(k))
+            if hour is not None:
+                break
+        if hour is None:
+            continue
+        net = 0
+        for k in HOURLY_NET_KEYS:
+            if k in r and str(r.get(k) or "").strip() != "":
+                net = _to_int(r.get(k))
+                break
+        cnt = 0
+        for k in HOURLY_CNT_KEYS:
+            if k in r and str(r.get(k) or "").strip() != "":
+                cnt = _to_int(r.get(k))
+                break
+        if cnt <= 0 and net > 0:
+            cnt = 1  # 영수증 한 줄 = 1건
+        if net <= 0 and cnt <= 0:
+            continue
+        disc = _to_int(r.get("TOT_DC_AMT"))
+        gross = _to_int(r.get("TOT_SALE_AMT")) or (net + disc if net else 0)
+        key = (date, hour)
+        cur = agg.get(key)
+        if cur is None:
+            cur = {"date": date, "hour": hour, "netSales": 0, "grossSales": 0, "discount": 0, "count": 0}
+            agg[key] = cur
+        cur["netSales"] += net
+        cur["grossSales"] += gross
+        cur["discount"] += disc
+        cur["count"] += cnt
+    return [agg[k] for k in sorted(agg) if agg[k]["netSales"] > 0 or agg[k]["count"] > 0]
+
+
+def _hourly_from_table_rows(rows: list[list[str]], date: str) -> list[dict]:
+    """모바일 시간대별 매출 표(행별 셀 문자열) → hourly 레코드. 첫 칸이 시각인 줄만 읽는다."""
+    out: list[dict] = []
+    seen: set[int] = set()
+    for cells in rows:
+        if not cells:
+            continue
+        hour = _hour_of(cells[0])
+        if hour is None or hour in seen:
+            continue
+        nums = []
+        for c in cells[1:]:
+            m = _NUM_RE.search(str(c or ""))
+            if m:
+                try:
+                    nums.append(int(round(float(m.group(0).replace(",", "")))))
+                except ValueError:
+                    pass
+        if not nums:
+            continue
+        seen.add(hour)
+        amount = max(nums)
+        others = [n for n in nums if n != amount]
+        cnt = others[0] if others else 0
+        out.append({"date": date, "hour": hour, "netSales": amount, "count": cnt})
+    return out
+
+
+def _read_mobile_hourly(page, log: Logger, date: str) -> list[dict]:
+    """000183 IBSheet 를 못 읽을 때 모바일 시간대별 매출(mob_sale_time010.do) 표를 읽는다."""
+    url = _clean_url(env("FIRSTPOS_HOURLY_URL")) or _MOBILE_HOURLY_URL
+    js = """() => {
+      const out = [];
+      for (const t of document.querySelectorAll('table')) {
+        const rows = [];
+        for (const tr of t.querySelectorAll('tr')) {
+          const cells = [...tr.querySelectorAll('th,td')].map(td => (td.innerText || '').trim().replace(/\\s+/g, ' '));
+          if (cells.some(c => c)) rows.push(cells);
+        }
+        if (rows.length) out.push(rows);
+      }
+      return out;
+    }"""
+    try:
+        log(f"  [hourly] 모바일 시간대별 매출 페이지 시도: {url}")
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(2500)
+        best: list[dict] = []
+        for fr in page.frames:
+            try:
+                tables = fr.evaluate(js) or []
+            except Exception:
+                continue
+            for rows in tables:
+                recs = _hourly_from_table_rows(rows, date)
+                if len(recs) > len(best):
+                    best = recs
+        if best:
+            log(f"  [hourly] 모바일 표에서 {len(best)}개 시간대 추출")
+        else:
+            log("  [hourly] 모바일 표에서 시간대별 숫자를 찾지 못했습니다")
+            _save_diag(page, "hourly", log)
+        return best
+    except Exception as e:
+        log(f"  [hourly] 모바일 페이지 오류: {e}")
+        return []
+
+
 def browser_sync_direct(token: str, store: str, log: Logger) -> tuple[int, int]:
-    """IBSheet mySheet1에서 일별·월별 매출을 직접 읽어 테이블허브 API로 전송한다."""
+    """IBSheet mySheet1에서 일별·월별·메뉴별·시간대별 매출을 직접 읽어 테이블허브 API로 전송한다."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -922,6 +1142,7 @@ def browser_sync_direct(token: str, store: str, log: Logger) -> tuple[int, int]:
                 ("daily", "000199", "day_total010"),
                 ("monthly", "000213", "month_total010"),
                 ("menu", "000029", "prod011"),
+                ("hourly", "000183", "day_detail010"),
             ]:
                 try:
                     if page.url != home_url:
@@ -944,13 +1165,47 @@ def browser_sync_direct(token: str, store: str, log: Logger) -> tuple[int, int]:
                         fail_cnt += 1
                         continue
                     page.wait_for_timeout(1500)
-                    rows = _read_ibsheet_rows(fr, log, mode)
-                    if mode == "daily":
+                    records: list[dict] = []
+                    rows: list[dict] = []
+                    if mode == "hourly":
+                        # 000183 당일매출상세현황은 하루 단위 → 최근 N일을 하루씩 조회해 시간대(0~23)로 묶는다.
+                        # 날짜 입력이 먹지 않아 같은 날만 반복돼도 (날짜·시간) 키로 한 번만 더한 것이 남는다.
+                        days_total = int(env("FIRSTPOS_HOURLY_DAYS_BACK", "14") or "14")
+                        today_d = dt.date.today()
+                        seen_keys: set[tuple[str, int]] = set()
+                        for i in range(max(0, days_total)):
+                            day = (today_d - dt.timedelta(days=i)).isoformat()
+                            chunk_rows = _read_ibsheet_rows(fr, log, mode, day, day)
+                            rows.extend(chunk_rows)
+                            for rec in _convert_ibsheet_hourly(chunk_rows, default_date=day):
+                                k = (rec["date"], rec["hour"])
+                                if k not in seen_keys:
+                                    seen_keys.add(k)
+                                    records.append(rec)
+                            page.wait_for_timeout(400)
+                        if not records:
+                            records = _read_mobile_hourly(page, log, today_d.isoformat())
+                        records.sort(key=lambda r: (r["date"], r["hour"]))
+                    elif mode == "daily":
+                        # FirstPOS 일자별(000199)은 date_period1=31 제한이 있어 30일씩 3구간(총 90일) 백필
+                        days_total = int(env("FIRSTPOS_DAILY_DAYS_BACK", "90") or "90")
+                        today_d = dt.date.today()
+                        all_rows: list[dict] = []
+                        end_d = today_d
+                        while (today_d - end_d).days < days_total:
+                            start_d = max(today_d - dt.timedelta(days=days_total - 1), end_d - dt.timedelta(days=29))
+                            chunk_rows = _read_ibsheet_rows(fr, log, mode, start_d.isoformat(), end_d.isoformat())
+                            all_rows.extend(chunk_rows)
+                            page.wait_for_timeout(800)
+                            end_d = start_d - dt.timedelta(days=1)
+                        rows = all_rows
                         records = _convert_ibsheet_daily(rows)
-                    elif mode == "monthly":
-                        records = _convert_ibsheet_monthly(rows)
                     else:
-                        records = _convert_ibsheet_menu(rows)
+                        rows = _read_ibsheet_rows(fr, log, mode)
+                        if mode == "monthly":
+                            records = _convert_ibsheet_monthly(rows)
+                        else:
+                            records = _convert_ibsheet_menu(rows)
                     if not records:
                         cols_seen = sorted({k for r in rows[:5] for k in r.keys()})
                         log(f"  [{mode}] 변환된 유효 행이 0건 (추출행={len(rows)}, 컬럼={cols_seen})")

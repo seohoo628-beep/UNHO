@@ -10,9 +10,10 @@ import { cashOff } from "@th/lib/close";
 import { cashSummary, hourlySales, weekdaySales } from "@th/lib/insight";
 import { PosMonthPanel } from "@th/components/PosMonthPanel";
 import { MenuSalesPanel } from "@th/components/MenuSalesPanel";
+import { HourlySalesPanel } from "@th/components/HourlySalesPanel";
 import { PosExcelImport, type PosExcelImportHandle, type PosImported } from "@th/components/PosExcelImport";
 import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, ANALYSIS_TAB_LABEL, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
-import type { CashCount, PosMonth, Tx } from "@th/lib/types";
+import type { CashCount, PosHourly, PosMonth, Tx } from "@th/lib/types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const RANGES = [{ v: "28", l: "최근 4주" }, { v: "56", l: "최근 8주" }, { v: "84", l: "최근 12주" }] as const;
@@ -29,6 +30,8 @@ export default function Analysis() {
   const posMonths = th.all<PosMonth>("posmonth");
   const stores = STORES.filter((s) => th.storeIds.includes(s.id));
   const ids = stores.map((s) => s.id);
+  // FirstPOS 시간대별 매출(poshourly)이 있으면 「요일·시간대」의 빈 시각 안내 대신 「시간대별」 탭으로 보내 준다.
+  const hasPosHourly = th.all<PosHourly>("poshourly").some((r) => ids.includes(r.storeId));
   // posmonth 는 있는데 기간 안 일별 매출(tx) 날이 5일 미만이면 「요일·시간대」 평균이 비어 있다(sparseDaily).
   const posState = analysisPosState({ posMonths, txs, storeIds: ids, from, to });
   // 첫 진입 기본 탭: ?tab= 쿼리가 있으면 그 탭, 없으면 sparseDaily 일 때 「월별 종합(POS)」.
@@ -83,6 +86,21 @@ export default function Analysis() {
         <Seg value={tab} options={TAB_OPTIONS} onChange={setTab} />
         <PosExcelImport ref={excelRef} onDone={handleImported} />
       </div>
+
+      {tab === "시간대별" && (
+        <>
+          <div className="th-card" style={{ marginBottom: 12, padding: "12px 16px" }}>
+            <div className="th-row" style={{ border: 0, padding: 0 }}>
+              <div className="grow">
+                <span className="th-strong">시간대별 매출 자동 수신</span>
+                <div className="th-muted th-small">퍼스트포스 PC 예약 작업(<code>scripts/firstpos-sync</code>)이 당일매출상세현황(000183)의 영수 시각을 시간대별로 묶어 보내면 00~23시 막대와 피크타임이 자동으로 채워집니다.</div>
+              </div>
+              <Link href="/tablehub/settings?tab=pos" className="th-btn sm">연동 설정·주소</Link>
+            </div>
+          </div>
+          <HourlySalesPanel />
+        </>
+      )}
 
       {tab === "월별 종합(POS)" && (
         <>
@@ -165,7 +183,9 @@ export default function Analysis() {
             <div className="th-card">
               <div className="th-cardhead"><div><h2>시간대별 매출</h2><div className="th-muted th-small">시각이 적힌 매출만 집계 · 전체 매출의 {hs.coverage}%</div></div></div>
               {!hs.hours.length ? (
-                <div className="th-empty">시각이 적힌 매출이 없습니다.<br />포스 연동이나 파일 가져오기로 들어온 매출에는 시각이 붙습니다. <Link href="/tablehub/settings?tab=pos" className="th-strong">포스 연동</Link></div>
+                <div className="th-empty">시각이 적힌 매출이 없습니다.<br />포스 연동이나 파일 가져오기로 들어온 매출에는 시각이 붙습니다. <Link href="/tablehub/settings?tab=pos" className="th-strong">포스 연동</Link>
+                  {hasPosHourly && <div style={{ marginTop: 10 }}><button type="button" className="th-btn sm pri" onClick={() => setTab("시간대별")}>FirstPOS 시간대별 매출 보기 →</button></div>}
+                </div>
               ) : (
                 <>
                   <div className="th-hbars hours">

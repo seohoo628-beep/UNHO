@@ -21,7 +21,7 @@ export type Kind =
   | "reservation" | "table"
   | "staff" | "shift" | "attendance"
   | "checkTemplate" | "checkItem"
-  | "content" | "review" | "settings" | "cashcount" | "posmonth";
+  | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly";
 
 export interface Base {
   id: string;
@@ -210,9 +210,24 @@ export interface PosMonth extends Base {
   channel: { hall: number; takeout: number; delivery: number };
 }
 
+/** POS 시간대별 매출(FirstPOS '시간대별 매출' · 000183 당일매출상세현황). 날짜·시간(0~23시)마다 한 줄. 일별 매출(tx)·월별 종합(posmonth)과 섞지 않는다. */
+export interface PosHourly extends Base {
+  kind: "poshourly";
+  date: string; // YYYY-MM-DD
+  hour: number; // 0~23
+  net: number; // 그 시간대 실매출(원)
+  count: number; // 영수건수
+  gross?: number; // 총매출(할인 전)
+  discount?: number; // 할인
+  card?: number; // 카드
+  cash?: number; // 현금
+  other?: number; // 기타 결제
+  source?: "firstpos";
+}
+
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
-  | CashCount | PosMonth | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
+  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | CheckTemplate | CheckItem | Content | Review | StoreSettings;
 
 export type Mode = "demo" | "live";
 // master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.
