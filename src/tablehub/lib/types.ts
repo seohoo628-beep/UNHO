@@ -25,7 +25,8 @@ export type Kind =
   | "staff" | "shift" | "attendance" | "qrcard"
   | "checkTemplate" | "checkItem"
   | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly"
-  | "compliance" | "menucost" | "dlvsettle" | "invite";
+  | "compliance" | "menucost" | "dlvsettle" | "invite"
+  | "alimtalk";
 
 export interface Base {
   id: string;
@@ -321,10 +322,25 @@ export interface DeliverySettlement extends Base {
   sample?: boolean; // 예시(샘플) 데이터 — 실제 정산표 아님
 }
 
+// ── 아침 카톡 알림톡 브리핑 설정(매장별 1건, id = alimtalk-<매장>) ─────────────
+/** 알림톡을 받을 사람. label 은 표시용(대표·매니저 등), phone 은 숫자만 남긴 번호. */
+export interface AlimtalkContact { label: string; phone: string }
+/** 브리핑에 넣을 항목 토글. */
+export interface AlimtalkItems { salesNet: boolean; compliance: boolean; weeklyHoliday: boolean; missingClose: boolean }
+/** 매장별 아침 알림톡 브리핑 설정. 매니저 이상만 보고 바꾼다(hiddenKindsFor·needKind). */
+export interface AlimtalkSettings extends Base {
+  kind: "alimtalk";
+  enabled: boolean; // 아침 브리핑 수신 ON/OFF
+  phones: AlimtalkContact[]; // 수신 번호(대표 본인·매니저). 기본 미입력
+  time: "08:00" | "09:00" | "10:00"; // 발송 시각(KST)
+  items: AlimtalkItems; // 포함 항목
+  templateCode?: string; // 카카오 알림톡 승인 템플릿 코드(심사 후 발급). 비우면 환경변수 ALIMTALK_TEMPLATE_ID
+}
+
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
   | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | QrCard | CheckTemplate | CheckItem | Content | Review | StoreSettings
-  | ComplianceRecord | MenuCostEntry | DeliverySettlement;
+  | ComplianceRecord | MenuCostEntry | DeliverySettlement | AlimtalkSettings;
 
 export type Mode = "demo" | "live";
 // master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.
@@ -344,8 +360,8 @@ export function canOf(role: Role): Can {
  * 근로계약서 조건·서명·급여명세서 교부 기록·급여 정보가 모두 직원 명부에 들어 있어, 목록·타인 급여 열람이 원천 차단된다.
  */
 export function hiddenKindsFor(role: Role): Kind[] {
-  // 위생 서류(compliance)·메뉴 원가/마진(menucost)·배달 실정산(dlvsettle)도 매니저 이상만 본다.
-  return canOf(role).staff ? [] : ["staff", "compliance", "menucost", "dlvsettle"];
+  // 위생 서류(compliance)·메뉴 원가/마진(menucost)·배달 실정산(dlvsettle)·알림톡 설정(alimtalk)도 매니저 이상만 본다.
+  return canOf(role).staff ? [] : ["staff", "compliance", "menucost", "dlvsettle", "alimtalk"];
 }
 
 /** 알림함 한 줄. 직원 입력·가입 신청 등을 매니저 이상이 확인한다(서버에서만 만든다). */

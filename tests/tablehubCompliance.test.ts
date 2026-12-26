@@ -172,7 +172,7 @@ test("화면·권한·OCR: 서류 만료 관리 페이지, 홈 탑 배너, 직�
   // 서버: 직원(staff)에게는 compliance·menucost·dlvsettle 를 내려보내지 않고(hiddenKindsFor) 저장도 막는다
   const actions = src("../src/tablehub/server/actions.ts");
   assert.ok(actions.includes("loadAll(hiddenKindsFor(w.role))"));
-  assert.ok(src("../src/tablehub/lib/types.ts").includes("return canOf(role).staff ? [] : [\"staff\", \"compliance\", \"menucost\", \"dlvsettle\"];"));
+  assert.ok(src("../src/tablehub/lib/types.ts").includes("return canOf(role).staff ? [] : [\"staff\", \"compliance\", \"menucost\", \"dlvsettle\", \"alimtalk\"];"));
   assert.ok(actions.includes("(kind === \"dlvsettle\" || kind === \"menucost\" || kind === \"compliance\") && !can.staff"));
   assert.ok(actions.includes("export async function thReadComplianceDoc"));
   assert.ok(actions.includes("보건증(건강진단결과서)·영업신고증·식품위생교육 수료증"));
