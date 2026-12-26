@@ -8,13 +8,12 @@ import { WonInput } from "@th/components/WonInput";
 import { storeName } from "@th/lib/stores";
 import { calcPay, calcTaxAndInsurance, docAlerts, resolveTaxType, taxTypeLabel, withholdingRateFor, TAX_TYPE_OPTIONS } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
-import { signedWonText } from "@th/lib/kpiLabels";
+import { signedWonText, wonText } from "@th/lib/kpiLabels";
 import type { Attendance, Shift, Staff, TaxType } from "@th/lib/types";
 
 type Tab = "직원 명부" | "급여 참고 계산";
 type TaxMode = "4대보험 적용" | "적용 전";
 
-const won = (n: number) => n.toLocaleString("ko-KR");
 const taxTagCls = (t: TaxType) => (t === "four_ins" ? "good" : t === "withholding_33" ? "warn" : "");
 
 export default function StaffPage() {
@@ -88,10 +87,10 @@ export default function StaffPage() {
             </div>
             {applyTax && (
               <div className="th-paysum">
-                <div><span>세전 합계</span><b>{won(sum.gross)}</b></div>
+                <div><span>세전 합계</span><b>{wonText(sum.gross)}</b></div>
                 <div><span>근로자 공제</span><b>{signedWonText(-sum.employee)}</b></div>
-                <div><span>사업주 부담</span><b>{won(sum.employer)}</b></div>
-                <div><span>실질 인건비 합계</span><b>{won(sum.totalCost)}</b></div>
+                <div><span>사업주 부담</span><b>{wonText(sum.employer)}</b></div>
+                <div><span>실질 인건비 합계</span><b>{wonText(sum.totalCost)}</b></div>
               </div>
             )}
             <div className="th-mcards">{pays.map((p) => {
@@ -102,23 +101,23 @@ export default function StaffPage() {
                   <div className="row">
                     <div className="grow">
                       <div className="l1"><b>{p.name}</b><span className={`th-tag ${taxTagCls(p.taxType)}`}>{taxTypeLabel(p.taxType, month)}</span>{p.belowMinWage && <span className="th-tag bad">최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}건</span>}</div>
-                      <div className="l2">{p.wageType} {p.wage.toLocaleString("ko-KR")} · {p.days}일 · {p.hours}시간</div>
-                      <div className="l2">기본 {won(p.base)} · 주휴 {won(p.weeklyHoliday)} · 연장·야간 {won(p.overtime + p.night)}</div>
+                      <div className="l2">{p.wageType} {wonText(p.wage)} · {p.days}일 · {p.hours}시간</div>
+                      <div className="l2">기본 {wonText(p.base)} · 주휴 {wonText(p.weeklyHoliday)} · 연장·야간 {wonText(p.overtime + p.night)}</div>
                       {p.wageType === "시급" && <div className="l2">주휴 {p.weeks.filter((w) => w.eligible).length}주 개근{p.lateCount || p.earlyCount || p.overtimeHours ? ` · 지각 ${p.lateCount} · 조퇴 ${p.earlyCount} · 연장 ${p.overtimeHours}h` : ""}</div>}
                     </div>
-                    <div className="side"><span className="th-small th-muted">세전 합계</span><b>{won(p.total)}</b></div>
+                    <div className="side"><span className="th-small th-muted">세전 합계</span><b>{wonText(p.total)}</b></div>
                   </div>
                   {applyTax ? (
                     <div className="th-paybox">
                       <div className="th-taxgrid">
-                        <div className="k"><span>{isFour ? "근로자 4대보험 공제" : isFree ? `${withholdingRateFor(month).label} 원천징수` : "근로자 공제"}</span><b>{p.tax.employee ? `−${won(p.tax.employee)}` : "0원"}</b></div>
-                        <div className="k emph"><span>예상 실수령</span><b>{won(p.tax.net)}</b><i>{isFour ? "소득세 별도" : isFree ? "원천징수 후" : "공제 없음"}</i></div>
-                        <div className="k"><span>사업주 부담(4대보험+산재)</span><b>{won(p.tax.employer)}</b></div>
-                        <div className="k"><span>실질 인건비 합계</span><b>{won(p.tax.totalCost)}</b></div>
+                        <div className="k"><span>{isFour ? "근로자 4대보험 공제" : isFree ? `${withholdingRateFor(month).label} 원천징수` : "근로자 공제"}</span><b>{signedWonText(-p.tax.employee)}</b></div>
+                        <div className="k emph"><span>예상 실수령</span><b>{wonText(p.tax.net)}</b><i>{isFour ? "소득세 별도" : isFree ? "원천징수 후" : "공제 없음"}</i></div>
+                        <div className="k"><span>사업주 부담(4대보험+산재)</span><b>{wonText(p.tax.employer)}</b></div>
+                        <div className="k"><span>실질 인건비 합계</span><b>{wonText(p.tax.totalCost)}</b></div>
                       </div>
                       <div className="th-paydetail">
-                        {isFour && <>국민 {won(p.tax.pension)} · 건강 {won(p.tax.health)} · 장기요양 {won(p.tax.longTermCare)} · 고용 {won(p.tax.employment)} · 사업주 산재 {won(p.tax.industrialAccident)}</>}
-                        {isFree && <>소득세 {won(p.tax.withholdingIncomeTax)} · 지방소득세 {won(p.tax.withholdingLocalTax)} · 사업주 부담 없음</>}
+                        {isFour && <>국민 {wonText(p.tax.pension)} · 건강 {wonText(p.tax.health)} · 장기요양 {wonText(p.tax.longTermCare)} · 고용 {wonText(p.tax.employment)} · 사업주 산재 {wonText(p.tax.industrialAccident)}</>}
+                        {isFree && <>소득세 {wonText(p.tax.withholdingIncomeTax)} · 지방소득세 {wonText(p.tax.withholdingLocalTax)} · 사업주 부담 없음</>}
                         {p.taxType === "none" && <>세금·보험을 적용하지 않습니다.</>}
                       </div>
                     </div>
@@ -131,8 +130,8 @@ export default function StaffPage() {
               <tbody>{pays.map((p) => (
                 <tr key={p.staffId}><td className="th-strong">{p.name}{p.belowMinWage && <span className="th-tag bad" style={{ marginLeft: 6 }}>최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn" style={{ marginLeft: 6 }}>퇴근 미기록 {p.missingOut}건</span>}</td>
                   <td><span className={`th-tag ${taxTagCls(p.taxType)}`}>{taxTypeLabel(p.taxType, month)}</span></td>
-                  <td>{p.wageType} {p.wage.toLocaleString("ko-KR")}</td><td className="num">{p.days}</td><td className="num">{p.hours}</td><td className="num">{won(p.base)}</td><td className="num">{won(p.weeklyHoliday)}</td><td className="num">{won(p.overtime + p.night)}</td><td className="num th-strong">{won(p.total)}</td>
-                  {applyTax && <><td className="num">{signedWonText(-p.tax.employee)}</td><td className="num th-strong">{won(p.tax.net)}</td><td className="num">{won(p.tax.employer)}</td><td className="num th-strong">{won(p.tax.totalCost)}</td></>}
+                  <td>{p.wageType} {wonText(p.wage)}</td><td className="num">{p.days}</td><td className="num">{p.hours}</td><td className="num">{wonText(p.base)}</td><td className="num">{wonText(p.weeklyHoliday)}</td><td className="num">{wonText(p.overtime + p.night)}</td><td className="num th-strong">{wonText(p.total)}</td>
+                  {applyTax && <><td className="num">{signedWonText(-p.tax.employee)}</td><td className="num th-strong">{wonText(p.tax.net)}</td><td className="num">{wonText(p.tax.employer)}</td><td className="num th-strong">{wonText(p.tax.totalCost)}</td></>}
                 </tr>
               ))}</tbody>
             </table></div>

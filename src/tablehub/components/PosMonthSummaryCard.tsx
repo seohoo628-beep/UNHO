@@ -30,6 +30,9 @@ export function PosMonthSummaryCard() {
 
   const board = posMonthBoard(records, th.today, yearPick);
   const { totals, latest, rows } = board;
+  // 선택한 매장 범위 중 일부 매장만 POS 기록이 있으면 이 카드는 그 매장들의 POS 합계라는 것을 밝힌다.
+  const posStores = new Set(records.map((r) => r.storeId));
+  const partialScope = th.storeIds.some((s) => !posStores.has(s));
   const peak = Math.max(1, ...rows.map((r) => r?.net ?? 0));
   const latestIdx = latest ? Number(latest.month.slice(5)) - 1 : -1;
   const gapTotal = board.filled.filter((r) => r.gap).reduce((a, r) => a + Math.abs(r.gapAmount), 0);
@@ -40,7 +43,7 @@ export function PosMonthSummaryCard() {
       <div className="th-cardhead">
         <div>
           <h2>이번 달 마감 <span className="th-tag">POS 원본</span></h2>
-          <div className="th-muted th-small">일별 장부와 별도 · 합산 안 함 · 엑셀 업로드·API 수신 시 자동 반영</div>
+          <div className="th-muted th-small">일별 장부와 별도 · 합산 안 함 · 엑셀 업로드·API 수신 시 자동 반영{partialScope ? ` · POS 기록이 있는 매장만 (${posStores.size}/${th.storeIds.length}곳)` : ""}</div>
         </div>
         <div className="th-actions">
           {board.gapCount > 0 && <span className="th-tag warn" title={`${gapMonthsText} 결제합계가 실매출과 다릅니다`}>확인 {board.gapCount}건</span>}
@@ -111,9 +114,12 @@ export function PosMonthStrip() {
   }
   const board = posMonthBoard(records, th.today);
   const { totals, latest } = board;
+  const posStores = new Set(records.map((r) => r.storeId));
+  const partialScope = th.storeIds.some((s) => !posStores.has(s));
   return (
     <Link className="th-card th-posmonth-strip" href="/tablehub/analysis?tab=posmonth" aria-label="이번 달 마감 열기">
       <span className="th-strong th-pmstriplbl">이번 달 마감 <span className="th-tag">POS 원본</span></span>
+      {partialScope && <span className="th-muted th-small">POS 기록이 있는 매장만 ({posStores.size}/{th.storeIds.length}곳)</span>}
       <span className="th-pmstripv">
         <span>{board.year}년 <b>{won(totals.net)}원</b></span>
         {latest && <span> · {monthOf(latest.month)} <b>{won(latest.net)}원</b>{board.mom != null && <em className={board.mom >= 0 ? "th-pos" : "th-neg"}> {deltaPctText(board.mom)}</em>}</span>}

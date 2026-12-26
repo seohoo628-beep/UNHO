@@ -5,8 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pnlRows, summarize } from "../src/tablehub/lib/finance";
-import { posPeriodTotals, withPosSales } from "../src/tablehub/lib/posMonth";
-import { deltaPctText, ledgerKpiCards, numText, rateText, ratioText, signedPctText, signedWonText, wonText } from "../src/tablehub/lib/kpiLabels";
+import { monthlySales } from "../src/tablehub/lib/finance";
+import { monthlySalesWithPos, posPeriodCoverage, posPeriodTotals, withPosSales } from "../src/tablehub/lib/posMonth";
+import { deltaPctText, ledgerKpiCards, numText, optRateText, rateText, ratioText, signedPctText, signedWonText, wonText } from "../src/tablehub/lib/kpiLabels";
 import type { PosMonth, Tx } from "../src/tablehub/lib/types";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -44,12 +45,17 @@ function annualLedger(): Tx[] {
 
 test("표기 규칙: 천 단위 콤마 · 원 단위 · 유니코드 마이너스(−) · 분모 0은 「—」", () => {
   assert.equal(numText(-23_913_500), "−23,913,500");
+  assert.equal(numText(-0), "0"); // -0 은 0 ("-0" 금지)
+  assert.equal(wonText(-0), "0원");
   assert.equal(wonText(-23_913_500), "−23,913,500원");
   assert.equal(wonText(0), "0원");
   assert.equal(signedWonText(1_200), "+1,200원");
   assert.equal(signedWonText(-56_000), "−56,000원");
   assert.equal(signedWonText(0), "0원");
   assert.equal(rateText(33.9, 619_765_490), "33.9%");
+  assert.equal(rateText(-175.6, 1000), "−175.6%");
+  assert.equal(optRateText(-25), "−25%");
+  assert.equal(optRateText(null), "—");
   assert.equal(rateText(0, 0), "—");
   assert.equal(ratioText(1_000, 0), "—");
   assert.equal(ratioText(1_000, 4_000), "25%");
@@ -146,12 +152,36 @@ test("손익(pnlRows): 매출이 0이면 매출 행도 100%가 아니라 null(�
   assert.equal(rows.find((r) => r.label === "식자재 원가")!.rate, 35);
 });
 
+test("매장 범위를 POS 기록이 모두 덮을 때만 POS 원본을 쓴다 — 일부 매장만 POS 면 장부 기준(원가율 왜곡 방지)", () => {
+  const records = pos2026().map((r) => ({ ...r })); // 대운목장만 POS 기록
+  assert.deepEqual(posPeriodCoverage(records, ["daewoon"], "월", "2026-12-01"), { posStores: ["daewoon"], missing: [], full: true });
+  const cov = posPeriodCoverage(records, ["daewoon", "black"], "년", "2026-12-26");
+  assert.deepEqual(cov, { posStores: ["daewoon"], missing: ["black"], full: false });
+
+  const txs = annualLedger();
+  const sum = summarize({ txs, fixed: [], from: "2026-01-01", to: "2026-12-31", storeIds: ["daewoon", "black"], includeNonOperating: true });
+  const k = ledgerKpiCards({ sum, view: sum, pos: null, posPartial: { covered: 1, total: 2 }, period: "년", pending: 0 });
+  assert.match(k.sales.sub, /POS 기록 1\/2개 매장만 있어 장부 기준/);
+  assert.equal(k.posPartialNote, "POS 월별 기록이 1/2개 매장만 있어 매출·원가율은 장부(tx) 기준으로 표시했습니다.");
+  assert.equal(k.expense.sub, `식자재 원가율 ${Math.round((sum.food / sum.sales) * 1000) / 10}%`); // 같은 장부 기준의 분모를 쓴다
+  assert.equal(ledgerKpiCards({ sum, view: sum, pos: null, period: "년", pending: 0 }).posPartialNote, null);
+
+  // 월별 추이: 범위를 POS 기록이 모두 덮는 달만 POS 실매출로 바꾼다
+  const months = monthlySales(txs, ["daewoon", "black"], "2026-12", 12);
+  const pts = monthlySalesWithPos(months, records, ["daewoon", "black"]);
+  assert.ok(pts.every((p) => p.pos === false));
+  const ptsOne = monthlySalesWithPos(months, records, ["daewoon"]);
+  assert.ok(ptsOne.filter((p) => p.sales > 0).every((p) => p.pos === true));
+});
+
 test("매출 분석·마감 영수증·직원·근태: 부호·단위·중복 비율 라벨 정리", () => {
   // 화면 코드가 공통 표기 규칙(kpiLabels)을 쓰고, 잘못된 옛 문구가 남아 있지 않다
   const ledger = src("../src/app/tablehub/ledger/page.tsx");
   assert.ok(ledger.includes("ledgerKpiCards"));
   assert.ok(ledger.includes("kpi.expense.sub"));
   assert.ok(ledger.includes("kpi.nonOpNote"));
+  assert.ok(ledger.includes("posPeriodCoverage"));
+  assert.ok(ledger.includes("kpi.posPartialNote"));
   assert.ok(!ledger.includes("sub={`식자재 원가율 ${sum.costRate}%`}"), "장부 매출 기준 원가율을 KPI 부제로 쓰지 않는다");
   assert.ok(ledger.includes("금액(원)"));
 
@@ -159,6 +189,8 @@ test("매출 분석·마감 영수증·직원·근태: 부호·단위·중복 �
   assert.ok(home.includes("식자재 원가율 {rateText(sum.costRate, sum.sales)}"));
   assert.ok(home.includes("영업이익률 {rateText(sum.profitRate, sum.sales)}"));
   assert.ok(home.includes("지출은 장부 기준"));
+  assert.ok(home.includes("posPeriodCoverage"));
+  assert.ok(home.includes("posPartial"));
   assert.ok(!home.includes("· 원가율 {sum.costRate"));
 
   const hs = src("../src/tablehub/components/HomeSnapshot.tsx");
@@ -172,7 +204,7 @@ test("매출 분석·마감 영수증·직원·근태: 부호·단위·중복 �
   assert.ok(pnl.includes("wonText(r.amount)"));
   assert.ok(pnl.includes("식자재 원가율"));
   assert.ok(pnl.includes("영업이익률"));
-  assert.ok(pnl.includes("{r.rate == null ? \"—\" : `${r.rate}%`}"));
+  assert.ok(pnl.includes("{optRateText(r.rate)}"));
   assert.ok(!pnl.includes("{r.amount.toLocaleString(\"ko-KR\")}"));
 
   const ui = src("../src/tablehub/components/ui.tsx");
@@ -202,6 +234,8 @@ test("매출 분석·마감 영수증·직원·근태: 부호·단위·중복 �
   assert.ok(!staff.includes("−{won(p.tax.employee)}"), "공제가 0원일 때 −0원으로 적지 않는다");
   assert.ok(staff.includes("signedWonText(-p.tax.employee)"));
   assert.ok(staff.includes("signedWonText(-sum.employee)"));
+  assert.ok(staff.includes("wonText(sum.gross)"));
+  assert.ok(staff.includes("wonText(p.tax.net)"));
 
   const att = src("../src/app/tablehub/attendance/page.tsx");
   assert.ok(att.includes("taxTypeLabel(tt, month)"));

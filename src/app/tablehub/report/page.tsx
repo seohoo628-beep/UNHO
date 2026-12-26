@@ -10,6 +10,7 @@ import { channelMix, daysInMonth, monthlySales, pnlRows, salesSplit, storeCompar
 import { estimateLaborWithLedger } from "@th/lib/payroll";
 import { cashOff, missingCloses } from "@th/lib/close";
 import type { Attendance, CashCount, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
+import { optRateText } from "@th/lib/kpiLabels";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const prevMonth = (m: string) => { const [y, mo] = m.split("-").map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; };
@@ -80,7 +81,7 @@ function Report() {
               <section>
                 <h3>손익</h3>
                 <table><tbody>
-                  {rows.map((r) => <tr key={r.label} className={r.strong ? "strong" : ""}><td>{r.label}</td><td className="num">{won(r.amount)}</td><td className="num sub">{r.rate == null ? "—" : `${r.rate}%`}</td></tr>)}
+                  {rows.map((r) => <tr key={r.label} className={r.strong ? "strong" : ""}><td>{r.label}</td><td className="num">{won(r.amount)}</td><td className="num sub">{optRateText(r.rate)}</td></tr>)}
                 </tbody></table>
               </section>
               <section>

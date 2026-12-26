@@ -13,7 +13,7 @@ import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, todayKst, won, type Period } from "@th/lib/finance";
 import { applyTxEdit, TX_EDIT_TYPES, validateTxEdit, type TxEditInput } from "@th/lib/txEdit";
 import { matchLedgerCategory, parseLedgerQuery, type LedgerFilter } from "@th/lib/homeKpi";
-import { posPeriodTotals, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
+import { posPeriodCoverage, posPeriodTotals, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
 import { ledgerKpiCards } from "@th/lib/kpiLabels";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
@@ -75,11 +75,15 @@ function Ledger() {
   // 월·년 기간에 POS 월별 원본(posmonth)이 있으면 「조회 매출」은 tx 에 더하지 않고 POS 실매출을 바로 쓴다.
   const posRecords = th.of<PosMonth>("posmonth");
   const posKind: PosPeriodKind | null = period === "월" || period === "년" ? period : null;
-  const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, anchor) : null;
+  const posRaw = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, anchor) : null;
+  // 선택한 매장 범위를 POS 기록이 모두 덮을 때만 POS 원본을 매출로 쓴다 — 일부 매장만 POS 면 장부 지출과 범위가 달라져 원가율이 왜곡된다.
+  const posCov = posKind ? posPeriodCoverage(posRecords, th.storeIds, posKind, anchor) : null;
+  const posPartial = !!posRaw && !!posCov && !posCov.full;
+  const pos = posRaw && posCov?.full ? posRaw : null;
   const view = pos ? withPosSales(sum, pos.net) : sum;
   const pending = th.of<Tx>("tx").filter((t) => t.type === "매출" && t.settle && t.settleDate && t.settleDate >= th.today).reduce((a, t) => a + (t.settle ?? 0), 0);
   // KPI 값·부제는 한곳(kpiLabels)에서 만든다 — 원가율 분모는 조회 매출과 같은 기간·기준(POS 원본 반영 시 POS 매출)을 쓴다.
-  const kpi = ledgerKpiCards({ sum, view, pos: pos ? { label: pos.label, count: pos.count, months: pos.months } : null, period: posKind ?? "월", pending });
+  const kpi = ledgerKpiCards({ sum, view, pos: pos ? { label: pos.label, count: pos.count, months: pos.months } : null, posPartial: posPartial ? { covered: posCov!.posStores.length, total: th.storeIds.length } : null, period: posKind ?? "월", pending });
 
   function exportCsv() {
     download(`테이블허브_장부_${from}_${to}.csv`, toCsv([["거래일", "시각", "매장", "유형", "채널", "분류", "거래처", "결제", "금액", "수수료", "정산예정액", "정산예정일", "메모"],
@@ -128,7 +132,7 @@ function Ledger() {
       {/* 드릴다운(dd)으로 들어오면 필터 바 바로 아래에 장부 목록을 먼저, 요약 KPI 는 그 아래에 둔다. */}
       <div className={hasQuery ? "th-ldwrap dd" : "th-ldwrap"}>
       <div className="th-grid c4">
-        <Kpi label={kpi.sales.label} badge={pos ? <span className="th-tag">POS 원본 반영</span> : undefined} value={kpi.sales.value} unit={kpi.sales.unit} sub={kpi.sales.sub} />
+        <Kpi label={kpi.sales.label} badge={pos ? <span className="th-tag">POS 원본 반영</span> : posPartial ? <span className="th-tag">장부 기준</span> : undefined} value={kpi.sales.value} unit={kpi.sales.unit} sub={kpi.sales.sub} />
         <Kpi label={kpi.expense.label} value={kpi.expense.value} unit={kpi.expense.unit} sub={kpi.expense.sub} />
         <Kpi label={kpi.fee.label} value={kpi.fee.value} unit={kpi.fee.unit} sub={kpi.fee.sub} />
         <Kpi label={kpi.settle.label} value={kpi.settle.value} unit={kpi.settle.unit} sub={kpi.settle.sub} />
@@ -185,6 +189,7 @@ function Ledger() {
         )}
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{pos ? `${pos.label} POS 실매출은 위 「조회 매출」에 반영 · 아래 목록은 일별 장부 기록입니다 · ` : ""}{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
         {kpi.nonOpNote && <p className="th-small th-muted" style={{ marginTop: 6 }}>{kpi.nonOpNote}</p>}
+        {kpi.posPartialNote && <p className="th-small th-muted" style={{ marginTop: 6 }}>{kpi.posPartialNote}</p>}
         {!canDeleteTx && <p className="th-small th-muted" style={{ marginTop: 6 }}>직원 계정은 기존 장부 기록을 삭제할 수 없습니다(입력·금액 수정은 가능). 삭제는 매니저·대표에게 요청해 주세요.</p>}
       </div>
       </div>

@@ -9,7 +9,7 @@ import { STORES, storeName } from "@th/lib/stores";
 import { daysInMonth, pnlRows, storeCompare, summarize } from "@th/lib/finance";
 import { estimateLaborWithLedger } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
-import { rateText, wonText } from "@th/lib/kpiLabels";
+import { optRateText, rateText, wonText } from "@th/lib/kpiLabels";
 import type { Attendance, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 export default function Pnl() {
@@ -96,7 +96,7 @@ export default function Pnl() {
             {c.rows.map((r) => (
               <div className={`th-pnlrow ${r.strong ? "strong" : ""}`} key={r.label}>
                 <span>{r.label}</span>
-                <span className={r.label.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}>{wonText(r.amount)}<em>{r.rate == null ? "—" : `${r.rate}%`}</em></span>
+                <span className={r.label.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}>{wonText(r.amount)}<em>{optRateText(r.rate)}</em></span>
               </div>
             ))}
           </div>
@@ -111,7 +111,7 @@ export default function Pnl() {
               {labels.map((l, i) => (
                 <tr key={l}>
                   <td className={cols[0].rows[i].strong ? "th-strong" : ""}>{l}{cols[0].rows[i].note && <span className="th-muted th-small"> · {cols.some((c) => c.rows[i].note) ? cols.find((c) => c.rows[i].note)!.rows[i].note : ""}</span>}</td>
-                  {cols.map((c) => { const r = c.rows[i]; return <td key={c.name} className={`num ${r.strong ? "th-strong" : ""} ${l.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}`}>{wonText(r.amount)}<div className="th-muted th-small">{r.rate == null ? "—" : `${r.rate}%`}</div></td>; })}
+                  {cols.map((c) => { const r = c.rows[i]; return <td key={c.name} className={`num ${r.strong ? "th-strong" : ""} ${l.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}`}>{wonText(r.amount)}<div className="th-muted th-small">{optRateText(r.rate)}</div></td>; })}
                 </tr>
               ))}
             </tbody>

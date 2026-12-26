@@ -7,10 +7,11 @@ import type { PosPeriodKind } from "./posMonth";
 
 export const DASH = "—";
 
-/** 천 단위 콤마. 음수는 유니코드 마이너스(−)로 적는다. */
+/** 천 단위 콤마. 음수는 유니코드 마이너스(−)로 적고, -0 은 0 으로 적는다. */
 export const numText = (n: number): string => {
-  const r = Math.round(n);
-  return r < 0 ? `−${Math.abs(r).toLocaleString("ko-KR")}` : r.toLocaleString("ko-KR");
+  const v = Math.round(n);
+  if (v === 0) return "0";
+  return v < 0 ? `−${Math.abs(v).toLocaleString("ko-KR")}` : v.toLocaleString("ko-KR");
 };
 
 /** 금액 + 원. 음수는 「−23,913,500원」. */
@@ -22,11 +23,18 @@ export const signedWonText = (n: number): string => {
   return r > 0 ? `+${r.toLocaleString("ko-KR")}원` : r < 0 ? `−${Math.abs(r).toLocaleString("ko-KR")}원` : "0원";
 };
 
-/** 비율(%). rate 는 이미 % 단위 값(소수 1자리). 분모가 0이면 「—」. */
-export const rateText = (rate: number, denom: number): string => (denom > 0 ? `${Math.round(rate * 10) / 10}%` : DASH);
+/** 비율(%). rate 는 이미 % 단위 값(소수 1자리). 음수는 「−25%」, 분모가 0이면 「—」. */
+export const rateText = (rate: number, denom: number): string => {
+  if (!(denom > 0)) return DASH;
+  const r = Math.round(rate * 10) / 10;
+  return `${r < 0 ? "−" : ""}${Math.abs(r)}%`;
+};
 
 /** a ÷ b × 100 (%). b 가 0이면 「—」. */
-export const ratioText = (a: number, b: number): string => (b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : DASH);
+export const ratioText = (a: number, b: number): string => rateText(b > 0 ? (a / b) * 100 : 0, b);
+
+/** 이미 % 단위인 비율 값(분모가 0이면 null) → 「−25%」 · null 이면 「—」. */
+export const optRateText = (rate: number | null | undefined): string => (rate == null ? DASH : rateText(rate, 1));
 
 /** 증감률 표기: +12.3% · −4.5% · 0%. */
 export const signedPctText = (v: number): string => {
@@ -55,6 +63,8 @@ export interface LedgerKpiModel {
   settle: LedgerKpiCardModel;
   /** 매입·지출 합계에 비영업 출금이 포함돼 있을 때만 붙이는 각주. 없으면 null. */
   nonOpNote: string | null;
+  /** POS 기록이 선택한 매장 범위를 모두 덮지 않아 장부 기준으로 표시할 때의 각주. 없으면 null. */
+  posPartialNote: string | null;
 }
 
 export type LedgerKpiSummary = Pick<Summary,
@@ -70,7 +80,8 @@ export type LedgerKpiSummary = Pick<Summary,
 export function ledgerKpiCards(i: {
   sum: LedgerKpiSummary; // 장부(tx) 요약(includeNonOperating: true)
   view: Pick<Summary, "sales" | "costRate">; // 월·년 POS 원본 반영 요약(withPosSales 결과, POS 없으면 sum)
-  pos: { label: string; count: number; months: number } | null; // null 이면 일·주 또는 POS 기록 없음
+  pos: { label: string; count: number; months: number } | null; // null 이면 일·주 또는 POS 기록 없음(또는 일부 매장만 POS)
+  posPartial?: { covered: number; total: number } | null; // POS 기록이 범위를 덮지 않아 장부 기준으로 표시하는 경우
   period: PosPeriodKind;
   pending: number;
 }): LedgerKpiModel {
@@ -79,7 +90,9 @@ export function ledgerKpiCards(i: {
   const expenseTotal = sum.food + sum.otherExpense + sum.labor;
   const salesSub = pos
     ? `${numText(pos.count)}건 · ${pos.label} POS 월별종합${period === "년" && pos.months < 12 ? ` (기록 ${pos.months}개월)` : ""}`
-    : `${sum.salesCount}건`;
+    : i.posPartial
+      ? `${sum.salesCount}건 · POS 기록 ${i.posPartial.covered}/${i.posPartial.total}개 매장만 있어 장부 기준`
+      : `${sum.salesCount}건`;
   const expenseSub = view.sales > 0
     ? `식자재 원가율 ${rateText(view.costRate, view.sales)}${posBadgeNote ? ` · ${posBadgeNote}` : ""}`
     : "식자재 원가율 — · 매출 기록 없음";
@@ -89,11 +102,14 @@ export function ledgerKpiCards(i: {
   const nonOpNote = sum.nonOpCount > 0
     ? `매입·지출 합계에는 대출원리금·계좌이체 같은 비영업 출금 ${sum.nonOpCount}건(${numText(sum.nonOpAmount)}원)이 포함됩니다.`
     : null;
+  const posPartialNote = !pos && i.posPartial
+    ? `POS 월별 기록이 ${i.posPartial.covered}/${i.posPartial.total}개 매장만 있어 매출·원가율은 장부(tx) 기준으로 표시했습니다.`
+    : null;
   return {
     sales: { label: "조회 매출", value: numText(view.sales), unit: "원", sub: salesSub },
     expense: { label: "매입·지출", value: numText(expenseTotal), unit: "원", sub: expenseSub },
     fee: { label: "배달 수수료", value: numText(sum.fee), unit: "원", sub: feeSub },
     settle: { label: "정산 예정액", value: numText(pending), unit: "원", sub: "오늘 이후 입금 예정 배달앱 정산" },
-    nonOpNote,
+    nonOpNote, posPartialNote,
   };
 }

@@ -14,7 +14,7 @@ import "./billing/trial-report.css";
 import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
-import { monthlySalesWithPos, posChannelList, posDailyCoverage, posPeriodTotals, posSalesSplit, previousPeriodBase, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
+import { monthlySalesWithPos, posChannelList, posDailyCoverage, posPeriodCoverage, posPeriodTotals, posSalesSplit, previousPeriodBase, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
 import { estimateLaborWithLedger } from "@th/lib/payroll";
 import { expiringSoon } from "@th/lib/inventory";
 import { completion } from "@th/lib/checklist";
@@ -49,7 +49,11 @@ export default function Dashboard() {
   const posRecords = th.of<PosMonth>("posmonth");
   const posKind: PosPeriodKind | null = period === "월" || period === "년" ? period : null;
   // 월·년 기간에 POS 월별 원본(posmonth)이 있으면 매출 KPI 는 tx 에 더하지 않고 POS 실매출을 그대로 쓴다(이중 합산 금지).
-  const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, th.today) : null;
+  // 단, 선택한 매장 범위를 POS 기록이 모두 덮을 때만 쓴다 — 일부 매장만 POS 기록이 있으면 POS 매출과 장부 지출의 범위가 달라져 원가율이 왜곡되므로 장부(tx) 기준으로 표시한다.
+  const posRaw = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, th.today) : null;
+  const posCov = posKind ? posPeriodCoverage(posRecords, th.storeIds, posKind, th.today) : null;
+  const posPartial = !!posRaw && !!posCov && !posCov.full;
+  const pos = posRaw && posCov?.full ? posRaw : null;
   const sumInput = { txs, fixed: th.all<FixedCost>("fixed"), includeNonOperating: includeNonOp };
   const raw = summarize({ ...sumInput, from, to, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, from, to) });
   const sum = pos ? withPosSales(raw, pos.net) : raw;
@@ -64,13 +68,15 @@ export default function Dashboard() {
   let prevPos: ReturnType<typeof posPeriodTotals> = null;
   if (posKind) {
     const pb = previousPeriodBase(posKind, th.today);
-    prevPos = posPeriodTotals(posRecords, th.storeIds, posKind, pb);
+    // 직진 기간도 선택한 매장 범위를 POS 기록이 모두 덮을 때만 POS 기준으로 비교한다.
+    const prevCov = posPeriodCoverage(posRecords, th.storeIds, posKind, pb);
+    prevPos = prevCov.full ? posPeriodTotals(posRecords, th.storeIds, posKind, pb) : null;
     if (prevPos) {
       const pr = periodRange(period, pb);
       prevFull = withPosSales(summarize({ ...sumInput, from: pr.from, to: pr.to, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, pr.from, pr.to) }), prevPos.net);
     }
   }
-  const diff = pos ? pos.diff : (prev.sales > 0 ? Math.round(((sum.sales - prev.sales) / prev.sales) * 1000) / 10 : null);
+  const diff = pos ? (prevPos ? pos.diff : null) : (prev.sales > 0 ? Math.round(((sum.sales - prev.sales) / prev.sales) * 1000) / 10 : null);
   const pct = (a: number, b: number) => (prevFull.sales > 0 && b !== 0 ? Math.round(((a - b) / Math.abs(b)) * 1000) / 10 : null);
   const costDiff = pct(sum.sales - sum.profit, prevFull.sales - prevFull.profit);
   const profitDiff = pos && !prevPos ? null : pct(sum.profit, prevFull.profit);
@@ -126,7 +132,13 @@ export default function Dashboard() {
   const kpi = buildHomeKpi({
     today: th.today,
     summaryOf: (f, t) => summarize({ ...sumInput, from: f, to: t, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, f, t) }),
-    posMonthNetOf: (month) => { const r = posPeriodTotals(posRecords, th.storeIds, "월", `${month}-01`); return r ? r.net : null; },
+    posMonthNetOf: (month) => {
+      const base = `${month}-01`;
+      // POS 기록이 선택한 매장 범위를 모두 덮는 달만 POS 실매출을 쓴다(일부 매장만 POS 면 장부 매출로 계산).
+      if (!posPeriodCoverage(posRecords, th.storeIds, "월", base).full) return null;
+      const r = posPeriodTotals(posRecords, th.storeIds, "월", base);
+      return r ? r.net : null;
+    },
   });
   const snapshot = {
     dateLabel: dateLabelKo(th.today),
@@ -186,9 +198,9 @@ export default function Dashboard() {
       )}
       <div className="th-grid c4">
         <Kpi lead icon={ICON.wallet} label="총 매출"
-          badge={posGap ? <span className="th-tag warn" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>일별 POS 미연동</span> : pos ? <span className="th-tag">POS 원본 반영</span> : undefined}
+          badge={posGap ? <span className="th-tag warn" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>일별 POS 미연동</span> : pos ? <span className="th-tag">POS 원본 반영</span> : posPartial ? <span className="th-tag">장부 기준</span> : undefined}
           value={numText(sum.sales)} unit="원"
-          sub={posGap ? <>월 합계 {man(dailyCov!.posNet)}원 (POS) · 일별 매출 입력 필요</> : pos ? <><Delta v={diff} /> · {pos.label} POS 월별종합</> : <Delta v={diff} />}
+          sub={posGap ? <>월 합계 {man(dailyCov!.posNet)}원 (POS) · 일별 매출 입력 필요</> : pos ? <><Delta v={diff} /> · {pos.label} POS 월별종합</> : <><Delta v={diff} />{posPartial ? ` · POS 기록 ${posCov!.posStores.length}/${th.storeIds.length}개 매장만 · 장부 기준` : ""}</>}
           spark={pos || posGap ? undefined : daily.map((d) => d.sales)} />
         <Kpi icon={ICON.receipt} label="총 비용(추정)" value={numText(sum.sales - sum.profit)} unit="원"
           sub={posGap ? <>장부 지출 기준 · 식자재 원가율 보류</> : <><Delta v={costDiff} bad="up" /> · 식자재 원가율 {rateText(sum.costRate, sum.sales)}{pos ? " · 지출은 장부 기준" : ""}</>}

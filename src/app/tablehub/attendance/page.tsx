@@ -7,13 +7,13 @@ import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Modal, PageHead, Seg, StoreSelect, useDefaultStore } from "@th/components/ui";
 import { storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
+import { wonText } from "@th/lib/kpiLabels";
 import { calcPay, calcTaxAndInsurance, resolveTaxType, shiftHours, taxTypeLabel, weekStart } from "@th/lib/payroll";
 import { attendanceMetrics, GPS_ISSUE_LABEL, GPS_ISSUE_OPTIONS, gpsVerdict, minutesText, validPoint } from "@th/lib/attendance";
 import type { Attendance, GpsIssue, Shift, Staff, StoreId } from "@th/lib/types";
 import { thPunch } from "@th/server/actions";
 
 const hm = (iso?: string) => (iso ? new Date(new Date(iso).getTime() + 9 * 3600000).toISOString().slice(11, 16) : "");
-const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 type Tab = "출퇴근 기록" | "주휴·급여 집계" | "근무표";
 type LocErr = "denied" | "unavailable" | "timeout" | "unsupported";
 
@@ -292,8 +292,8 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
       </div>
       {hourly.length > 0 && (
         <div className="th-paysum">
-          <div><span>시급제 주휴수당 합계</span><b>{won(sumHoliday)}</b></div>
-          <div><span>시급제 예상 실지급 합계</span><b>{won(sumNet)}</b></div>
+          <div><span>시급제 주휴수당 합계</span><b>{wonText(sumHoliday)}</b></div>
+          <div><span>시급제 예상 실지급 합계</span><b>{wonText(sumNet)}</b></div>
           <div><span>시급제 직원</span><b>{hourly.length}명</b></div>
           <div><span>월급제(대표 포함)</span><b>{rows.length - hourly.length}명 · 기존 기준</b></div>
         </div>
@@ -302,20 +302,20 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
         <div className="th-mcard col th-paycard" key={s.id}>
           <div className="row">
             <div className="grow">
-              <div className="l1"><b>{s.name}</b><span className="th-tag">{s.wageType} {won(s.wage)}</span><span className="th-tag">{taxTypeLabel(tt, month)}</span>{p.lateCount > 0 && <span className="th-tag warn">지각 {p.lateCount}</span>}{p.earlyCount > 0 && <span className="th-tag warn">조퇴 {p.earlyCount}</span>}{p.overtimeHours > 0 && <span className="th-tag">연장 {p.overtimeHours}h</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}</span>}</div>
+              <div className="l1"><b>{s.name}</b><span className="th-tag">{s.wageType} {wonText(s.wage)}</span><span className="th-tag">{taxTypeLabel(tt, month)}</span>{p.lateCount > 0 && <span className="th-tag warn">지각 {p.lateCount}</span>}{p.earlyCount > 0 && <span className="th-tag warn">조퇴 {p.earlyCount}</span>}{p.overtimeHours > 0 && <span className="th-tag">연장 {p.overtimeHours}h</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}</span>}</div>
               <div className="l2">{storeName(s.storeId)} · {p.days}일 · 실근무 {p.hours}시간</div>
             </div>
-            {s.wageType === "시급" && <div className="side"><span className="th-small th-muted">예상 실지급</span><b>{won(tax.net)}</b></div>}
+            {s.wageType === "시급" && <div className="side"><span className="th-small th-muted">예상 실지급</span><b>{wonText(tax.net)}</b></div>}
           </div>
           {s.wageType === "월급" ? (
-            <p className="th-paydetail">월급제 — 기존 기준 유지: 월급 {won(s.wage)}원 그대로 참고합니다(급여는 직원·급여 화면 기준).</p>
+            <p className="th-paydetail">월급제 — 기존 기준 유지: 월급 {wonText(s.wage)} 그대로 참고합니다(급여는 직원·급여 화면 기준).</p>
           ) : (
             <>
               <div className="th-paygrid">
-                <div><span>기본급</span><b>{won(p.base)}</b><em>{p.hours}h</em></div>
-                <div><span>주휴수당</span><b>{won(p.weeklyHoliday)}</b><em>{p.weeks.filter((w) => w.eligible).length}주</em></div>
-                <div><span>연장·야간 가산</span><b>{won(p.overtime + p.night)}</b><em>5인↑</em></div>
-                <div><span>세전 합계</span><b>{won(p.total)}</b><em>참고</em></div>
+                <div><span>기본급</span><b>{wonText(p.base)}</b><em>{p.hours}h</em></div>
+                <div><span>주휴수당</span><b>{wonText(p.weeklyHoliday)}</b><em>{p.weeks.filter((w) => w.eligible).length}주</em></div>
+                <div><span>연장·야간 가산</span><b>{wonText(p.overtime + p.night)}</b><em>5인↑</em></div>
+                <div><span>세전 합계</span><b>{wonText(p.total)}</b><em>참고</em></div>
               </div>
               <div className="th-weeks">
                 {p.weeks.map((ws) => (
@@ -323,12 +323,12 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
                       <span className="wk">{ws.weekStart.slice(5)}~{ws.weekEnd.slice(5)}</span>
                       <span className="hr">{ws.basis === "schedule" ? `소정 ${ws.regularHours}h` : ws.basis === "actual" ? `실근무 ${ws.regularHours}h` : "기록 없음"}{ws.absentDays > 0 ? ` · 결근 ${ws.absentDays}` : ws.lateCount ? ` · 지각 ${ws.lateCount}` : ""}</span>
                       <span className={`th-tag ${ws.eligible ? "good" : ws.basis === "none" ? "" : "bad"}`}>{ws.eligible ? "개근" : ws.basis === "none" ? "—" : !ws.over15 ? "15h 미만" : "결근"}</span>
-                      <b>{won(ws.holidayPay)}</b>
+                      <b>{wonText(ws.holidayPay)}</b>
                       {!ws.final && ws.basis !== "none" && <em className="th-small th-muted">진행 중</em>}
                     </div>
                 ))}
               </div>
-              <p className="th-paydetail">기본급 {p.hours}h × {won(s.wage)}원 · 주휴수당 합계 {won(p.weeklyHoliday)}원 · 세전 {won(p.total)}원 − 공제 {won(tax.employee)}원 = 예상 실지급 {won(tax.net)}원{tt === "four_ins" ? " (소득세 별도)" : tt === "withholding_33" ? " (원천징수 후)" : " (공제 없음)"}</p>
+              <p className="th-paydetail">기본급 {p.hours}h × {wonText(s.wage)} · 주휴수당 합계 {wonText(p.weeklyHoliday)} · 세전 {wonText(p.total)} − 공제 {wonText(tax.employee)} = 예상 실지급 {wonText(tax.net)}{tt === "four_ins" ? " (소득세 별도)" : tt === "withholding_33" ? " (원천징수 후)" : " (공제 없음)"}</p>
             </>
           )}
         </div>
@@ -338,13 +338,13 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
         <tbody>{rows.map(({ s, p, tax }) => (
           <tr key={s.id}>
             <td className="th-strong">{s.name}<div className="th-muted th-small">{storeName(s.storeId)}</div></td>
-            <td>{s.wageType} {won(s.wage)}{s.wageType === "월급" && <span className="th-tag" style={{ marginLeft: 6 }}>기존 기준</span>}</td>
+            <td>{s.wageType} {wonText(s.wage)}{s.wageType === "월급" && <span className="th-tag" style={{ marginLeft: 6 }}>기존 기준</span>}</td>
             <td className="num">{s.wageType === "월급" ? "—" : `${p.hours}h`}</td>
-            <td className="num">{s.wageType === "월급" ? `${won(p.base)} (월급)` : won(p.base)}</td>
-            <td className="num">{s.wageType === "월급" ? "—" : won(p.weeklyHoliday)}</td>
+            <td className="num">{s.wageType === "월급" ? `${wonText(p.base)} (월급)` : wonText(p.base)}</td>
+            <td className="num">{s.wageType === "월급" ? "—" : wonText(p.weeklyHoliday)}</td>
             <td>{s.wageType === "월급" ? <span className="th-muted">—</span> : p.weeks.filter((w) => w.basis !== "none").map((w) => <span key={w.weekStart} className={`th-tag ${w.eligible ? "good" : "bad"}`} style={{ marginRight: 4 }}>{w.weekStart.slice(5)} {w.eligible ? "개근" : !w.over15 ? "15h<" : "결근"}</span>)}</td>
-            <td className="num th-strong">{won(p.total)}</td>
-            <td className="num">{s.wageType === "월급" ? <span className="th-muted">—</span> : won(tax.net)}</td>
+            <td className="num th-strong">{wonText(p.total)}</td>
+            <td className="num">{s.wageType === "월급" ? <span className="th-muted">—</span> : wonText(tax.net)}</td>
             <td className="th-small">{s.wageType === "월급" ? "—" : `지각 ${p.lateCount} · 조퇴 ${p.earlyCount} · 연장 ${p.overtimeHours}h`}</td>
           </tr>
         ))}</tbody>

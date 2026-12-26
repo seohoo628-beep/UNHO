@@ -305,6 +305,21 @@ export function posMonthBoard(records: readonly PosMonth[], today: string, yearP
 // 기간 매출 KPI 는 posmonth(원본)가 있으면 그 값을 쓰고, tx 와는 절대 더하지 않는다(이중 합산 금지).
 export type PosPeriodKind = "월" | "년";
 
+/**
+ * 기간(월·년)의 POS 월별 기록이 선택한 매장 범위(storeIds)를 모두 덮는지.
+ * 일부 매장만 POS 기록이 있으면 POS 매출(그 매장들만)과 장부 지출(범위 전체)의 매장 범위가 달라져
+ * 원가율·이익률이 왜곡되므로, 그때는 POS 원본 대신 장부(tx) 기준으로 표시한다.
+ */
+export interface PosPeriodCoverage { posStores: StoreId[]; missing: StoreId[]; full: boolean }
+export function posPeriodCoverage(records: readonly PosMonth[], storeIds: readonly StoreId[], period: PosPeriodKind, base: string): PosPeriodCoverage {
+  const year = base.slice(0, 4), month = base.slice(0, 7);
+  const fromMonth = period === "월" ? month : `${year}-01`;
+  const toMonth = period === "월" ? month : `${year}-12`;
+  const posStores = storeIds.filter((s) => records.some((r) => r.storeId === s && r.month >= fromMonth && r.month <= toMonth && r.net > 0));
+  const missing = storeIds.filter((s) => !posStores.includes(s));
+  return { posStores, missing, full: storeIds.length > 0 && missing.length === 0 };
+}
+
 export interface PosPeriodTotals extends PosMonthTotals {
   label: string; // '2026년 12월' · '2026년'
   months: number; // 기록이 있는 달 수
@@ -444,15 +459,18 @@ export function posDailyCoverage(
   return { months: months.sort(), posNet, expected, actual, ratio, gap: actual < expected * POS_DAILY_COVERAGE_GAP };
 }
 
-/** 월별 매출 추이: POS 월별 원본이 있는 달은 tx 합계 대신 POS 실매출로 바꾼다(더하지 않음). diff 도 다시 계산한다. */
+/** 월별 매출 추이: POS 월별 원본이 있는 달은 tx 합계 대신 POS 실매출로 바꾼다(더하지 않음). diff 도 다시 계산한다.
+ *  단, 선택한 매장 범위를 POS 기록이 모두 덮는 달만 바꾼다(일부 매장만 POS 면 장부 매출 그대로). */
 export type PosMonthPoint = MonthPoint & { pos?: boolean };
 export function monthlySalesWithPos(months: readonly MonthPoint[], records: readonly PosMonth[], storeIds: readonly StoreId[]): PosMonthPoint[] {
-  const by = new Map<string, number>();
+  const by = new Map<string, { net: number; stores: Set<StoreId> }>();
   for (const r of records) {
     if (!storeIds.includes(r.storeId) || !(r.net > 0)) continue;
-    by.set(r.month, (by.get(r.month) ?? 0) + r.net);
+    const b = by.get(r.month) ?? { net: 0, stores: new Set<StoreId>() };
+    b.net += r.net; b.stores.add(r.storeId); by.set(r.month, b);
   }
-  const out: PosMonthPoint[] = months.map((m) => (by.has(m.month) ? { ...m, sales: by.get(m.month)!, pos: true } : { ...m, pos: false }));
+  const covered = (month: string) => { const b = by.get(month); return !!b && storeIds.every((s) => b.stores.has(s)); };
+  const out: PosMonthPoint[] = months.map((m) => (covered(m.month) ? { ...m, sales: by.get(m.month)!.net, pos: true } : { ...m, pos: false }));
   out.forEach((o, i) => { o.diff = i > 0 && out[i - 1].sales > 0 ? changePct(o.sales, out[i - 1].sales) : null; });
   return out;
 }
