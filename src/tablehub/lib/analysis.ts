@@ -1,16 +1,18 @@
 // 매출 분석(/tablehub/analysis) 탭 선택·스마트 기본 탭·빈 상태 안내를 정하는 순수 함수.
 import type { PosMonth, StoreId, Tx } from "./types";
 
-export type AnalysisTab = "요일·시간대" | "월별 종합(POS)" | "메뉴별 판매량" | "현금 시재";
-export const ANALYSIS_TABS: readonly AnalysisTab[] = ["요일·시간대", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"];
+export type AnalysisTab = "요일·시간대" | "시간대별" | "월별 종합(POS)" | "메뉴별 판매량" | "현금 시재";
+export const ANALYSIS_TABS: readonly AnalysisTab[] = ["요일·시간대", "시간대별", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"];
 // 화면에 보여 주는 탭 이름(사장님 말). 내부 값(ANALYSIS_POS_TAB 등)과 주소(?tab=posmonth)는 그대로 두고 표시만 바꾼다.
 export const ANALYSIS_TAB_LABEL: Record<AnalysisTab, string> = {
   "요일·시간대": "요일·시간대",
+  "시간대별": "시간대별",
   "월별 종합(POS)": "이번 달 마감",
   "메뉴별 판매량": "메뉴별 판매량",
   "현금 시재": "현금 시재",
 };
 export const ANALYSIS_DEFAULT_TAB: AnalysisTab = "요일·시간대";
+export const ANALYSIS_HOURLY_TAB: AnalysisTab = "시간대별";
 export const ANALYSIS_POS_TAB: AnalysisTab = "월별 종합(POS)";
 export const ANALYSIS_MENU_TAB: AnalysisTab = "메뉴별 판매량";
 export const ANALYSIS_CASH_TAB: AnalysisTab = "현금 시재";
@@ -24,6 +26,7 @@ export function analysisTabFromQuery(q: string | null | undefined): AnalysisTab 
   if (!s) return null;
   if (s === "posmonth" || s === "monthly" || s === "pos" || s === "month" || s === "월별종합" || s === "월별종합(pos)") return ANALYSIS_POS_TAB;
   if (s === "dow" || s === "weekday" || s === "dowhour" || s === "hour" || s === "time" || s === "요일시간대" || s === "요일·시간대") return ANALYSIS_DEFAULT_TAB;
+  if (s === "hourly" || s === "poshourly" || s === "hour-sales" || s === "hoursales" || s === "timeband" || s === "시간대" || s === "시간대별" || s === "시간대별 매출" || s === "시간대별매출") return ANALYSIS_HOURLY_TAB;
   if (s === "menu" || s === "menus" || s === "menusale" || s === "menusales" || s === "menu-sales" || s === "메뉴" || s === "메뉴별" || s === "메뉴별판매" || s === "메뉴별판매량" || s === "메뉴별 판매량") return ANALYSIS_MENU_TAB;
   if (s === "cash" || s === "cashcount" || s === "현금시재") return ANALYSIS_CASH_TAB;
   return null;

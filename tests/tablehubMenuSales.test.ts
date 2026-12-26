@@ -100,7 +100,7 @@ test("기간 필터: 전체 / 최근 7일(오늘 포함 7일) / 최근 30일 —
 });
 
 test("매출 분석 탭: 「메뉴별 판매량」이 추가되고 ?tab=menu 딥링크로 바로 열린다", () => {
-  assert.deepEqual([...ANALYSIS_TABS], ["요일·시간대", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"]);
+  assert.deepEqual([...ANALYSIS_TABS], ["요일·시간대", "시간대별", "월별 종합(POS)", "메뉴별 판매량", "현금 시재"]);
   assert.equal(ANALYSIS_MENU_TAB, "메뉴별 판매량");
   assert.equal(analysisTabFromQuery("menu"), "메뉴별 판매량");
   assert.equal(analysisTabFromQuery("menusale"), "메뉴별 판매량");

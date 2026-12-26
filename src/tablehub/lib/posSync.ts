@@ -1,15 +1,15 @@
-// POS 자동 동기화(FirstPOS 등) — 일별(daily)·월별(monthly)·메뉴별(menu) 수신 본문을 장부 기록으로 바꾼다(순수 함수).
-// 같은 날·같은 달·같은 메뉴를 다시 보내도 매번 같은 id 로 업서트되어 중복이 생기지 않는다.
+// POS 자동 동기화(FirstPOS 등) — 일별(daily)·월별(monthly)·메뉴별(menu)·시간대별(hourly) 수신 본문을 장부 기록으로 바꿈(순수 함수).
+// 같은 날·같은 달·같은 메뉴·같은 날짜·시간대를 다시 보내도 매번 같은 id 로 업서트되어 중복이 생기지 않는다.
 import { createHash } from "crypto";
 import { normalizeChannel, parseAmount } from "./importer";
 import { normalizePosMonths, won } from "./posMonth";
 import { resolveStoreParam } from "./stores";
-import type { Channel, MenuSale, PosMonth, StoreId, Tx } from "./types";
+import type { Channel, MenuSale, PosHourly, PosMonth, StoreId, Tx } from "./types";
 
-export const POS_SYNC_MODES = ["daily", "monthly", "menu"] as const;
+export const POS_SYNC_MODES = ["daily", "monthly", "menu", "hourly"] as const;
 export type PosSyncMode = (typeof POS_SYNC_MODES)[number];
 /** 한 번에 받는 기록 수 상한(모드별). */
-export const POS_SYNC_MAX: Record<PosSyncMode, number> = { daily: 500, monthly: 36, menu: 3000 };
+export const POS_SYNC_MAX: Record<PosSyncMode, number> = { daily: 500, monthly: 36, menu: 3000, hourly: 2000 };
 export const POS_SYNC_SOURCE = "firstpos" as const;
 export const POS_SYNC_MEMO = "FirstPOS 자동 연동(일별)";
 
@@ -38,11 +38,13 @@ const LIST_KEYS: Record<PosSyncMode, string[]> = {
   daily: ["records", "daily", "rows", "items"],
   monthly: ["records", "monthly", "rows", "items"],
   menu: ["records", "menu", "items", "rows"],
+  hourly: ["records", "hourly", "rows", "items"],
 };
 
 function looksLikeRecord(mode: PosSyncMode, b: Record<string, unknown>): boolean {
   if (mode === "daily") return b.date != null && (b.netSales != null || b.net != null || b.sales != null);
   if (mode === "monthly") return (b.month != null || b.year != null) && (b.netSales != null || b.net != null);
+  if (mode === "hourly") return b.hour != null && (b.netSales != null || b.net != null || b.sales != null);
   return b.date != null && (b.menuName != null || b.menu != null);
 }
 
@@ -51,7 +53,8 @@ function looksLikeRecord(mode: PosSyncMode, b: Record<string, unknown>): boolean
  *   { "mode": "daily",   "records": [ { "date", "netSales", ... } ] }
  *   { "mode": "monthly", "records": [ { "year", "month", "netSales", ... } ] }
  *   { "mode": "menu",    "records": [ { "date", "menuName", "qty", "sales" } ] }
- * records 대신 daily·monthly·menu·rows·items 배열도 받고, 배열 없이 mode 와 기록 필드만 있는 단건 객체도 받는다.
+ *   { "mode": "hourly",  "records": [ { "date", "hour", "netSales", "count" } ] }
+ * records 대신 daily·monthly·menu·hourly·rows·items 배열도 받고, 배열 없이 mode 와 기록 필드만 있는 단건 객체도 받는다.
  */
 export function posSyncRequestOf(body: unknown): PosSyncRequest {
   const out: PosSyncRequest = { mode: null, store: null, list: [], errors: [] };
@@ -250,4 +253,86 @@ export function normalizePosSyncMenu(storeId: StoreId, list: unknown[]): PosSync
   });
   const menus = [...by.values()].sort((a, b) => a.date.localeCompare(b.date) || a.menu.localeCompare(b.menu));
   return { menus, dates: [...dates].sort(), errors };
+}
+
+// ── 시간대별 매출 (mode: "hourly") ─────────────────────────────
+// { date, hour(0~23), netSales, count } → poshourly 기록. 날짜·시간마다 id 가 고정이라 다시 보내면 덮어쓴다.
+// FirstPOS 당일매출상세현황(000183)의 영수증별 시각을 합쳐 보내거나, 시간대별 매출 표(모바일 mob_sale_time010.do)를 그대로 보낸다.
+
+export const posSyncHourlyId = (storeId: StoreId, date: string, hour: number) => `firstpos-hourly-${storeId}-${date}-${pad(hour)}`;
+export const posSyncHourlyDedupKey = (storeId: StoreId, date: string, hour: number) => `firstpos-hourly:${storeId}:${date}:${pad(hour)}`;
+
+/**
+ * 시간대 표기 → 0~23 정수. '18' · '18시' · '18:30' · '18시~19시' · '1830' · '오후 6시' 를 읽는다. 못 읽으면 null.
+ */
+export function parseSyncHour(v: unknown): number | null {
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) return null;
+    const h = Math.trunc(v);
+    return h >= 0 && h <= 23 ? h : null;
+  }
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  if (/^\d{3,4}$/.test(s)) {
+    const h = Math.floor(Number(s) / 100);
+    return h >= 0 && h <= 23 ? h : null;
+  }
+  const m = /^(오전|오후)?\s*(\d{1,2})\s*(?:[:시]|$)/.exec(s);
+  if (!m) return null;
+  let h = Number(m[2]);
+  if (m[1] === "오후" && h < 12) h += 12;
+  if (m[1] === "오전" && h === 12) h = 0;
+  return h >= 0 && h <= 23 ? h : null;
+}
+
+export interface PosSyncHourlyNormalized { rows: PosHourly[]; dates: string[]; errors: string[] }
+
+/**
+ * 시간대별 매출 검사·변환. 각 줄: { date, hour, netSales, count? }
+ * - date 필수(YYYY-MM-DD) · hour 필수(0~23) · netSales 는 0 이상의 원
+ * - netSales 와 count 가 둘 다 0 인 줄은 쓰지 않는다(보고서의 빈 시간대)
+ * - 같은 날짜·시간이 두 번 오면 오류로 거른다(합치지 않는다 — 이중 합산 방지)
+ */
+export function normalizePosSyncHourly(storeId: StoreId, list: unknown[]): PosSyncHourlyNormalized {
+  const rows: PosHourly[] = [];
+  const errors: string[] = [];
+  const dates = new Set<string>();
+  const seen = new Set<string>();
+  list.slice(0, POS_SYNC_MAX.hourly).forEach((raw, i) => {
+    const at = `${i + 1}번째`;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { errors.push(`${at}: 시간대별 매출 형식이 아닙니다.`); return; }
+    const r = raw as Record<string, unknown>;
+    const date = String(r.date ?? r.day ?? "").trim();
+    if (!isYmd(date)) { errors.push(`${at}: date 는 YYYY-MM-DD 형식의 실제 날짜여야 합니다.`); return; }
+    const hour = parseSyncHour(r.hour ?? r.time ?? r.hourOfDay ?? r.hh);
+    if (hour == null) { errors.push(`${at}(${date}): hour(시간대)는 0~23시여야 합니다.`); return; }
+    const key = `${date}#${hour}`;
+    if (seen.has(key)) { errors.push(`${at}(${date} ${pad(hour)}시): 같은 날짜·시간대가 두 번 있습니다.`); return; }
+    seen.add(key);
+    const net = parseAmount(r.netSales ?? r.net ?? r.sales ?? r.amount);
+    if (!(net >= 0) || net > 100_000_000_000) { errors.push(`${at}(${date} ${pad(hour)}시): netSales(시간대 실매출)는 0 이상의 원 단위 숫자여야 합니다.`); return; }
+    const count = parseAmount(r.count ?? r.receipts ?? r.cnt);
+    if (!(count >= 0)) { errors.push(`${at}(${date} ${pad(hour)}시): count(영수건수)는 0 이상이어야 합니다.`); return; }
+    const discount = parseAmount(r.discount ?? r.totalDiscount);
+    if (discount < 0) { errors.push(`${at}(${date} ${pad(hour)}시): discount(할인)는 0 이상이어야 합니다.`); return; }
+    const grossRaw = r.grossSales ?? r.gross;
+    const gross = grossRaw != null && String(grossRaw).trim() !== "" ? parseAmount(grossRaw) : net + discount;
+    if (gross < 0) { errors.push(`${at}(${date} ${pad(hour)}시): grossSales(총매출)는 0 이상이어야 합니다.`); return; }
+    const card = parseAmount(r.card);
+    const cash = parseAmount(r.cash);
+    const other = parseAmount(r.other);
+    if (card < 0 || cash < 0 || other < 0) { errors.push(`${at}(${date} ${pad(hour)}시): card·cash·other 는 0 이상이어야 합니다.`); return; }
+    if (net === 0 && count === 0) return; // 보고서의 빈 시간대는 저장하지 않는다
+    dates.add(date);
+    const rec: PosHourly = {
+      id: posSyncHourlyId(storeId, date, hour), kind: "poshourly", storeId,
+      dedupKey: posSyncHourlyDedupKey(storeId, date, hour),
+      date, hour, net, count, gross, discount: discount || undefined,
+      card: r.card != null ? card : undefined, cash: r.cash != null ? cash : undefined, other: r.other != null ? other : undefined,
+      posSource: POS_SYNC_SOURCE, source: "firstpos",
+    };
+    rows.push(rec);
+  });
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour);
+  return { rows, dates: [...dates].sort(), errors };
 }
