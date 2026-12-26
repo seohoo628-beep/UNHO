@@ -7,6 +7,7 @@ import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { ClosingReceiptTrigger } from "@th/components/ClosingReceiptCard";
 import { RedpenDiagnosticTrigger } from "@th/components/RedpenDiagnostic";
+import { RedpenAutoPopup } from "@th/components/RedpenAutoPopup";
 import { ComplianceAlertBanner } from "@th/components/ComplianceAlert";
 import { HomeSnapshot } from "@th/components/HomeSnapshot";
 import { TrialReportBanner } from "@th/components/TrialReportBanner";
@@ -160,6 +161,8 @@ export default function Dashboard() {
     <>
       {/* 체험 계정 배너: 무료 체험이 D-5 이내(25일 차~)거나 끝났을 때만 30일 성과 리포트 카드를 강조해 맨 위에 보여 준다. */}
       <TrialReportBanner />
+      {/* 조건부 1회 자동 팝업 — 첫 진입·새 달·새 빨간펜 항목이 생겼을 때만. 기존 버튼으로 언제든 다시 열 수 있다. */}
+      <RedpenAutoPopup />
       {/* 서류 만료(보건증·영업신고증·위생교육) D-30 이하·만료가 있을 때만 맨 위에 compact 배지로 강조 */}
       <ComplianceAlertBanner />
       <HomeSnapshot {...snapshot} />
