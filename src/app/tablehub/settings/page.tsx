@@ -12,7 +12,8 @@ import { DELIVERY_CHANNELS, type StoreId, type StoreSettings, type Template } fr
 import { checkAddress } from "@th/lib/validate";
 import { daysInMonth } from "@th/lib/finance";
 import { POS_VENDOR_LABEL, type PosVendor } from "@th/lib/posVendors";
-import { thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
+import { thAuditLog, thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
+import type { AuditLogItem } from "@th/lib/audit";
 
 type Tab = "매장 설정" | "매장 위치" | "포스 연동";
 
@@ -42,7 +43,54 @@ export default function Settings() {
         <h2>정기 알림</h2>
         <p className="th-muted" style={{ margin: "8px 0 0" }}>예약을 등록하면 고객에게 접수 문자, 대표 번호로 접수 알림을 바로 보냅니다(매장별로 끌 수 있음). 매일 08:00에 전날 실적(매장별 매출, 목표 달성률, 확인 필요 항목, 오늘 예약)을 아침 리포트 수신 번호로 문자로 보냅니다. 같은 시각에 내일 예약 고객에게 확인 문자를 보냅니다(매장별로 켠 경우). 수신 번호가 없거나 문자 설정이 없으면 보내지 않습니다.</p>
       </div>
+      {th.mode === "live" && th.can.settings && <AuditPanel />}
     </>
+  );
+}
+
+/** 장부 수정·삭제 감사 로그(대표 이상). 누가 언제 어떤 기록을 바꿨는지와 그 전 내용을 보여 준다. */
+function AuditPanel() {
+  const th = useTh();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<AuditLogItem[] | null>(null);
+  async function load() {
+    setBusy(true);
+    const r = await thAuditLog(200);
+    setBusy(false);
+    if (!r.ok) return th.toast(r.error, true);
+    setItems(r.data);
+  }
+  return (
+    <div className="th-card">
+      <div className="th-cardhead">
+        <div><h2>장부 수정·삭제 이력</h2><div className="th-muted th-small">매출·지출 등 기록을 고치거나 지우면 누가·언제·무엇을 바꿨는지와 그 전 내용이 남습니다. 일반 직원은 장부 삭제가 막힙니다.</div></div>
+        <button type="button" className="th-btn sm" disabled={busy} onClick={() => { setOpen((v) => !v); if (!open && items == null) void load(); }}>{busy ? "불러오는 중…" : open ? "닫기" : "이력 보기"}</button>
+      </div>
+      {open && (
+        items == null ? <div className="th-empty">불러오는 중입니다…</div>
+          : items.length === 0 ? <div className="th-empty">아직 수정·삭제 이력이 없습니다.</div>
+          : (
+            <div className="th-tablewrap">
+              <table>
+                <thead><tr><th>일시</th><th>매장</th><th>사람</th><th>동작</th><th>대상</th><th>바뀌기 전 내용</th></tr></thead>
+                <tbody>
+                  {items.map((a) => (
+                    <tr key={a.id}>
+                      <td>{new Date(a.at).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</td>
+                      <td>{storeName(a.storeId as never)}</td>
+                      <td className="th-strong">{a.who}</td>
+                      <td><span className={`th-tag ${a.action === "delete" ? "bad" : "warn"}`}>{a.action === "delete" ? "삭제" : "수정"}</span></td>
+                      <td className="th-muted">{a.targetKind === "tx" ? "장부" : a.targetKind}{a.targetId ? ` · ${a.targetId}` : ""}</td>
+                      <td className="th-muted">{a.prevSummary}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+      )}
+    </div>
   );
 }
 

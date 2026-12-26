@@ -76,6 +76,8 @@ export const PosExcelImport = forwardRef<PosExcelImportHandle, { onDone?: (r: Po
           const days = pending.result.parsed.days;
           const records = buildPosDailyRecords(uploadStore, days);
           const rep = replacedDailySales(th.all<Tx>("tx"), uploadStore, records);
+          // 기존 장부 매출 대체는 삭제(thRemove)라 직원 계정은 할 수 없다 — saves 전에 막는다.
+          if (rep.ids.length && !th.can.staff) { th.toast("직원 계정은 기존 장부 매출을 POS 일별 값으로 대체(삭제)할 수 없습니다. 매니저·대표에게 요청해 주세요.", true); return; }
           const ok = await th.save(records);
           if (!ok) return;
           if (rep.ids.length) await th.remove(rep.ids); // 같은 날짜의 옛 장부 매출은 POS 일별 값으로 대체(이중 합산 방지)

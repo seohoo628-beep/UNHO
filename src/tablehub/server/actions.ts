@@ -15,6 +15,7 @@ import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
 import { normalizePhotoIngredients, normalizePhotoReservations, normalizePhotoShifts, type PhotoKind } from "../lib/photoInput";
 import { dedupKeyChunks } from "../lib/importer";
+import { AUDIT_KIND, TX_DELETE_DENIED, canDeleteRecord, isChanged, summarizeRecord, toAuditRow, type AuditAction, type AuditEntry, type AuditLogItem } from "../lib/audit";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
@@ -28,7 +29,8 @@ type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
 
 // 화면 저장 창구(thSave)로는 다룰 수 없는 기록. 전용 함수로만 쓴다.
-const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey"];
+// audit(수정·삭제 감사 로그)는 서버가 직접 남기기만 하고 화면 저장으로는 쓰지 못한다.
+const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey", "audit"];
 type Need = "staff" | "settings" | "members";
 const NEED_MSG: Record<Need, string> = { staff: "매니저 이상 권한이 필요합니다.", settings: "대표 권한이 필요합니다.", members: "마스터(대표) 전용 기능입니다." };
 
@@ -79,31 +81,52 @@ function checkRecord(r: AnyRecord, w: Who) {
   needStore(w, r.storeId);
   needKind(w, r.kind);
 }
-/** 같은 id의 기존 기록이 다른 종류·다른 매장이면 덮어쓰지 못하게 막는다. */
-async function guardExisting(records: AnyRecord[], w: Who) {
+/** 같은 id의 기존 기록이 다른 종류·다른 매장이면 덮어쓰지 못하게 막고, 있던 기록을 돌려준다(수정 감사 로그용). */
+async function guardExisting(records: AnyRecord[], w: Who): Promise<Map<string, AnyRecord>> {
   const svc = createSupabaseServiceClient();
   const kindOf = new Map(records.map((r) => [r.id, r.kind as string]));
   const ids = [...kindOf.keys()];
+  const existing = new Map<string, AnyRecord>();
   for (let i = 0; i < ids.length; i += 300) {
-    const { data, error } = await svc.from("th_records").select("id,kind,store_id").in("id", ids.slice(i, i + 300));
+    const { data, error } = await svc.from("th_records").select("*").in("id", ids.slice(i, i + 300));
     if (error) throw new Error(error.message);
     for (const row of data ?? []) {
       if (row.kind !== kindOf.get(row.id)) throw new Error("이미 다른 종류로 저장된 기록입니다.");
       needStore(w, row.store_id);
+      existing.set(row.id, fromRow(row as Row));
     }
   }
+  return existing;
+}
+
+/** 수정·삭제 감사 로그(th_records kind=audit)를 남긴다. 실패해도 원래 저장·삭제를 막지 않게 호출부에서 삼킨다. */
+async function writeAudit(entries: AuditEntry[]) {
+  if (!entries.length) return;
+  const rows = entries.map((e) => toAuditRow(`audit-${randomUUID()}`, e));
+  const svc = createSupabaseServiceClient();
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await svc.from("th_records").insert(rows.slice(i, i + 500));
+    if (error) throw new Error(error.message);
+  }
+}
+/** 누가·언제·어느 매장·어느 기록을 수정/삭제했고, 그 전 내용이 무엇이었는지. */
+function auditEntryOf(w: Who, action: AuditAction, target: AnyRecord): AuditEntry {
+  return { who: w.name, whoId: w.memberId ?? null, whoRole: w.role, when: new Date().toISOString(), storeId: target.storeId, targetId: target.id, targetKind: target.kind, action, prevSummary: summarizeRecord(target) };
 }
 
 export async function thSave(records: AnyRecord[]): Promise<Res<number>> {
   try {
     const w = await requireLive();
     records.forEach((r) => checkRecord(r, w));
-    await guardExisting(records, w);
+    const existing = await guardExisting(records, w);
     const svc = createSupabaseServiceClient();
     for (let i = 0; i < records.length; i += 500) {
       const { error } = await svc.from("th_records").upsert(records.slice(i, i + 500).map((r) => toRow(r, w.name)), { onConflict: "id" });
       if (error) throw new Error(error.message);
     }
+    // 기존 기록을 실제로 바꾼 저장만 감사 로그에 남긴다(새 기록·내용이 같은 재저장은 남기지 않는다).
+    const changed = records.filter((r) => { const prev = existing.get(r.id); return !!prev && isChanged(prev, r); });
+    await writeAudit(changed.map((r) => auditEntryOf(w, "update", existing.get(r.id)!))).catch(() => undefined);
     if (w.role !== "master") await noticeForSave(records, w.name);
     return { ok: true, data: records.length };
   } catch (e) { return fail(e); }
@@ -113,11 +136,18 @@ export async function thRemove(ids: string[]): Promise<Res<number>> {
   try {
     const w = await requireLive();
     const svc = createSupabaseServiceClient();
-    const { data: rows, error: readErr } = await svc.from("th_records").select("id,kind,store_id").in("id", ids);
+    const { data: rows, error: readErr } = await svc.from("th_records").select("*").in("id", ids);
     if (readErr) throw new Error(readErr.message);
-    for (const r of rows ?? []) { needStore(w, r.store_id); needKind(w, r.kind); }
+    for (const r of rows ?? []) {
+      needStore(w, r.store_id);
+      needKind(w, r.kind);
+      // 일반 직원(staff)은 장부(tx) 삭제 불가 — 매니저·대표·마스터만 삭제할 수 있다.
+      if (!canDeleteRecord(w.role, r.kind)) throw new Error(TX_DELETE_DENIED);
+    }
+    const prev = ((rows ?? []) as Row[]).map(fromRow);
     const { error } = await svc.from("th_records").delete().in("id", ids);
     if (error) throw new Error(error.message);
+    await writeAudit(prev.map((r) => auditEntryOf(w, "delete", r))).catch(() => undefined);
     return { ok: true, data: ids.length };
   } catch (e) { return fail(e); }
 }
@@ -153,19 +183,48 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
   } catch (e) { return fail(e); }
 }
 
-/** 가져오기 되돌리기: 그 가져오기로 들어온 기록만 지운다. */
+/** 가져오기 되돌리기: 그 가져오기로 들어온 기록만 지운다. 되돌리기는 장부 삭제라 매니저 이상만 할 수 있다. */
 export async function thUndoBatch(batchId: string): Promise<Res<number>> {
   try {
     const w = await requireLive();
+    if (!canOf(w.role).staff) throw new Error("직원 계정은 가져오기 되돌리기(장부 삭제)를 할 수 없습니다. 매니저에게 요청해 주세요.");
     const svc = createSupabaseServiceClient();
-    const { data: own } = await svc.from("th_records").select("store_id").eq("id", batchId).eq("kind", "batch").maybeSingle();
+    const { data: own } = await svc.from("th_records").select("*").eq("id", batchId).eq("kind", "batch").maybeSingle();
     if (!own) throw new Error("가져오기 이력을 찾지 못했습니다.");
     needStore(w, own.store_id);
-    const { data, error } = await svc.from("th_records").delete().eq("batch_id", batchId).neq("kind", "batch").select("id");
+    const { data, error } = await svc.from("th_records").delete().eq("batch_id", batchId).neq("kind", "batch").select("*");
     if (error) throw new Error(error.message);
+    const removed = (data ?? []) as Row[];
+    if (removed.length) {
+      const b = fromRow(own as Row) as AnyRecord & { fileName?: string };
+      await writeAudit([{ who: w.name, whoId: w.memberId ?? null, whoRole: w.role, when: new Date().toISOString(), storeId: own.store_id, targetId: batchId, targetKind: "batch", action: "delete", prevSummary: `가져오기 되돌리기: 「${b.fileName ?? ""}」 ${removed.length}건 삭제` }]).catch(() => undefined);
+    }
     const { data: b } = await svc.from("th_records").select("*").eq("id", batchId).maybeSingle();
     if (b) await svc.from("th_records").update({ data: { ...(b as Row).data, undone: true } }).eq("id", batchId);
-    return { ok: true, data: data?.length ?? 0 };
+    return { ok: true, data: removed.length };
+  } catch (e) { return fail(e); }
+}
+
+/** 장부 수정·삭제 감사 로그(최근 순, 최대 300건). 대표 이상만 본다. */
+export async function thAuditLog(limit = 100): Promise<Res<AuditLogItem[]>> {
+  try {
+    const w = await requireLive("settings");
+    const { data, error } = await createSupabaseServiceClient().from("th_records").select("id,store_id,data,created_at").eq("kind", AUDIT_KIND).in("store_id", w.stores).order("created_at", { ascending: false }).limit(Math.min(300, Math.max(1, Math.floor(limit) || 100)));
+    if (error) throw new Error(error.message);
+    const items: AuditLogItem[] = ((data ?? []) as { id: string; store_id: string; data: Partial<AuditEntry>; created_at: string }[]).map((r) => ({
+      id: r.id,
+      at: r.created_at,
+      who: r.data.who ?? "",
+      whoId: r.data.whoId ?? null,
+      whoRole: r.data.whoRole,
+      when: r.data.when ?? r.created_at,
+      storeId: r.store_id,
+      targetId: r.data.targetId ?? "",
+      targetKind: r.data.targetKind ?? "",
+      action: r.data.action === "delete" ? "delete" : "update",
+      prevSummary: r.data.prevSummary ?? "",
+    }));
+    return { ok: true, data: items };
   } catch (e) { return fail(e); }
 }
 

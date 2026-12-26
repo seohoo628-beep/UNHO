@@ -26,6 +26,8 @@ const noteOf = (t: Tx) => [t.vendor, t.memo, t.discount ? `할인 ${t.discount.t
 
 function Ledger() {
   const th = useTh();
+  // 장부(tx) 삭제는 매니저 이상만. 직원(staff) 계정에는 삭제 버튼을 비활성으로 두고 사유를 알린다(서버 thRemove 도 막는다).
+  const canDeleteTx = th.can.staff;
   const qs = useSearchParams();
   const [period, setPeriod] = useState<Period>("월");
   const [filter, setFilter] = useState<Filter>("전체");
@@ -98,7 +100,9 @@ function Ledger() {
                   <div className="l2">{t.date.slice(5).replace("-", ".")} {t.time} · {storeName(t.storeId)}{noteOf(t) ? ` · ${noteOf(t)}` : ""}</div>
                   {t.fee ? <div className="l2">수수료 {t.fee.toLocaleString("ko-KR")}원{t.feeEstimated ? " 추정" : ""}</div> : null}
                 </div>
-                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b><button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button></div>
+                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b>{canDeleteTx
+                  ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
+                  : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div>
               </div>
             ))}
           </div>
@@ -115,7 +119,9 @@ function Ledger() {
                     <td className="th-muted">{noteOf(t)}{t.items?.length ? ` · 품목 ${t.items.length}개` : ""}</td>
                     <td className="num th-strong">{t.amount.toLocaleString("ko-KR")}</td>
                     <td className="num th-muted">{t.fee ? `${t.fee.toLocaleString("ko-KR")}${t.feeEstimated ? " 추정" : ""}` : ""}</td>
-                    <td className="num"><button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button></td>
+                    <td className="num">{canDeleteTx
+                      ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
+                      : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,6 +130,7 @@ function Ledger() {
           </>
         )}
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{pos ? `${pos.label} POS 실매출은 위 「조회 매출」에 반영 · 아래 목록은 일별 장부 기록입니다 · ` : ""}{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
+        {!canDeleteTx && <p className="th-small th-muted" style={{ marginTop: 6 }}>직원 계정은 기존 장부 기록을 삭제할 수 없습니다(입력·금액 수정은 가능). 삭제는 매니저·대표에게 요청해 주세요.</p>}
       </div>
 
       {modal === "import" && <ImportWizard onClose={() => setModal(null)} only={["tx-sales", "tx-expense", "tx-purchase", "menusale"]} />}
@@ -266,6 +273,9 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
     if (!t.total) return th.toast("총매출을 입력해 주세요.", true);
     if (chk.diff < 0 && !confirm(`카드·현금·기타 합계 ${won(chk.sum)}이 총매출보다 ${won(-chk.diff)} 많습니다. 그래도 저장할까요?`)) return;
     if (priorSum > 0 && !confirm(`이 날짜에 저장된 마감 ${won(priorSum)}이 있습니다. 영수증 금액 ${won(t.total)}으로 덮어쓸까요?`)) return;
+    // 직원 계정은 기존 마감 칸을 0으로 지우는 삭제(thRemove)를 할 수 없다 — 사진 저장·매출 저장 전에 먼저 알린다.
+    const cleared = buildCloseTxs(storeId, f.date, amounts, th.settings(storeId).feeRates).removeIds.filter((id) => allTx.some((x) => x.id === id));
+    if (cleared.length && !th.can.staff) return th.toast("직원 계정은 기존 매출 마감 금액을 0으로 지우는 삭제를 할 수 없습니다. 금액을 고쳐 저장하거나 매니저에게 요청해 주세요.", true);
     setSaving(true);
     let photo: string | undefined;
     if (img && th.mode === "live") { const p = await thSavePhoto(storeId, img); if (p.ok) photo = p.data; }
@@ -421,7 +431,9 @@ function DailyClose({ onClose, initDate, initStore }: { onClose: () => void; ini
     if (counting && Math.abs(cc.diff) >= CASH_ALERT && !cash.memo.trim() && !confirm(`현금 차액이 ${cc.diff > 0 ? "+" : ""}${cc.diff.toLocaleString("ko-KR")}원입니다. 사유 없이 저장할까요?`)) return;
     setBusy(true);
     const { save, removeIds } = buildCloseTxs(storeId, date, amounts, th.settings(storeId).feeRates);
-    const gone = removeIds.filter((id) => all.some((x) => x.id === id));
+    const goneTx = removeIds.filter((id) => all.some((x) => x.id === id));
+    if (goneTx.length && !th.can.staff) { setBusy(false); return th.toast("직원 계정은 기존 매출 마감 금액을 0으로 지우는 삭제를 할 수 없습니다. 금액을 고쳐 저장하거나 매니저에게 요청해 주세요.", true); }
+    const gone = goneTx;
     if (!counting && hadCount) gone.push(cashCountId(storeId, date));
     const ok = ((save.length || counting) ? await th.save([...save, ...(counting ? [cc] : [])]) : true) && (gone.length ? await th.remove(gone) : true);
     setBusy(false);
@@ -619,6 +631,7 @@ function PasteTx({ onClose }: { onClose: () => void }) {
 
 function Batches({ onClose }: { onClose: () => void }) {
   const th = useTh();
+  const canDeleteTx = th.can.staff; // 되돌리기는 장부 삭제 — 매니저 이상만
   const list = useMemo(() => th.all<Batch>("batch").slice().sort((a, b) => (b.createdAt ?? b.id).localeCompare(a.createdAt ?? a.id)), [th]);
   return (
     <Modal title="가져오기 이력" onClose={onClose}>
@@ -629,7 +642,9 @@ function Batches({ onClose }: { onClose: () => void }) {
             <tr key={b.id} style={{ opacity: b.undone ? 0.5 : 1 }}>
               <td>{(b.createdAt ?? "").slice(0, 16).replace("T", " ") || "방금"}</td><td>{storeName(b.storeId)}</td><td>{b.source}</td><td className="th-muted">{b.fileName}</td>
               <td className="num">{b.count}</td><td className="num">{b.skipped}</td><td>{b.createdBy ?? ""}</td>
-              <td className="num">{b.undone ? <span className="th-tag">되돌림</span> : <button className="th-btn sm danger" onClick={async () => { if (confirm(`「${b.fileName}」로 들어온 ${b.count}건을 모두 삭제할까요?`) && (await th.undoBatch(b.id))) th.toast("되돌렸습니다."); }}>되돌리기</button>}</td>
+              <td className="num">{b.undone ? <span className="th-tag">되돌림</span> : canDeleteTx
+                ? <button className="th-btn sm danger" onClick={async () => { if (confirm(`「${b.fileName}」로 들어온 ${b.count}건을 모두 삭제할까요?`) && (await th.undoBatch(b.id))) th.toast("되돌렸습니다."); }}>되돌리기</button>
+                : <button className="th-btn sm" disabled title="직원 계정은 가져오기 되돌리기(장부 삭제)를 할 수 없습니다. 매니저 이상에게 요청해 주세요.">되돌리기</button>}</td>
             </tr>
           ))}</tbody>
         </table></div>

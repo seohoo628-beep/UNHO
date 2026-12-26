@@ -8,6 +8,7 @@ import { storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
 import { completion } from "@th/lib/checklist";
 import { cashCountId, cashOff, closeAmountsOf, closeTotals } from "@th/lib/close";
+import { ClosingReceiptModal } from "@th/components/ClosingReceiptCard";
 import type { Attendance, CashCount, CheckItem, StoreId, Tx } from "@th/lib/types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -16,6 +17,7 @@ export default function Closing() {
   const th = useTh();
   const [storeId, setStoreId] = useState<StoreId>(useDefaultStore());
   const [date, setDate] = useState(th.today);
+  const [receipt, setReceipt] = useState(false);
   const txs = th.all<Tx>("tx");
   const daySales = txs.filter((t) => t.storeId === storeId && t.date === date && t.type === "매출");
   const total = daySales.reduce((a, t) => a + t.amount, 0);
@@ -58,6 +60,15 @@ export default function Closing() {
         ))}
       </div>
       {date === th.today && <p className="th-small th-muted" style={{ marginTop: 12 }}>어제 마감을 못 했으면 날짜를 <button className="th-btn sm ghost" style={{ padding: "0 4px" }} onClick={() => setDate(addDays(th.today, -1))}>어제</button>로 바꿔 확인하세요.</p>}
+
+      <div className="th-card th-rcp-promo">
+        <div className="grow">
+          <b>오늘 내 주머니에 진짜 남은 돈</b>
+          <span className="th-muted th-small">오늘 마감을 영수증 카드 한 장으로. 매출에서 빠져나간 돈과 진짜 남은 돈을 카톡방에 캡처해 올리기 좋게 보여 줍니다.</span>
+        </div>
+        <button type="button" className="th-btn pri" onClick={() => setReceipt(true)}>마감 영수증 카드</button>
+      </div>
+      {receipt && <ClosingReceiptModal initStore={storeId} initDate={date} onClose={() => setReceipt(false)} />}
     </>
   );
 }

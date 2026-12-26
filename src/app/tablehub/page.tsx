@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
+import { ClosingReceiptTrigger } from "@th/components/ClosingReceiptCard";
 import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, channelMix, dailySales, daysInMonth, detectAlerts, man, monthlySales, periodRange, salesSplit, rangeDays, summarize, targetStatus, type Period } from "@th/lib/finance";
@@ -123,6 +124,7 @@ export default function Dashboard() {
         <p>작은 기록이 모여, 더 좋은 매장의 내일을 만듭니다.</p>
         <div className="th-heroline th-actions">
           <Seg value={period} options={PERIODS} onChange={setPeriod} />
+          <ClosingReceiptTrigger />
           <CaptureShare name="대시보드" />
           <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
         </div>
