@@ -4,32 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FOLDER_GROUPS, ARCHIVE_GROUP } from "@/lib/folders";
-
-const TABS: { href: string; label: string; ico: string; badge?: "approvals"; owner?: boolean; ceo?: boolean; notCeo?: boolean; finance?: boolean }[] = [
-  // 대표: 홈 · CEO 투두 · 상황판 · 영업현황 4개로 고정하고 나머지(명함·업무투두·태국·계산서·계약서)는 '더보기'로 연다.
-  { href: "/hub", label: "홈", ico: "🏠" },
-  { href: "/ceo-todos", label: "CEO 투두", ico: "✅", ceo: true },
-  { href: "/situation", label: "상황판", ico: "🧭", ceo: true },
-  { href: "/meetings", label: "미팅", ico: "📝", notCeo: true },
-  { href: "/todos", label: "투두", ico: "📋", notCeo: true },
-  { href: "/sales", label: "영업현황", ico: "📊", finance: true }, // 구분별 판매처·판매(재무 권한자·대표)
-  { href: "/thai-content", label: "태국", ico: "🇹🇭", notCeo: true }, // 태국 숏폼 채널(직원)
-  { href: "/payables", label: "미지급", ico: "💳", notCeo: true, finance: true },
-  // 브리핑은 '더보기' 전체 메뉴(🌅 CEO 아침 브리핑)로 접근 — 하단탭에서는 제외.
-];
-
-// 게스트(파트너) 전용 탭.
-const GUEST_TABS = [
-  { href: "/partner", label: "협업", ico: "🤝" },
-  { href: "/assets", label: "자료", ico: "🖼" },
-] as { href: string; label: string; ico: string; badge?: "approvals"; owner?: boolean; ceo?: boolean; notCeo?: boolean }[];
+import { bottomTabColumns, visibleBottomTabs } from "@/lib/bottomTabs";
 
 // 모바일 하단 고정 탭바. CEO 탭은 최운호 본인 계정만, 게스트는 협업·자료만.
 // '더보기'로 전체 폴더 시트를 열어 모든 메뉴(브리핑 포함)에 접근한다.
 export default function BottomTabs({ pendingCount, isOwner, isCeo = false, isFinance = false, isGuest = false }: { pendingCount: number; isOwner: boolean; isCeo?: boolean; isFinance?: boolean; isGuest?: boolean }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const tabs = isGuest ? GUEST_TABS : TABS.filter((t) => (!t.owner || isOwner) && (!t.ceo || isCeo) && (!t.notCeo || !isCeo) && (!t.finance || isFinance));
+  const tabs = visibleBottomTabs({ isOwner, isCeo, isFinance, isGuest });
 
   // 시트에 노출할 전체 폴더(역할 필터는 홈과 동일 규칙).
   const groups = isGuest
@@ -39,7 +21,7 @@ export default function BottomTabs({ pendingCount, isOwner, isCeo = false, isFin
         items: g.items.filter((it) => (!it.owner || isOwner) && (!it.ceo || isCeo) && (!it.finance || isFinance)),
       })).filter((g) => g.items.length > 0);
 
-  const cols = tabs.length + (isGuest ? 0 : 1);
+  const cols = bottomTabColumns(tabs, isGuest);
 
   return (
     <>

@@ -60,6 +60,7 @@ export const FOLDER_GROUPS: FolderGroup[] = [
       { href: "/mall-links", label: "🛍 자사몰·광고채널" },
       { href: "/sinmi", label: "🍚 신미집 관리", newTab: true },
       { href: "/daeun", label: "🐄 대운목장 관리", newTab: true },
+      { href: "/tablehub", label: "🍽 테이블허브", desc: "매장 운영 — 매출·장부·급여·예약 (대운목장·더블랙·새벽국밥·마티뇽)" },
     ],
   },
   {
