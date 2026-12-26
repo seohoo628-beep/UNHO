@@ -42,6 +42,10 @@
     {
       "path": "/api/cron/tablehub",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/tablehub-billing",
+      "schedule": "0 0 * * *"
     }
   ],
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)harubareun' ':(exclude)docs' ':(exclude)projects' ':(exclude).claude' ':(exclude).codex' ':(exclude)*.md'"

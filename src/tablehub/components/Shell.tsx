@@ -57,8 +57,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // 로그인 전에 매장 맥락(초대 링크)도, 로그인도 없으면 매장명을 하나도 보여 주지 않고 안내만 띄운다.
   const onJoin = path.startsWith("/tablehub/join");
   // 매장 등록(/tablehub/stores)은 매장이 하나도 없는 처음 방문자도 열 수 있는 시작 화면이다.
+  // 구독·결제(/tablehub/billing)는 로그인 전에도 요금제·법무 안내를 볼 수 있어야 해서(공개 상품 페이지) 막지 않는다.
   const onStores = path.startsWith("/tablehub/stores");
-  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin && !onStores;
+  const onBilling = path.startsWith("/tablehub/billing");
+  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin && !onStores && !onBilling;
   // 상단 매장 바: 마스터(플랫폼 대표)만 전체 매장 + 4개 매장 전환. 그 외 계정은 배정된 매장만 보인다.
   const tabs = storeTabs(th.role, th.stores);
   const myStores = STORES.filter((s) => tabs.stores.includes(s.id));
