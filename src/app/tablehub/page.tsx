@@ -6,6 +6,7 @@ import { useTh } from "@th/lib/store";
 import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { ClosingReceiptTrigger } from "@th/components/ClosingReceiptCard";
+import { RedpenDiagnosticTrigger } from "@th/components/RedpenDiagnostic";
 import { HomeSnapshot } from "@th/components/HomeSnapshot";
 import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
@@ -141,6 +142,7 @@ export default function Dashboard() {
         <div className="th-heroline th-actions">
           <Seg value={period} options={PERIODS} onChange={setPeriod} />
           <ClosingReceiptTrigger />
+          <RedpenDiagnosticTrigger />
           <CaptureShare name="대시보드" />
           <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
         </div>

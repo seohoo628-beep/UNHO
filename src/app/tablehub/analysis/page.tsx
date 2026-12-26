@@ -12,6 +12,7 @@ import { PosMonthPanel } from "@th/components/PosMonthPanel";
 import { MenuSalesPanel } from "@th/components/MenuSalesPanel";
 import { HourlySalesPanel } from "@th/components/HourlySalesPanel";
 import { PosExcelImport, type PosExcelImportHandle, type PosImported } from "@th/components/PosExcelImport";
+import { RedpenDiagnosticTrigger } from "@th/components/RedpenDiagnostic";
 import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, ANALYSIS_TAB_LABEL, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
 import type { CashCount, PosHourly, PosMonth, Tx } from "@th/lib/types";
 
@@ -80,6 +81,15 @@ export default function Analysis() {
       <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 월별 흐름은 어떤지, 현금이 어디서 어긋나는지 봅니다.`}>
         {tab === "요일·시간대" && <Seg value={range} options={RANGES as unknown as { v: typeof range; l: string }[]} onChange={setRange} />}
       </PageHead>
+
+      {/* 새는 돈 3초 빨간펜 진단서 — 지난달 장부에서 기준을 넘긴 비중과 월 누수 추정을 빨간펜으로 짚는다 */}
+      <div className="th-rp-banner">
+        <div>
+          <b>새는 돈 3초 빨간펜 진단서</b>
+          <div className="sub">지난달 장부에서 기준을 넘긴 인건비·식자재·마케팅·임대 비중과 월 누수 추정을 빨간펜 세 줄로 짚어 드립니다.</div>
+        </div>
+        <RedpenDiagnosticTrigger label="빨간펜 진단서 열기" className="th-btn sm pri" />
+      </div>
 
       {/* 매출 분석 상단: 탭 + POS 엑셀 올리기 하나(월별종합·일자별 매출 자동 인식) */}
       <div className="th-analbar">

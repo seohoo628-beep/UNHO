@@ -939,3 +939,59 @@
 .th-mmenu-item.on { border-color:var(--accent); color:var(--accent); font-weight:700; background:var(--good-bg); }
 .th-mmenu-item .cnt { font-size:11px; background:var(--accent); color:#fff; border-radius:99px; padding:0 7px; }
 @media print { .th-mmenu, .th-photosheet { display:none !important; } }
+
+/* 「새는 돈 3초 빨간펜 진단서」 카드 — 종이 진단서 위 빨간펜 밑줄·동그라미 */
+.th-rp-wrap { display:flex; justify-content:center; padding:2px 0 4px; }
+.th-rp-paper { position:relative; width:100%; max-width:420px; padding:18px 18px 14px; border-radius:16px; color:#231C1A;
+  background:repeating-linear-gradient(180deg, transparent 0, transparent 29px, rgba(120,90,80,.055) 29px, rgba(120,90,80,.055) 30px), #FFFDF8;
+  border:1px solid #EFE3D8; box-shadow:0 10px 24px rgba(90,40,30,.12); font-variant-numeric:tabular-nums; }
+.th-rp-eyebrow { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.08em; color:#C8322B; padding:2px 9px; border:1.5px solid #C8322B; border-radius:99px; transform:rotate(-2deg); }
+.th-rp-title { margin-top:6px; font-size:27px; font-weight:800; letter-spacing:-.04em; color:#231C1A; line-height:1.2; }
+.th-rp-sub { margin-top:3px; font-size:12.5px; color:#7A6A64; }
+.th-rp-sum { margin-top:12px; padding:12px 12px 8px; border-radius:12px; background:#FBEFEC; border:1px dashed rgba(200,50,43,.35); text-align:center; }
+.th-rp-sumlbl { font-size:13px; font-weight:650; color:#6B4A45; }
+.th-rp-sumlbl span { font-weight:500; color:#9A7B76; }
+.th-rp-circled { position:relative; display:inline-block; margin:6px 12px 2px; padding:2px 10px; }
+.th-rp-amt { display:inline-block; font-size:31px; font-weight:800; letter-spacing:-.04em; color:#C8322B; line-height:1.15; font-variant-numeric:tabular-nums; }
+.th-rp-amt.zero { margin:10px 0 4px; color:#6B4A45; }
+.th-rp-circle { position:absolute; left:-8px; top:-7px; width:calc(100% + 16px); height:calc(100% + 14px); pointer-events:none; overflow:visible; }
+.th-rp-circle path { fill:none; stroke:#C8322B; stroke-width:2.8; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.th-rp-sumsub { font-size:11.5px; color:#8A6F6A; }
+.th-rp-top { margin-top:10px; }
+.th-rp-toph { margin-bottom:2px; font-size:12px; font-weight:700; letter-spacing:.02em; color:#C8322B; }
+.th-rp-list { list-style:none; margin:0; padding:0; }
+.th-rp-item { padding:8px 0 7px; border-top:1px solid rgba(35,28,26,.1); }
+.th-rp-item:first-child { border-top:0; }
+.th-rp-head { display:flex; align-items:center; gap:7px; }
+.th-rp-num { flex:none; width:20px; height:20px; border-radius:50%; background:#C8322B; color:#fff; font-size:12px; font-weight:800; display:inline-grid; place-items:center; }
+.th-rp-name { font-size:15px; font-weight:700; color:#231C1A; }
+.th-rp-pctwrap { position:relative; display:inline-block; margin-left:auto; padding:0 2px 5px; }
+.th-rp-pct { font-size:19px; font-weight:800; letter-spacing:-.03em; color:#C8322B; }
+.th-rp-pen { display:block; position:absolute; left:0; right:0; bottom:-1px; width:100%; height:8px; overflow:visible; }
+.th-rp-pen path { fill:none; stroke:#C8322B; stroke-width:2.6; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.th-rp-gap { margin-top:1px; font-size:12px; color:#7A625E; }
+.th-rp-money { margin-top:2px; font-size:15px; font-weight:800; letter-spacing:-.02em; color:#C8322B; }
+.th-rp-money small { font-size:11.5px; font-weight:650; color:#9A6A64; }
+.th-rp-fix { margin-top:3px; font-size:12.5px; line-height:1.5; color:#4A3B38; }
+.th-rp-rest { margin-top:8px; padding-top:8px; border-top:2px solid rgba(35,28,26,.14); }
+.th-rp-resth { margin-bottom:4px; font-size:11.5px; font-weight:700; letter-spacing:.04em; color:#8A7A76; }
+.th-rp-restrow { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:2px 0; font-size:12.5px; color:#4A3B38; }
+.th-rp-restrow.red span { color:#C8322B; font-weight:700; }
+.th-rp-restrow.na span { color:#8A7A76; }
+.th-rp-restrow em { flex:none; font-style:normal; font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:99px; border:1px solid #C8322B; color:#C8322B; }
+.th-rp-foot { margin-top:10px; display:flex; flex-direction:column; gap:2px; font-size:10.5px; color:#9A8C88; }
+.th-rp-acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+.th-rp-acts .th-btn { flex:1 1 0; min-width:96px; height:46px; border-radius:12px; font-weight:700; font-size:14.5px; }
+.th-rp-acts .th-btn.pri { background:#C8322B; border-color:#C8322B; color:#fff; }
+.th-rp-empty { text-align:center; padding:22px 12px; border:1px dashed var(--line); border-radius:12px; background:var(--drop); }
+.th-rp-empty b { display:block; font-size:14.5px; }
+.th-rp-empty p { margin:6px 0 0; line-height:1.6; }
+.th-rp-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; padding:14px 16px; border-radius:14px; border:1px solid #EFD3CE; background:linear-gradient(135deg,#FFF8F6,#FBEFEC); }
+.th-rp-banner b { display:block; font-size:15px; letter-spacing:-.02em; color:#231C1A; }
+.th-rp-banner .sub { margin-top:2px; font-size:12.5px; color:#7A625E; }
+.th-rp-banner .th-btn.pri { background:#C8322B; border-color:#C8322B; color:#fff; }
+@media (max-width:640px) {
+  .th-rp-paper { padding:16px 14px 12px; }
+  .th-rp-title { font-size:25px; }
+  .th-rp-amt { font-size:28px; }
+}
