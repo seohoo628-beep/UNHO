@@ -91,8 +91,10 @@ test("소스: 홈 3숫자 요약 — 오늘 실매출 · 진짜 남은 돈 (추�
   assert.ok(page.includes("hasStoreData(txs, posRecords, th.storeIds)"));
   assert.ok(page.includes("wowPct(todaySum.sales, lastWeekSum.sales)"));
   const hs = src("../src/tablehub/components/HomeSnapshot.tsx");
-  for (const k of ["오늘 실매출", "진짜 남은 돈 (추정)", "전주 대비", "기록 없음", "지난주 같은 요일보다", "총매출에서 오늘 나간 돈을 뺀 금액", "영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다", "사진 촬영"]) assert.ok(hs.includes(k), k);
-  assert.ok(hs.includes("openPhotoSheet"));
+  for (const k of ["오늘 실매출", "진짜 남은 돈 (추정)", "전주 대비", "기록 없음", "지난주 같은 요일보다", "총매출에서 오늘 나간 돈을 뺀 금액"]) assert.ok(hs.includes(k), k);
+  assert.ok(hs.includes("<EmptyStoreStartCard />"));
+  const start = src("../src/tablehub/components/EmptyStoreStartCard.tsx");
+  for (const k of ["30초 시작", "영수증 1장으로 시작하세요", "사업자등록증으로 매장 확인", "영수증 1장 찍기", "매출 1건 직접 입력", "openPhotoSheet"]) assert.ok(start.includes(k), k);
   const css = src("../src/app/tablehub/tablehub.css");
   for (const k of [".th-hs-big", ".th-hs-card", ".th-hs-start", "font-variant-numeric:tabular-nums"]) assert.ok(css.includes(k), k);
 });

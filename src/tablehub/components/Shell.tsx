@@ -13,6 +13,7 @@ import { HeaderTools } from "./HeaderTools";
 import { MENU_ICON, MobileMenuSheet, MobileTabBar } from "./MobileNav";
 import { PhotoSheetHost } from "./PhotoSheet";
 import { StorePicker } from "./StorePicker";
+import { ReceiptProfitToastHost } from "./ReceiptProfitToast";
 import { UnhoHubChip } from "./UnhoHubChip";
 
 /**
@@ -55,7 +56,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const joinHref = invite ? invitePath(invite) : "/tablehub/join";
   // 로그인 전에 매장 맥락(초대 링크)도, 로그인도 없으면 매장명을 하나도 보여 주지 않고 안내만 띄운다.
   const onJoin = path.startsWith("/tablehub/join");
-  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin;
+  // 매장 등록(/tablehub/stores)은 매장이 하나도 없는 처음 방문자도 열 수 있는 시작 화면이다.
+  const onStores = path.startsWith("/tablehub/stores");
+  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin && !onStores;
   // 상단 매장 바: 마스터(플랫폼 대표)만 전체 매장 + 4개 매장 전환. 그 외 계정은 배정된 매장만 보인다.
   const tabs = storeTabs(th.role, th.stores);
   const myStores = STORES.filter((s) => tabs.stores.includes(s.id));
@@ -118,6 +121,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <MobileTabBar />
       <MobileMenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} />
       <PhotoSheetHost />
+      <ReceiptProfitToastHost />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkI
 import { ImportWizard } from "@th/components/ImportWizard";
 import { PosMonthStrip } from "@th/components/PosMonthSummaryCard";
 import { openPhotoSheet } from "@th/components/PhotoSheet";
+import { showReceiptProfitToast } from "@th/components/ReceiptProfitToast";
 import { WonInput } from "@th/components/WonInput";
 import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, todayKst, won, type Period } from "@th/lib/finance";
@@ -17,13 +18,20 @@ import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
 import { isChanged } from "@th/lib/audit";
-import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type Ingredient, type PosMonth, type StoreId, type Tx, type TxItem } from "@th/lib/types";
+import { mergeTxsAfterSave, receiptProfitFeedback } from "@th/lib/receiptFeedback";
+import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type FixedCost, type Ingredient, type PosMonth, type StoreId, type StoreSettings, type Tx, type TxItem } from "@th/lib/types";
 import { thAiText, thReadReceipt, thReadSalesReceipt, thSavePhoto } from "@th/server/actions";
 import { CLOSE_HALL, CASH_ALERT, buildCashCount, buildCloseTxs, cashCountId, closeAmountsOf, closeKey, closeTotals, isCloseTx, RECEIPT_SALES_MEMO, type CloseAmounts } from "@th/lib/close";
 import { salesAmounts, salesCheck } from "@th/lib/receiptSales";
 
 const PERIODS: Period[] = ["일", "주", "월", "년"];
 const EXP_CATS = ["식자재", "주류", "소모품", "인건비", "임대료", "공과금", "수수료", "마케팅", "수선", "기타"];
+/** 그 매장에 사업자등록증으로 세팅한 업종별 지출 카테고리가 있으면 그것을 먼저 보여 준다. */
+const expenseCatsFor = (settings: readonly StoreSettings[], storeId: StoreId, current?: string): string[] => {
+  const saved = settings.find((s) => s.storeId === storeId)?.expenseCategories;
+  const base = saved?.length ? saved : EXP_CATS;
+  return current && !base.includes(current) ? [current, ...base] : base;
+};
 type Filter = LedgerFilter;
 // 화면에는 사장님 말로: 거래내역(tx) → 「돈 들어온 것·나간 것」, 매출 → 들어온 돈, 매입·지출 → 나간 돈.
 const FILTER_OPTIONS: { v: Filter; l: string }[] = [{ v: "전체", l: "전체" }, { v: "매출", l: "들어온 돈" }, { v: "매입·지출", l: "나간 돈" }];
@@ -48,7 +56,7 @@ function Ledger() {
   const [more, setMore] = useState(false);
   const [sales, setSales] = useState<{ file: File; key: number } | null>(null);
   const heroStore = useDefaultStore();
-  useEffect(() => { if (qs.get("import")) setModal("import"); if (qs.get("close")) setModal("close"); }, [qs]);
+  useEffect(() => { if (qs.get("import")) setModal("import"); if (qs.get("close")) setModal("close"); if (qs.get("add")) setModal("add"); }, [qs]);
   // 주소가 바뀌어 들어오면(드릴다운·뒤로가기) 그 기간·필터를 다시 건다.
   useEffect(() => {
     const q = parseLedgerQuery((k) => qs.get(k), th.today || todayKst());
@@ -132,7 +140,7 @@ function Ledger() {
           </div>
         </div>
         {shown.length === 0 ? (
-          <Empty>{from} — {to} 기간{category ? ` · ${category}` : ""}에 기록이 없습니다.{category ? <div style={{ marginTop: 8 }}><button type="button" className="th-btn sm" onClick={() => setCategory("")}>분류 필터 해제</button></div> : null} 영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다.<div style={{ marginTop: 10 }}><button type="button" className="th-btn pri sm" onClick={openPhotoSheet}>사진 촬영</button></div></Empty>
+          <Empty>{from} — {to} 기간{category ? ` · ${category}` : ""}에 기록이 없습니다.{category ? <div style={{ marginTop: 8 }}><button type="button" className="th-btn sm" onClick={() => setCategory("")}>분류 필터 해제</button></div> : null}<span> 사업자등록증으로 매장을 확인하고 영수증 1장을 찍으면 바로 시작됩니다.</span><div style={{ marginTop: 10 }} className="th-actions"><button type="button" className="th-btn pri sm" onClick={openPhotoSheet}>사진 촬영</button><a className="th-btn sm" href="/tablehub/stores">사업자등록증으로 매장 확인</a></div></Empty>
         ) : (
           <>
           <div className="th-mcards">
@@ -322,13 +330,18 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
     const cleared = buildCloseTxs(storeId, f.date, amounts, th.settings(storeId).feeRates).removeIds.filter((id) => allTx.some((x) => x.id === id));
     if (cleared.length && !th.can.staff) return th.toast("직원 계정은 기존 매출 마감 금액을 0으로 지우는 삭제를 할 수 없습니다. 금액을 고쳐 저장하거나 매니저에게 요청해 주세요.", true);
     setSaving(true);
+    const beforeTxs = th.all<Tx>("tx");
     let photo: string | undefined;
     if (img && th.mode === "live") { const p = await thSavePhoto(storeId, img); if (p.ok) photo = p.data; }
     const { save, removeIds } = buildCloseTxs(storeId, f.date, amounts, th.settings(storeId).feeRates, { memo: RECEIPT_SALES_MEMO, discount: f.discount, photo });
-    const gone = removeIds.filter((id) => allTx.some((x) => x.id === id));
+    const gone = removeIds.filter((id) => beforeTxs.some((x) => x.id === id));
     const ok = (save.length ? await th.save(save) : true) && (gone.length ? await th.remove(gone) : true);
     setSaving(false);
-    if (ok) { th.toast(`${storeName(storeId)} ${f.date.slice(5).replace("-", "/")} 매출 ${won(t.total)}을 저장했습니다.`); onClose(); }
+    if (ok) {
+      const afterTxs = mergeTxsAfterSave(beforeTxs, save, gone);
+      showReceiptProfitToast(receiptProfitFeedback({ beforeTxs, afterTxs, storeIds: [storeId], date: f.date, fixed: th.all<FixedCost>("fixed") }, th.today), 1);
+      onClose();
+    }
   }
 
   const repick = (e: ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void load(file); };
@@ -407,8 +420,10 @@ function SalesReceipt({ onClose, initialFile }: { onClose: () => void; initialFi
 
 function AddTx({ onClose, initType = "매출" }: { onClose: () => void; initType?: Tx["type"] }) {
   const th = useTh();
+  const savedSettings = th.all<StoreSettings>("settings");
   const [f, setF] = useState({ storeId: useDefaultStore(), date: th.today, type: initType, channel: "홀" as Channel, category: "식자재", amount: 0, fee: 0, vendor: "", memo: "" });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
+  const cats = expenseCatsFor(savedSettings, f.storeId, f.category);
   async function submit() {
     const amount = f.amount;
     if (!amount) return th.toast("금액을 입력해 주세요.", true);
@@ -426,7 +441,7 @@ function AddTx({ onClose, initType = "매출" }: { onClose: () => void; initType
         <Field label="유형"><select value={f.type} onChange={(e) => set({ type: e.target.value as Tx["type"] })}><option>매출</option><option>매입</option><option>지출</option></select></Field>
         {f.type === "매출"
           ? <Field label="채널"><select value={f.channel} onChange={(e) => set({ channel: e.target.value as Channel })}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-          : <Field label="분류"><select value={f.category} onChange={(e) => set({ category: e.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>}
+          : <Field label="분류"><select value={f.category} onChange={(e) => set({ category: e.target.value })}>{cats.map((c) => <option key={c}>{c}</option>)}</select></Field>}
         <Field label="금액(원, 부가세 포함)"><WonInput className="th-input" value={f.amount} onValueChange={(amount) => set({ amount })} /></Field>
         {f.type === "매출" && DELIVERY_CHANNELS.includes(f.channel) && <Field label="수수료(비우면 설정 수수료율로 추정)"><WonInput className="th-input" value={f.fee} onValueChange={(fee) => set({ fee })} /></Field>}
         {f.type !== "매출" && <Field label="거래처"><input className="th-input" value={f.vendor} onChange={(e) => set({ vendor: e.target.value })} /></Field>}
@@ -597,6 +612,7 @@ function Receipt({ onClose }: { onClose: () => void }) {
   const [f, setF] = useState({ vendor: "", date: th.today, total: 0, category: "식자재" });
   const [items, setItems] = useState<TxItem[]>([]);
   const ings = th.all<Ingredient>("ingredient").filter((i) => i.storeId === storeId);
+  const cats = expenseCatsFor(th.all<StoreSettings>("settings"), storeId, f.category);
 
   async function pick(file?: File) {
     if (!file) return;
@@ -628,9 +644,11 @@ function Receipt({ onClose }: { onClose: () => void }) {
     const tx: Tx = { id: uid("tx"), kind: "tx", storeId, dedupKey, date: f.date, type: /식자재|주류/.test(f.category) ? "매입" : "지출", category: f.category, amount: total, vendor: f.vendor || undefined, pay: "기타", items: items.filter((i) => i.name), photo, memo: "증빙 사진 등록" };
     const { next, changes } = applyPurchase(th.all<Ingredient>("ingredient"), tx);
     const changed = next.filter((n) => { const o = th.all<Ingredient>("ingredient").find((x) => x.id === n.id)!; return o.stock !== n.stock || o.unitPrice !== n.unitPrice; });
+    const beforeTxs = th.all<Tx>("tx");
     const ok = await th.save([tx, ...changed]);
     if (ok) {
-      th.toast(changes.length ? `등록했습니다. 단가 인상 ${changes.map((c) => `${c.name} +${c.pct}%`).join(", ")}` : `등록했습니다.${changed.length ? ` 재고 ${changed.length}개 품목 반영` : ""}`);
+      const afterTxs = mergeTxsAfterSave(beforeTxs, [tx]);
+      showReceiptProfitToast(receiptProfitFeedback({ beforeTxs, afterTxs, storeIds: [storeId], date: f.date, fixed: th.all<FixedCost>("fixed") }, th.today), 1);
       onClose();
     }
   }
@@ -654,7 +672,7 @@ function Receipt({ onClose }: { onClose: () => void }) {
           <div className="th-form" style={{ marginTop: 12 }}>
             <Field label="거래처"><input className={`th-input${unsure.includes("vendor") ? " th-unsure" : ""}`} value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} /></Field>
             <Field label="일자"><input className={`th-input${unsure.includes("date") ? " th-unsure" : ""}`} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-            <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="분류"><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{cats.map((c) => <option key={c}>{c}</option>)}</select></Field>
             <Field label="합계(원)"><WonInput className={`th-input${unsure.includes("total") ? " th-unsure" : ""}`} value={f.total} onValueChange={(total) => setF({ ...f, total })} /></Field>
           </div>
           <div className="th-cardhead" style={{ marginTop: 14 }}><h3>품목 {items.length}개</h3><button className="th-btn sm" onClick={() => setItems([...items, { name: "", qty: 1, unit: "", unitPrice: 0, amount: 0 }])}>품목 추가</button></div>

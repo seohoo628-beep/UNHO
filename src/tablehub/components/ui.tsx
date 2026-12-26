@@ -140,6 +140,16 @@ export function download(name: string, text: string, type = "text/csv;charset=ut
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+/** PDF 같은 파일을 그대로 data URL로 읽는다. */
+export function readFileDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result ?? ""));
+    r.onerror = () => reject(new Error("파일을 읽지 못했습니다."));
+    r.readAsDataURL(file);
+  });
+}
+
 /** 사진을 긴 변 1280px JPEG로 줄여 data URL로 돌려준다. */
 export function shrinkImage(file: File, max = 1280, quality = 0.72): Promise<string> {
   return new Promise((resolve, reject) => {

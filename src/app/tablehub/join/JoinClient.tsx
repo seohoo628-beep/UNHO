@@ -104,6 +104,10 @@ export default function JoinClient({ storeId }: { storeId: StoreId | null }) {
               <span className="th-small th-muted">비밀번호를 잊었으면 대표에게 재설정을 요청해 주세요. 대표(마스터)는 <a href="/login" style={{ textDecoration: "underline" }}>운영 플랫폼 로그인</a>을 씁니다.</span>
               <button className="th-btn pri" disabled={busy}>{busy ? "확인 중…" : "로그인"}</button>
             </div>
+            <div className="th-loginstart">
+              <span>처음이신가요?</span>
+              <a href="/tablehub/stores">사업자등록증으로 3초 매장 등록 →</a>
+            </div>
           </form>
         )}
         {tab === "가입 신청" && !invite && (

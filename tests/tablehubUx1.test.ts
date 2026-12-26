@@ -179,9 +179,12 @@ test("소스: 홈 「어제 · 이번 주 · 이번 달」 3카드 + 인건비·
   for (const k of [
     "어제 실매출", "완결", "이번 주", "이번 달", "진짜 남은 돈 (추정)", "전주 대비", "전월 대비", "기록 없음",
     "이번 달 나간 돈", 'data-cost="인건비"', 'data-cost="식자재"', 'data-cost="지출"',
-    "오늘 실매출", "지난주 같은 요일보다", "총매출에서 오늘 나간 돈을 뺀 금액",
-    "영수증이나 거래명세서 사진 1장을 찍으면 바로 시작됩니다", "사진 촬영", "openPhotoSheet", 'from "next/link"',
+    "오늘 실매출", "지난주 같은 요일보다", "총매출에서 오늘 나간 돈을 뺀 금액", 'from "next/link"',
   ]) assert.ok(hs.includes(k), k);
+  // 기록 0건 새 매장은 UX-2 2단계 시작 카드로 연결된다
+  assert.ok(hs.includes("<EmptyStoreStartCard />"));
+  const start = src("../src/tablehub/components/EmptyStoreStartCard.tsx");
+  for (const k of ["사업자등록증으로 매장 확인", "영수증 1장 찍기", "매출 1건 직접 입력", "openPhotoSheet"]) assert.ok(start.includes(k), k);
   // 카드는 기간 장부로 가는 Link, 오늘 실매출은 카드가 아니라 아래 보조 줄(th-kptoday)에만 있다
   assert.ok(hs.includes("<Link className={`th-kpcard${main ? \" main\" : \"\"}`} href={c.href}"));
   const todayLine = hs.slice(hs.indexOf("th-kptoday\""));
