@@ -52,8 +52,11 @@ function needKind(w: Who, kind: string) {
   if (SYSTEM_KINDS.includes(kind)) throw new Error("이 기록은 화면에서 직접 바꿀 수 없습니다.");
   if (kind === "settings" && !can.settings) throw new Error(NEED_MSG.settings);
   if ((kind === "staff" || kind === "shift") && !can.staff) throw new Error(NEED_MSG.staff);
+  // 배달 정산(실입금·수수료)·메뉴 원가/마진·위생 서류는 민감한 재무·인사 정보라 직원(staff)은 읽지도 쓰지도 못한다(매니저 이상).
+  if ((kind === "dlvsettle" || kind === "menucost" || kind === "compliance") && !can.staff) throw new Error(NEED_MSG.staff);
   if (kind === "attendance" && !can.staff) throw new Error("근태 기록은 출퇴근 버튼으로만 남길 수 있습니다. 수정은 매니저에게 요청해 주세요.");
 }
+
 
 export interface Bootstrap { mode: Mode; role: Role; name: string; stores: StoreId[]; member: boolean; pending: number; records: AnyRecord[]; dbReady: boolean; ai: boolean; sms: boolean; error?: string }
 
@@ -362,6 +365,33 @@ export async function thReadBizCert(dataUrl: string): Promise<Res<BizCertRead>> 
     const read = normalizeBizCert(data);
     if (!read.name && !read.bizNo) throw new Error("사업자등록증에서 상호명과 사업자등록번호를 찾지 못했습니다. 더 밝고 선명한 사진으로 다시 올리거나 아래에서 직접 입력해 주세요.");
     return { ok: true, data: read };
+  } catch (e) {
+    const msg = friendlyAiError(e);
+    return { ok: false, error: /API 키가 설정되지|ANTHROPIC API 키/.test(msg) ? "AI 키가 없어 자동으로 읽지 못했습니다. 아래에서 직접 입력해 주세요." : msg };
+  }
+}
+
+// ── 보건증·영업신고증·위생교육 수료증 사진 읽기(만료 관리) ──────────────
+export interface ComplianceRead { docType: "보건증" | "영업신고증" | "위생교육" | ""; name: string; issuedDate: string; expiryDate: string; unsure: string[] }
+/** 보건증·영업신고증·위생교육 수료증 사진·PDF에서 서류 종류와 발급일·만료일을 읽는다. 확실하지 않은 칸은 unsure에 담는다. */
+export async function thReadComplianceDoc(dataUrl: string): Promise<Res<ComplianceRead>> {
+  try {
+    await requireLive();
+    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
+    if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
+    if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 3MB 이하로 올려 주세요.");
+    const file = m[1] === "application/pdf"
+      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
+      : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+    const data = await askJson<Record<string, unknown>>(
+      "대한민국 식당의 보건증(건강진단결과서)·영업신고증·식품위생교육 수료증 사진·PDF에서 적힌 값을 그대로 읽어 JSON만 출력한다. 보이지 않거나 흐린 값은 지어내지 말고 빈 문자열로 두며, 흐리거나 짐작한 칸은 unsure에 필드명을 적는다.",
+      [file, { type: "text", text: '형식: {"docType":"보건증|영업신고증|위생교육","name":"성명 또는 상호","issuedDate":"발급일·수료일 YYYY-MM-DD","expiryDate":"만료일·유효기간 YYYY-MM-DD(서류에 적혀 있을 때만)","unsure":["흐리거나 추정한 필드명"]}' }],
+      1000,
+    );
+    const pick = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : "");
+    const rawType = String(data.docType ?? "");
+    const docType = /보건|건강진단/.test(rawType) ? "보건증" : /영업\s*신고/.test(rawType) ? "영업신고증" : /위생\s*교육/.test(rawType) ? "위생교육" : "";
+    return { ok: true, data: { docType, name: String(data.name ?? "").trim().slice(0, 40), issuedDate: pick(data.issuedDate), expiryDate: pick(data.expiryDate), unsure: Array.isArray(data.unsure) ? data.unsure.map(String) : [] } };
   } catch (e) {
     const msg = friendlyAiError(e);
     return { ok: false, error: /API 키가 설정되지|ANTHROPIC API 키/.test(msg) ? "AI 키가 없어 자동으로 읽지 못했습니다. 아래에서 직접 입력해 주세요." : msg };

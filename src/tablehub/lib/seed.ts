@@ -1,7 +1,9 @@
 // 체험 모드 예시 데이터. 실제 매장 실적이 아니며 저장되지 않는다.
-import type { AnyRecord, Channel, StoreId } from "./types";
+import type { AnyRecord, Channel, ComplianceDocType, StoreId } from "./types";
 import { STORES, defaultSettings } from "./stores";
 import { addDays } from "./finance";
+import { complianceRecordId } from "./compliance";
+import { SAMPLE_DELIVERY_SETTLEMENTS } from "./deliverySettlement";
 
 // 날짜·매장별로 항상 같은 값이 나오는 의사 난수
 function rnd(seed: string): number {
@@ -91,6 +93,37 @@ export function buildSeed(today: string): AnyRecord[] {
 
   out.push({ id: "st-1", kind: "staff", storeId: "black", name: "예시 직원 A", role: "홀", wageType: "시급", wage: 11000, active: true, healthCertExpiry: addDays(today, 12), hireDate: addDays(today, -200), employmentType: "알바", workDays: ["월", "화", "수", "목", "금", "토"], workStart: "17:00", workEnd: "23:00", breakMin: 30, payDay: 10, bankAccount: "예시은행 110-000-000000", memo: "체험용 예시" });
   out.push({ id: "st-2", kind: "staff", storeId: "black", name: "예시 매니저 B", role: "매니저", wageType: "월급", wage: 3200000, active: true, hireDate: addDays(today, -500), employmentType: "정규직", workDays: ["월", "화", "수", "목", "금"], workStart: "10:00", workEnd: "19:00", breakMin: 60, payDay: 10, mealAllowance: 200000, bankAccount: "예시은행 110-000-000001", memo: "체험용 예시" });
+
+  // 위생·보건 서류(체험용 예시) — 보건증은 직원 명부 healthCertExpiry 로 만든다(st-1 = D-30).
+  const cmp = (storeId: StoreId, docType: ComplianceDocType, expiryDate?: string, issuedDate?: string) =>
+    out.push({ id: complianceRecordId(storeId, docType), kind: "compliance", storeId, docType, ...(expiryDate ? { expiryDate } : {}), ...(issuedDate ? { issuedDate } : {}), memo: "체험용 예시 서류" } as AnyRecord);
+  cmp("black", "위생교육", addDays(today, 25), addDays(today, -340));
+  cmp("black", "영업신고증", undefined, addDays(today, -600));
+  cmp("daewoon", "위생교육", addDays(today, 5), addDays(today, -360));
+  cmp("daewoon", "영업신고증", undefined, addDays(today, -800));
+  cmp("saebyeok", "위생교육", addDays(today, -2), addDays(today, -367));
+  cmp("saebyeok", "영업신고증", addDays(today, 150), addDays(today, -215));
+  cmp("matignon", "위생교육", addDays(today, 120), addDays(today, -245));
+  cmp("matignon", "영업신고증", undefined, addDays(today, -400));
+
+  // 메뉴별 원가(체험용 예시) — 구도로 통닭·하우스 와인·글라스 와인은 원가율 45% 이상(많이 팔리는데 남는 게 없는 메뉴 예시).
+  const mc = (storeId: StoreId, menu: string, price: number, foodCost: number, packagingCost: number) =>
+    out.push({ id: `mc-${storeId}-${menu}`, kind: "menucost", storeId, menu, price, foodCost, packagingCost, memo: "체험용 예시 원가" } as AnyRecord);
+  mc("black", "한우 채끝 스테이크", 64000, 21000, 1000);
+  mc("black", "트러플 파스타", 32000, 9000, 700);
+  mc("black", "하우스 와인", 15000, 6900, 0);
+  mc("daewoon", "한우 등심", 52000, 14040, 1500);
+  mc("daewoon", "구도로 통닭", 23000, 9500, 1400);
+  mc("daewoon", "생맥주", 5000, 1200, 300);
+  mc("saebyeok", "돼지국밥", 10000, 2800, 400);
+  mc("saebyeok", "수육 한 접시", 28000, 9800, 600);
+  mc("saebyeok", "순대국밥", 10000, 3200, 400);
+  mc("matignon", "디너 코스", 98000, 31000, 1500);
+  mc("matignon", "런치 코스", 55000, 16500, 1000);
+  mc("matignon", "글라스 와인", 18000, 8600, 0);
+
+  // 배달앱 실정산(체험용 예시 — 실제 정산표 아님): 대운목장 2026-11·12 배민·쿠팡이츠·요기요
+  for (const r of SAMPLE_DELIVERY_SETTLEMENTS) out.push({ ...r, sample: true } as AnyRecord);
   for (let n = 1; n <= 12; n++) {
     const date = addDays(today, -n);
     if (new Date(date + "T00:00:00Z").getUTCDay() === 1) continue;

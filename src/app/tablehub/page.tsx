@@ -7,6 +7,7 @@ import { Delta, Kpi, LineChart, MonthBars, Seg } from "@th/components/ui";
 import { CaptureShare } from "@th/components/Capture";
 import { ClosingReceiptTrigger } from "@th/components/ClosingReceiptCard";
 import { RedpenDiagnosticTrigger } from "@th/components/RedpenDiagnostic";
+import { ComplianceAlertBanner } from "@th/components/ComplianceAlert";
 import { HomeSnapshot } from "@th/components/HomeSnapshot";
 import { PosMonthSummaryCard } from "@th/components/PosMonthSummaryCard";
 import { STORES, storeName } from "@th/lib/stores";
@@ -142,6 +143,8 @@ export default function Dashboard() {
 
   return (
     <>
+      {/* 서류 만료(보건증·영업신고증·위생교육) D-30 이하·만료가 있을 때만 맨 위에 compact 배지로 강조 */}
+      <ComplianceAlertBanner />
       <HomeSnapshot {...snapshot} />
       <div className="th-hero">
         <div className="th-eyebrow">YOUR DAILY OPERATIONS, BEAUTIFULLY CONNECTED</div>
