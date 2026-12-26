@@ -7,7 +7,8 @@ epNN/ep.json 예:
   "captions": ["불판 위에 줄 세우고", "겉은 바싹", "속은 촉촉"],
   "end": ["굽는 건 대운목장", "마무리는 구도로통닭", "밀가루 NO 튀김 NO"],
   "music": "music.mp3",
-  "out": "대운목장_EP03_통닭_15초.mp4"
+  "out": "대운목장_EP03_통닭_15초.mp4",
+  "first_instant": true                               # 선택: 첫 자막 0.0초부터 페이드 없이
 }
 결과: 1080x1920 30fps, 자막(컷마다 한 줄), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
 """
@@ -26,7 +27,7 @@ def ass_time(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
-def write_ass(path, caps, end, total):
+def write_ass(path, caps, end, total, first_instant=False):
     head = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -45,8 +46,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     seg = 5.0
     for i, c in enumerate(caps):
         st, en = i * seg + 0.2, min((i + 1) * seg - 0.1, total - 1.5)
+        fad = "{\\fad(150,150)}"
+        if i == 0 and first_instant:  # 첫 자막 0.0초부터 페이드 없이(훅을 첫 프레임에)
+            st, fad = 0.0, "{\\fad(0,150)}"
         if en > st:
-            lines.append(f"Dialogue: 0,{ass_time(st)},{ass_time(en)},Cap,,0,0,0,,{{\\fad(150,150)}}{c}")
+            lines.append(f"Dialogue: 0,{ass_time(st)},{ass_time(en)},Cap,,0,0,0,,{fad}{c}")
     st = total - 1.5
     main = "\\N".join(end[:2])
     lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{{\\fad(200,0)}}{main}")
@@ -61,7 +65,7 @@ def main():
     clips = [os.path.join(ep, c) for c in cfg["clips"]]
     total = 5.0 * len(clips)
     ass = os.path.join(ep, "subs.ass")
-    write_ass(ass, cfg["captions"], cfg["end"], total)
+    write_ass(ass, cfg["captions"], cfg["end"], total, cfg.get("first_instant", False))
     inputs = sum([["-i", c] for c in clips], [])
     vf = []
     for i in range(len(clips)):
