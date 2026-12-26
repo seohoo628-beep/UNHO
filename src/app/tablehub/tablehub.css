@@ -747,3 +747,50 @@
   .th-menurank .qty { grid-column:1; grid-row:2; text-align:left; font-size:12px; }
   .th-menurank .amt { grid-column:2; grid-row:2; font-size:12.5px; }
 }
+
+/* ── 마감 영수증 카드(「오늘 내 주머니에 진짜 남은 돈」) ───────────────── */
+.th-rcp-wrap { display:flex; justify-content:center; padding:2px 0 4px; }
+.th-rcp { position:relative; width:100%; max-width:392px; padding:28px 24px 22px; border-radius:3px; background:#fbf7ee; color:#1c1a17; box-shadow:0 14px 34px rgba(20,18,15,.18), 0 1px 0 rgba(255,255,255,.7) inset; overflow:hidden; font-variant-numeric:tabular-nums; }
+.th-rcp::before { content:""; position:absolute; left:0; right:0; top:0; height:6px; background:linear-gradient(90deg,#1c1a17 0 76%, #8a6a3b 76% 100%); }
+.th-rcp::after { content:""; position:absolute; left:0; right:0; bottom:0; height:5px; background-image:radial-gradient(circle at 6px -2px, transparent 5px, #fbf7ee 5.5px); background-size:12px 6px; background-color:#e9dfcc; }
+.th-rcp-brand { display:flex; justify-content:space-between; align-items:center; font-size:9.5px; letter-spacing:.2em; font-weight:700; color:#8a6a3b; }
+.th-rcp-brand span:last-child { color:#a39a8a; font-weight:600; letter-spacing:.16em; }
+.th-rcp-store { margin-top:12px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
+.th-rcp-date { margin-top:2px; font-size:11.5px; color:#6b645a; letter-spacing:.03em; }
+.th-rcp-dash { border-top:1.5px dashed #cfc4b0; margin:15px 0; }
+.th-rcp-sales .big { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.th-rcp-sales .big span { font-size:12px; color:#6b645a; letter-spacing:.04em; }
+.th-rcp-sales .big b { font-size:23px; font-weight:700; letter-spacing:-.02em; }
+.th-rcp-sales .big small { font-size:12px; font-weight:600; margin-left:2px; color:#6b645a; }
+.th-rcp-sales .sub { margin-top:2px; text-align:right; font-size:11px; color:#8f8779; }
+.th-rcp-meta { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.th-rcp-meta > div { background:#fffdf8; border:1px solid #e4dbc9; border-radius:8px; padding:7px 10px; }
+.th-rcp-meta span { display:block; font-size:10px; letter-spacing:.06em; color:#8a8275; }
+.th-rcp-meta b { font-size:13.5px; font-weight:650; }
+.th-rcp-cap { font-size:10px; letter-spacing:.18em; font-weight:700; color:#8a6a3b; margin-bottom:6px; }
+.th-rcp-row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:3px 0; font-size:13px; }
+.th-rcp-row span { color:#3f3a33; }
+.th-rcp-row span i { display:inline-block; font-style:normal; font-size:9.5px; color:#8f8779; border:1px solid #ded4c2; border-radius:99px; padding:0 5px; margin-left:5px; vertical-align:1px; letter-spacing:.02em; }
+.th-rcp-row b { font-weight:650; letter-spacing:-.01em; }
+.th-rcp-cut { position:relative; margin:16px -24px 0; padding:12px 24px 0; border-top:1.5px dashed #b9ab93; font-size:10.5px; letter-spacing:.1em; font-weight:700; color:#8a6a3b; text-align:center; }
+.th-rcp-cut::before, .th-rcp-cut::after { content:""; position:absolute; top:-6px; width:10px; height:10px; border-radius:50%; background:#efe9df; box-shadow:0 0 0 1px #d8ccb6 inset; }
+.th-rcp-cut::before { left:-5px; }
+.th-rcp-cut::after { right:-5px; }
+.th-rcp-net { text-align:center; padding:4px 0 2px; }
+.th-rcp-net .amt { font-size:42px; font-weight:800; letter-spacing:-.045em; line-height:1.12; }
+.th-rcp-net .amt small { font-size:15px; font-weight:600; margin-left:3px; letter-spacing:0; color:#4a443b; }
+.th-rcp-net .amt.neg { color:#a23b32; }
+.th-rcp-net .rate { display:inline-block; margin-top:7px; padding:3px 12px; border-radius:99px; background:#efe3c9; font-size:12.5px; font-weight:700; }
+.th-rcp-net .keep { margin-top:9px; font-size:12px; color:#5f584d; }
+.th-rcp-net .keep b { color:#1c1a17; font-weight:700; }
+.th-rcp-foot { text-align:center; font-size:9.5px; letter-spacing:.16em; color:#9a9183; }
+.th-rcp-acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+.th-rcp-empty { text-align:center; padding:22px 12px; border:1px dashed var(--line); border-radius:12px; background:var(--drop); }
+.th-rcp-empty b { display:block; font-size:14.5px; }
+.th-rcp-empty p { margin:6px 0 12px; line-height:1.6; }
+.th-rcp-promo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; }
+.th-rcp-promo .grow b { display:block; font-size:15px; letter-spacing:-.02em; }
+@media (max-width:640px) {
+  .th-rcp-net .amt { font-size:36px; }
+  .th-rcp-promo { align-items:flex-start; flex-direction:column; }
+}

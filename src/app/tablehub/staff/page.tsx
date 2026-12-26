@@ -5,7 +5,7 @@ import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Modal, PageHead, Seg, StoreSelect, download, useDefaultStore } from "@th/components/ui";
 import { WonInput } from "@th/components/WonInput";
 import { storeName } from "@th/lib/stores";
-import { calcPay, calcTaxAndInsurance, docAlerts, resolveTaxType, TAX_TYPE_LABEL, TAX_TYPE_OPTIONS } from "@th/lib/payroll";
+import { calcPay, calcTaxAndInsurance, docAlerts, resolveTaxType, taxTypeLabel, withholdingRateFor, TAX_TYPE_OPTIONS } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
 import type { Attendance, Staff, TaxType } from "@th/lib/types";
 
@@ -25,6 +25,9 @@ export default function StaffPage() {
   const staff = th.of<Staff>("staff");
   const alerts = docAlerts(staff, th.today);
   const applyTax = taxMode === "4대보험 적용";
+  // 급여 참고 계산의 기준 월(YYYY-MM)에 사업소득 원천징수율이 붙는다: 2026년 3.3%, 2027-01-01부터 2.2%.
+  const wht = withholdingRateFor(month);
+  const todayMonth = th.today.slice(0, 7);
   const pays = staff.filter((s) => s.active).map((s) => {
     const st = th.settings(s.storeId);
     const p = calcPay(s, th.all<Attendance>("attendance"), month, { minWage: st.minWage, fivePlus: st.fivePlus });
@@ -34,8 +37,8 @@ export default function StaffPage() {
   const sum = pays.reduce((a, p) => ({ gross: a.gross + p.total, employee: a.employee + p.tax.employee, employer: a.employer + p.tax.employer, totalCost: a.totalCost + p.tax.totalCost }), { gross: 0, employee: 0, employer: 0, totalCost: 0 });
 
   function exportCsv() {
-    download(`테이블허브_급여참고_${month}.csv`, toCsv([["이름", "매장", "세금·보험 유형", "급여 형태", "시급·월급", "근무일", "근무시간", "기본급", "주휴수당", "연장 가산", "야간 가산", "세전 합계", "국민연금(근로자)", "건강보험(근로자)", "장기요양(근로자)", "고용보험(근로자)", "3.3% 원천징수", "근로자 공제 합계", "국민연금(사업주)", "건강보험(사업주)", "장기요양(사업주)", "고용보험(사업주)", "산재보험(사업주)", "사업주 부담 합계", "예상 실수령(소득세 별도)", "실질 인건비 합계"],
-      ...pays.map((p) => [p.name, storeName(staff.find((s) => s.id === p.staffId)!.storeId), TAX_TYPE_LABEL[p.taxType], p.wageType, p.wage, p.days, p.hours, p.base, p.weeklyHoliday, p.overtime, p.night, p.total,
+    download(`테이블허브_급여참고_${month}.csv`, toCsv([["이름", "매장", "세금·보험 유형", "급여 형태", "시급·월급", "근무일", "근무시간", "기본급", "주휴수당", "연장 가산", "야간 가산", "세전 합계", "국민연금(근로자)", "건강보험(근로자)", "장기요양(근로자)", "고용보험(근로자)", `${withholdingRateFor(month).label} 원천징수`, "근로자 공제 합계", "국민연금(사업주)", "건강보험(사업주)", "장기요양(사업주)", "고용보험(사업주)", "산재보험(사업주)", "사업주 부담 합계", "예상 실수령(소득세 별도)", "실질 인건비 합계"],
+      ...pays.map((p) => [p.name, storeName(staff.find((s) => s.id === p.staffId)!.storeId), taxTypeLabel(p.taxType, month), p.wageType, p.wage, p.days, p.hours, p.base, p.weeklyHoliday, p.overtime, p.night, p.total,
         p.tax.pension, p.tax.health, p.tax.longTermCare, p.tax.employment, p.taxType === "withholding_33" ? p.tax.employee : 0, p.tax.employee,
         p.tax.employerPension, p.tax.employerHealth, p.tax.employerLongTermCare, p.tax.employerEmployment, p.tax.industrialAccident, p.tax.employer, p.tax.net, p.tax.totalCost])]));
   }
@@ -55,7 +58,7 @@ export default function StaffPage() {
           <><div className="th-mcards">{staff.map((s) => { const below = s.wageType === "시급" && s.wage < th.settings(s.storeId).minWage; const tt = resolveTaxType(s); return (
             <div className="th-mcard" key={s.id}>
               <div className="grow">
-                <div className="l1"><b>{s.name}</b><span className="th-muted th-small">{s.role}</span><span className={`th-tag ${taxTagCls(tt)}`}>{TAX_TYPE_LABEL[tt]}</span>{s.active ? <span className="th-tag good">재직</span> : <span className="th-tag">퇴사</span>}{below && <span className="th-tag bad">최저임금 미만</span>}</div>
+                <div className="l1"><b>{s.name}</b><span className="th-muted th-small">{s.role}</span><span className={`th-tag ${taxTagCls(tt)}`}>{taxTypeLabel(tt, todayMonth)}</span>{s.active ? <span className="th-tag good">재직</span> : <span className="th-tag">퇴사</span>}{below && <span className="th-tag bad">최저임금 미만</span>}</div>
                 <div className="l2">{storeName(s.storeId)} · {s.wageType} {s.wage.toLocaleString("ko-KR")}원{s.hireDate ? ` · 입사 ${s.hireDate}` : ""}</div>
                 {(s.healthCertExpiry || s.contractEnd) && <div className="l2">{s.healthCertExpiry ? `보건증 ${s.healthCertExpiry}` : ""}{s.healthCertExpiry && s.contractEnd ? " · " : ""}{s.contractEnd ? `계약 종료 ${s.contractEnd}` : ""}</div>}
               </div>
@@ -65,7 +68,7 @@ export default function StaffPage() {
             <thead><tr><th>이름·직책</th><th>매장</th><th>세금·보험</th><th>급여</th><th>입사일</th><th>보건증 만료</th><th>계약 종료</th><th>상태</th><th /></tr></thead>
             <tbody>{staff.map((s) => { const below = s.wageType === "시급" && s.wage < th.settings(s.storeId).minWage; const tt = resolveTaxType(s); return (
               <tr key={s.id}><td className="th-strong">{s.name} <span className="th-muted th-small">{s.role}</span></td><td>{storeName(s.storeId)}</td>
-                <td><span className={`th-tag ${taxTagCls(tt)}`}>{TAX_TYPE_LABEL[tt]}</span></td>
+                <td><span className={`th-tag ${taxTagCls(tt)}`}>{taxTypeLabel(tt, todayMonth)}</span></td>
                 <td>{s.wageType} {s.wage.toLocaleString("ko-KR")}원{below && <span className="th-tag bad" style={{ marginLeft: 6 }}>최저임금 미만</span>}</td>
                 <td>{s.hireDate ?? ""}</td><td>{s.healthCertExpiry ?? ""}</td><td>{s.contractEnd ?? ""}</td>
                 <td>{s.active ? <span className="th-tag good">재직</span> : <span className="th-tag">퇴사</span>}</td>
@@ -76,7 +79,7 @@ export default function StaffPage() {
           <>
             <div className="th-paybar">
               <Seg value={taxMode} options={["4대보험 적용", "적용 전"] as const} onChange={setTaxMode} />
-              <span className="th-small th-muted">직원별 <b>4대보험 · 3.3% · 미적용</b>은 <b>직원 수정</b>에서 바꿉니다.</span>
+              <span className="th-small th-muted">직원별 <b>4대보험 · 사업소득 원천징수 · 미적용</b>은 <b>직원 수정</b>에서 바꿉니다. 이 달 사업소득 원천징수율 <b>{wht.label}</b>({wht.note})</span>
             </div>
             {applyTax && (
               <div className="th-paysum">
@@ -93,7 +96,7 @@ export default function StaffPage() {
                 <div className="th-mcard col th-paycard" key={p.staffId}>
                   <div className="row">
                     <div className="grow">
-                      <div className="l1"><b>{p.name}</b><span className={`th-tag ${taxTagCls(p.taxType)}`}>{TAX_TYPE_LABEL[p.taxType]}</span>{p.belowMinWage && <span className="th-tag bad">최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}건</span>}</div>
+                      <div className="l1"><b>{p.name}</b><span className={`th-tag ${taxTagCls(p.taxType)}`}>{taxTypeLabel(p.taxType, month)}</span>{p.belowMinWage && <span className="th-tag bad">최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}건</span>}</div>
                       <div className="l2">{p.wageType} {p.wage.toLocaleString("ko-KR")} · {p.days}일 · {p.hours}시간</div>
                       <div className="l2">기본 {won(p.base)} · 주휴 {won(p.weeklyHoliday)} · 연장·야간 {won(p.overtime + p.night)}</div>
                     </div>
@@ -102,7 +105,7 @@ export default function StaffPage() {
                   {applyTax ? (
                     <div className="th-paybox">
                       <div className="th-taxgrid">
-                        <div className="k"><span>{isFour ? "근로자 4대보험 공제" : isFree ? "3.3% 원천징수" : "근로자 공제"}</span><b>{p.tax.employee ? `−${won(p.tax.employee)}` : "0원"}</b></div>
+                        <div className="k"><span>{isFour ? "근로자 4대보험 공제" : isFree ? `${withholdingRateFor(month).label} 원천징수` : "근로자 공제"}</span><b>{p.tax.employee ? `−${won(p.tax.employee)}` : "0원"}</b></div>
                         <div className="k emph"><span>예상 실수령</span><b>{won(p.tax.net)}</b><i>{isFour ? "소득세 별도" : isFree ? "원천징수 후" : "공제 없음"}</i></div>
                         <div className="k"><span>사업주 부담(4대보험+산재)</span><b>{won(p.tax.employer)}</b></div>
                         <div className="k"><span>실질 인건비 합계</span><b>{won(p.tax.totalCost)}</b></div>
@@ -121,14 +124,14 @@ export default function StaffPage() {
               <thead><tr><th>이름</th><th>유형</th><th>급여 형태</th><th className="num">근무일</th><th className="num">근무시간</th><th className="num">기본급</th><th className="num">주휴수당</th><th className="num">연장·야간</th><th className="num">세전 합계</th>{applyTax && <><th className="num">근로자 공제</th><th className="num">예상 실수령</th><th className="num">사업주 부담</th><th className="num">실질 인건비</th></>}</tr></thead>
               <tbody>{pays.map((p) => (
                 <tr key={p.staffId}><td className="th-strong">{p.name}{p.belowMinWage && <span className="th-tag bad" style={{ marginLeft: 6 }}>최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn" style={{ marginLeft: 6 }}>퇴근 미기록 {p.missingOut}건</span>}</td>
-                  <td><span className={`th-tag ${taxTagCls(p.taxType)}`}>{TAX_TYPE_LABEL[p.taxType]}</span></td>
+                  <td><span className={`th-tag ${taxTagCls(p.taxType)}`}>{taxTypeLabel(p.taxType, month)}</span></td>
                   <td>{p.wageType} {p.wage.toLocaleString("ko-KR")}</td><td className="num">{p.days}</td><td className="num">{p.hours}</td><td className="num">{won(p.base)}</td><td className="num">{won(p.weeklyHoliday)}</td><td className="num">{won(p.overtime + p.night)}</td><td className="num th-strong">{won(p.total)}</td>
                   {applyTax && <><td className="num">−{won(p.tax.employee)}</td><td className="num th-strong">{won(p.tax.net)}</td><td className="num">{won(p.tax.employer)}</td><td className="num th-strong">{won(p.tax.totalCost)}</td></>}
                 </tr>
               ))}</tbody>
             </table></div>
             <p className="th-small th-muted" style={{ marginTop: 10 }}>참고 계산입니다. 휴게시간은 4시간 이상 30분, 8시간 이상 1시간을 뺐고, 주휴수당은 주 15시간 이상 근무한 주에 (주 근무시간 ÷ 40) × 8시간 × 시급으로 계산했습니다. 개근 여부, 연장·야간·휴일 가산(상시 5인 이상 매장만 적용)과 근로소득 소득세·지방소득세는 반영하지 않았습니다(소득세는 근로소득 간이세액표에 따른 부양가족 수·공제에 따라 달라져 <b>간이세액 별도 확인</b>).</p>
-            <p className="th-small th-muted" style={{ marginTop: 6 }}>2026년 법정 요율 기준 참고 계산입니다. 실제 고지액은 보수월액·비과세(식대 20만 등)·부양가족 소득세·산재업종요율에 따라 달라지므로 지급 전 세무사/노무 확인이 필요합니다.</p>
+            <p className="th-small th-muted" style={{ marginTop: 6 }}>2026년 법정 요율 기준 참고 계산입니다. 사업소득 원천징수는 귀속 월에 따라 자동으로 바뀝니다(2026년 3.3% → 2027년 1월부터 2.2%). 이 달 적용: {wht.label} ({wht.note}). 실제 고지액은 보수월액·비과세(식대 20만 등)·부양가족 소득세·산재업종요율에 따라 달라지므로 지급 전 세무사/노무 확인이 필요합니다.</p>
             <details className="th-rates">
               <summary>2026년 적용 요율·근거 보기</summary>
               <div className="th-tablewrap"><table>
@@ -139,7 +142,7 @@ export default function StaffPage() {
                   <tr><td>장기요양보험</td><td>0.9448%</td><td>50%</td><td>50%</td><td className="wrap">건강보험료 × 0.9448% ÷ 7.19% · 보건복지부 2025.11.4. 결정 · 노인장기요양보험법 시행령 제4조</td></tr>
                   <tr><td>고용보험</td><td>실업급여 1.8%<br />+ 고용안정·직능 0.25%</td><td>0.9%</td><td>1.15%</td><td className="wrap">고용안정·직업능력개발 0.25%는 상시 150명 미만 사업주만 · 고용산재보험료징수법 시행령 제12조</td></tr>
                   <tr><td>산재보험</td><td>0.86%</td><td>—</td><td>0.86%</td><td className="wrap">도소매·음식·숙박업 0.8% + 출퇴근재해 0.06% · 고용노동부고시 제2025-91호(2026년도 업종요율), 실제 요율은 사업장 업종·재해실적에 따라 다름</td></tr>
-                  <tr><td>3.3% 사업소득</td><td>3.3%</td><td>원천징수</td><td>0원</td><td className="wrap">소득세 3% + 지방소득세(소득세의 10% = 0.3%), 각각 10원 미만 절사 · 소득세법 제129조 · 지방세법 제103조의13</td></tr>
+                  <tr><td>사업소득 원천징수</td><td>3.3% (2026년)<br />2.2% (2027.1.1~)</td><td>원천징수</td><td>0원</td><td className="wrap">소득세 + 지방소득세(소득세의 10%), 각각 10원 미만 절사 · 2026년 소득세 3% + 지방소득세 0.3% = 3.3% · 2027-01-01부터 소득세 2% + 지방소득세 0.2% = 2.2% · 소득세법 제129조 · 지방세법 제103조의13</td></tr>
                   <tr><td>절사·소득세</td><td>10원 미만 절사</td><td>—</td><td>—</td><td className="wrap">4대보험료는 10원 미만 절사(4대사회보험 정보연계센터 2026년 모의계산 기준, 국고금관리법 제47조). 근로소득 소득세·지방소득세는 근로소득 간이세액표에 따라 별도 확인</td></tr>
                 </tbody>
               </table></div>
@@ -178,7 +181,7 @@ function StaffForm({ item, onClose }: { item: Staff | null; onClose: () => void 
         <Field label="상태"><select value={f.active ? "1" : "0"} onChange={(e) => setF({ ...f, active: e.target.value === "1" })}><option value="1">재직</option><option value="0">퇴사</option></select></Field>
       </div>
       <p className="th-small th-muted" style={{ marginTop: 10 }}>이름이 로그인 계정 이름과 같아야 출퇴근 기록이 이 직원의 급여 계산에 연결됩니다.</p>
-      <p className="th-small th-muted" style={{ marginTop: 4 }}><b>4대보험</b>: 근로자 공제와 사업주 부담(4대보험+산재)을 함께 계산합니다. <b>3.3% 사업소득</b>: 프리랜서 원천징수(소득세 3%+지방소득세 0.3%)만 반영하고 사업주 부담은 0원입니다. <b>미적용</b>: 공제·부담 없이 세전만 표시합니다(주 15시간 미만 등).</p>
+      <p className="th-small th-muted" style={{ marginTop: 4 }}><b>4대보험</b>: 근로자 공제와 사업주 부담(4대보험+산재)을 함께 계산합니다. <b>사업소득 원천징수</b>: 프리랜서 원천징수(2026년 소득세 3%+지방소득세 0.3%=3.3%, 2027년 1월부터 2%+0.2%=2.2%)만 반영하고 사업주 부담은 0원입니다. <b>미적용</b>: 공제·부담 없이 세전만 표시합니다(주 15시간 미만 등).</p>
       <div className="th-actions" style={{ marginTop: 10, justifyContent: "flex-end" }}><button className="th-btn pri" onClick={submit}>저장</button></div>
     </Modal>
   );

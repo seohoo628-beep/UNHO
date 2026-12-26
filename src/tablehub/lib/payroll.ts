@@ -79,10 +79,43 @@ export const RATES_2026 = {
   industrialAccident: 0.0086,
 } as const;
 
+// ── 인적용역(사업소득) 원천징수율 — 연도별 ────────────────────────
+// 2026년까지 소득세 3% + 지방소득세 0.3% = 3.3%. 2027-01-01부터 소득세 2% + 지방소득세 0.2% = 2.2%로 내려간다.
+// 화면·급여 계산은 월(YYYY-MM)을 넣어 그 달에 적용되는 요율을 고른다(3.3% 하드코딩 금지).
+export interface WithholdingRate {
+  from: string; // 이 날부터 적용(YYYY-MM-DD)
+  total: number; // 합계 요율(0.033)
+  income: number; // 소득세율(0.03)
+  local: number; // 지방소득세율 — 소득세의 10%(0.10)
+  label: string; // "3.3%" · "2.2%"
+  note: string;
+}
+export const WITHHOLDING_RATES: readonly WithholdingRate[] = [
+  { from: "2026-01-01", total: 0.033, income: 0.03, local: 0.10, label: "3.3%", note: "소득세 3% + 지방소득세 0.3%" },
+  { from: "2027-01-01", total: 0.022, income: 0.02, local: 0.10, label: "2.2%", note: "소득세 2% + 지방소득세 0.2%" },
+];
+
+/** 그 달(YYYY-MM·YYYY-MM-DD)에 적용되는 인적용역 원천징수율. 2026년 3.3%, 2027-01-01부터 2.2%. */
+export function withholdingRateFor(month: string): WithholdingRate {
+  const m = String(month ?? "").slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(m)) return WITHHOLDING_RATES[0]; // 월을 모르면 기존 요율(3.3%)로 보수적으로 계산
+  let cur = WITHHOLDING_RATES[0];
+  for (const r of WITHHOLDING_RATES) if (m >= r.from.slice(0, 7)) cur = r;
+  return cur;
+}
+/** 그 달의 원천징수 요율 표기("3.3%" · "2.2%"). */
+export const withholdingLabel = (month: string) => withholdingRateFor(month).label;
+
+/** 화면에 보여 줄 세금·보험 유형 이름. 사업소득은 그 달의 원천징수율(3.3% / 2027년부터 2.2%)을 붙인다. */
+export function taxTypeLabel(t: TaxType, month?: string): string {
+  if (t === "withholding_33") return `${withholdingLabel(month ?? "")} 사업소득`;
+  return TAX_TYPE_LABEL[t];
+}
+
 export const TAX_TYPE_LABEL: Record<TaxType, string> = { four_ins: "4대보험", withholding_33: "3.3%", none: "미적용" };
 export const TAX_TYPE_OPTIONS: { value: TaxType; label: string }[] = [
   { value: "four_ins", label: "4대보험" },
-  { value: "withholding_33", label: "3.3% 사업소득" },
+  { value: "withholding_33", label: "사업소득 원천징수 (2026년 3.3% · 2027년부터 2.2%)" },
   { value: "none", label: "미적용" },
 ];
 
@@ -105,7 +138,7 @@ export function pensionBase(gross: number, month: string): number {
 export interface PayTax {
   taxType: TaxType;
   gross: number;
-  employee: number; // 근로자 공제 합계(4대보험 또는 3.3% 원천징수)
+  employee: number; // 근로자 공제 합계(4대보험 또는 사업소득 원천징수)
   employer: number; // 사업주 부담 합계(4대보험 + 산재)
   net: number; // 예상 실수령(세전 − 근로자 공제, 근로소득 소득세 별도)
   totalCost: number; // 실질 인건비(세전 + 사업주 부담)
@@ -114,7 +147,7 @@ export interface PayTax {
   withholdingIncomeTax: number; withholdingLocalTax: number;
 }
 
-/** 세전 급여액과 직원별 세금·보험 유형으로 2026년 참고 공제·부담액을 계산한다. */
+/** 세전 급여액·직원별 세금·보험 유형·귀속 월로 참고 공제·부담액을 계산한다. 사업소득 원천징수율은 month의 연도 규칙(2026년 3.3% · 2027년부터 2.2%)을 따른다. */
 export function calcTaxAndInsurance(taxType: TaxType, gross: number, month: string): PayTax {
   const g = Math.max(0, Math.round(gross));
   const res: PayTax = {
@@ -125,9 +158,11 @@ export function calcTaxAndInsurance(taxType: TaxType, gross: number, month: stri
   };
   if (g <= 0 || taxType === "none") return res;
   if (taxType === "withholding_33") {
-    // 소득세 3% + 지방소득세(소득세의 10% = 0.3%), 각각 10원 미만 절사(국고금관리법 제47조).
-    const income = floor10(g * 0.03);
-    const local = floor10(income * 0.10);
+    // 소득세 + 지방소득세(소득세의 10%), 각각 10원 미만 절사(국고금관리법 제47조).
+    // 요율은 귀속 월로 고른다: 2026년 소득세 3% + 지방소득세 0.3% = 3.3%, 2027-01-01부터 2% + 0.2% = 2.2%.
+    const rate = withholdingRateFor(month);
+    const income = floor10(g * rate.income);
+    const local = floor10(income * rate.local);
     return { ...res, employee: income + local, net: g - income - local, withholdingIncomeTax: income, withholdingLocalTax: local };
   }
   // 4대보험 — 4대사회보험 정보연계센터 2026년 모의계산과 같은 10원 미만 절사.
