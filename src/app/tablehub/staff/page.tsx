@@ -8,6 +8,7 @@ import { WonInput } from "@th/components/WonInput";
 import { storeName } from "@th/lib/stores";
 import { calcPay, calcTaxAndInsurance, docAlerts, resolveTaxType, taxTypeLabel, withholdingRateFor, TAX_TYPE_OPTIONS } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
+import { signedWonText } from "@th/lib/kpiLabels";
 import type { Attendance, Shift, Staff, TaxType } from "@th/lib/types";
 
 type Tab = "직원 명부" | "급여 참고 계산";
@@ -88,7 +89,7 @@ export default function StaffPage() {
             {applyTax && (
               <div className="th-paysum">
                 <div><span>세전 합계</span><b>{won(sum.gross)}</b></div>
-                <div><span>근로자 공제</span><b>−{won(sum.employee)}</b></div>
+                <div><span>근로자 공제</span><b>{signedWonText(-sum.employee)}</b></div>
                 <div><span>사업주 부담</span><b>{won(sum.employer)}</b></div>
                 <div><span>실질 인건비 합계</span><b>{won(sum.totalCost)}</b></div>
               </div>
@@ -131,7 +132,7 @@ export default function StaffPage() {
                 <tr key={p.staffId}><td className="th-strong">{p.name}{p.belowMinWage && <span className="th-tag bad" style={{ marginLeft: 6 }}>최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn" style={{ marginLeft: 6 }}>퇴근 미기록 {p.missingOut}건</span>}</td>
                   <td><span className={`th-tag ${taxTagCls(p.taxType)}`}>{taxTypeLabel(p.taxType, month)}</span></td>
                   <td>{p.wageType} {p.wage.toLocaleString("ko-KR")}</td><td className="num">{p.days}</td><td className="num">{p.hours}</td><td className="num">{won(p.base)}</td><td className="num">{won(p.weeklyHoliday)}</td><td className="num">{won(p.overtime + p.night)}</td><td className="num th-strong">{won(p.total)}</td>
-                  {applyTax && <><td className="num">−{won(p.tax.employee)}</td><td className="num th-strong">{won(p.tax.net)}</td><td className="num">{won(p.tax.employer)}</td><td className="num th-strong">{won(p.tax.totalCost)}</td></>}
+                  {applyTax && <><td className="num">{signedWonText(-p.tax.employee)}</td><td className="num th-strong">{won(p.tax.net)}</td><td className="num">{won(p.tax.employer)}</td><td className="num th-strong">{won(p.tax.totalCost)}</td></>}
                 </tr>
               ))}</tbody>
             </table></div>

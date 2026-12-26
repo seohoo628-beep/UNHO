@@ -22,6 +22,7 @@ import { cashOff, missingCloses } from "@th/lib/close";
 import { daySplit, targetPace } from "@th/lib/insight";
 import { dateLabelKo, hasStoreData, sameWeekdayLastWeek, wowPct } from "@th/lib/homeSnapshot";
 import { buildHomeKpi } from "@th/lib/homeKpi";
+import { numText, rateText } from "@th/lib/kpiLabels";
 import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, PosMonth, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["월", "주", "일", "년"];
@@ -186,14 +187,14 @@ export default function Dashboard() {
       <div className="th-grid c4">
         <Kpi lead icon={ICON.wallet} label="총 매출"
           badge={posGap ? <span className="th-tag warn" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>일별 POS 미연동</span> : pos ? <span className="th-tag">POS 원본 반영</span> : undefined}
-          value={sum.sales.toLocaleString("ko-KR")} unit="원"
+          value={numText(sum.sales)} unit="원"
           sub={posGap ? <>월 합계 {man(dailyCov!.posNet)}원 (POS) · 일별 매출 입력 필요</> : pos ? <><Delta v={diff} /> · {pos.label} POS 월별종합</> : <Delta v={diff} />}
           spark={pos || posGap ? undefined : daily.map((d) => d.sales)} />
-        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={(sum.sales - sum.profit).toLocaleString("ko-KR")} unit="원"
-          sub={posGap ? <>장부 지출 기준 · 원가율 보류</> : <><Delta v={costDiff} bad="up" /> · 원가율 {sum.costRate.toFixed(1)}%{pos ? " · 지출은 장부 기준" : ""}</>}
+        <Kpi icon={ICON.receipt} label="총 비용(추정)" value={numText(sum.sales - sum.profit)} unit="원"
+          sub={posGap ? <>장부 지출 기준 · 식자재 원가율 보류</> : <><Delta v={costDiff} bad="up" /> · 식자재 원가율 {rateText(sum.costRate, sum.sales)}{pos ? " · 지출은 장부 기준" : ""}</>}
           spark={pos || posGap ? undefined : daily.map((d) => d.sales - d.profit)} />
-        <Kpi icon={ICON.trend} label="영업이익(추정)" value={posGap ? "산출 보류" : sum.profit.toLocaleString("ko-KR")} unit={posGap ? undefined : "원"} tone={posGap ? undefined : sum.profit >= 0 ? "pos" : "neg"}
-          sub={posGap ? <>일별 매출 미입력 · 입력하면 산출합니다</> : <><Delta v={profitDiff} /> · 이익률 {sum.profitRate.toFixed(1)}%</>}
+        <Kpi icon={ICON.trend} label="영업이익(추정)" value={posGap ? "산출 보류" : numText(sum.profit)} unit={posGap ? undefined : "원"} tone={posGap ? undefined : sum.profit >= 0 ? "pos" : "neg"}
+          sub={posGap ? <>일별 매출 미입력 · 입력하면 산출합니다</> : <><Delta v={profitDiff} /> · 영업이익률 {rateText(sum.profitRate, sum.sales)}</>}
           spark={pos || posGap ? undefined : daily.map((d) => d.profit)} />
         <Kpi icon={ICON.calendar} label="오늘의 예약" value={String(resv.length)} unit="건" sub={`예약 인원 ${resv.reduce((a, r) => a + r.party, 0)}명 · 확정 기준`} spark={resvDaily} />
       </div>

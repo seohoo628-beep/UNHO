@@ -197,7 +197,7 @@ export function detectAlerts(txs: Tx[], settings: StoreSettings[], date: string,
     }
     const from = addDays(date, -6);
     const wk = summarize({ txs, fixed: [], from, to: date, storeIds: [s] });
-    if (wk.sales > 0 && wk.food > 0 && wk.costRate > (st.costCap || 38)) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: 최근 7일 원가율 ${wk.costRate}% (상한 ${st.costCap || 38}%)` });
+    if (wk.sales > 0 && wk.food > 0 && wk.costRate > (st.costCap || 38)) out.push({ storeId: s, level: "warn", text: `${names[s] ?? s}: 최근 7일 식자재 원가율 ${wk.costRate}% (상한 ${st.costCap || 38}%)` });
   }
   return out;
 }
@@ -205,11 +205,12 @@ export function detectAlerts(txs: Tx[], settings: StoreSettings[], date: string,
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 export const man = (n: number) => (Math.abs(n) >= 10000 ? `${Math.round(n / 10000).toLocaleString("ko-KR")}만` : `${Math.round(n).toLocaleString("ko-KR")}`);
 
-export interface PnlRow { label: string; amount: number; rate: number; note?: string; strong?: boolean }
+export interface PnlRow { label: string; amount: number; rate: number | null; note?: string; strong?: boolean }
+/** 손익 표 행. rate 는 매출 대비 비율(%)로, 매출이 0이면 null(화면에서 「—」). 매출 행도 매출이 있을 때만 100%다. */
 export function pnlRows(s: Summary): PnlRow[] {
-  const r = (a: number) => (s.sales > 0 ? Math.round((a / s.sales) * 1000) / 10 : 0);
+  const r = (a: number) => (s.sales > 0 ? Math.round((a / s.sales) * 1000) / 10 : null);
   return [
-    { label: "매출", amount: s.sales, rate: 100, strong: true },
+    { label: "매출", amount: s.sales, rate: r(s.sales), strong: true },
     { label: "배달 수수료", amount: -s.fee, rate: r(s.fee), note: s.feeEstimated ? "일부 추정" : undefined },
     { label: "식자재 원가", amount: -s.food, rate: r(s.food) },
     { label: "인건비", amount: -s.labor, rate: r(s.labor), note: s.laborEstimated ? "추정" : undefined },

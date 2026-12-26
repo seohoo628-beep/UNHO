@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTh } from "@th/lib/store";
 import { posMonthBoard } from "@th/lib/posMonth";
+import { deltaPctText } from "@th/lib/kpiLabels";
 import type { PosMonth } from "@th/lib/types";
 
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
@@ -66,7 +67,7 @@ export function PosMonthSummaryCard() {
               <div className="sub">
                 {board.mom == null
                   ? <span>전월 기록 없음</span>
-                  : <span className={board.mom >= 0 ? "th-pos th-strong" : "th-neg th-strong"}>전월 대비 {board.mom > 0 ? "▲ " : board.mom < 0 ? "▼ " : ""}{board.mom > 0 ? "+" : ""}{board.mom}%</span>}
+                  : <span className={board.mom >= 0 ? "th-pos th-strong" : "th-neg th-strong"}>전월 대비 {deltaPctText(board.mom)}</span>}
                 <span> · 영업 {latest.businessDays}일 · 객단가 {won(latest.avgTicket)}원</span>
               </div>
             </>
@@ -115,7 +116,7 @@ export function PosMonthStrip() {
       <span className="th-strong th-pmstriplbl">이번 달 마감 <span className="th-tag">POS 원본</span></span>
       <span className="th-pmstripv">
         <span>{board.year}년 <b>{won(totals.net)}원</b></span>
-        {latest && <span> · {monthOf(latest.month)} <b>{won(latest.net)}원</b>{board.mom != null && <em className={board.mom >= 0 ? "th-pos" : "th-neg"}> {board.mom >= 0 ? "▲ +" : "▼ "}{board.mom}%</em>}</span>}
+        {latest && <span> · {monthOf(latest.month)} <b>{won(latest.net)}원</b>{board.mom != null && <em className={board.mom >= 0 ? "th-pos" : "th-neg"}> {deltaPctText(board.mom)}</em>}</span>}
       </span>
       <span className="th-btn sm">이번 달 마감 →</span>
     </Link>

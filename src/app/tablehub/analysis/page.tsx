@@ -15,8 +15,8 @@ import { PosExcelImport, type PosExcelImportHandle, type PosImported } from "@th
 import { RedpenDiagnosticTrigger } from "@th/components/RedpenDiagnostic";
 import { ANALYSIS_DEFAULT_TAB, ANALYSIS_TABS, ANALYSIS_TAB_LABEL, analysisPosState, analysisTabFromQuery, initialAnalysisTab, type AnalysisTab } from "@th/lib/analysis";
 import type { CashCount, PosHourly, PosMonth, Tx } from "@th/lib/types";
+import { signedWonText, wonText } from "@th/lib/kpiLabels";
 
-const won = (n: number) => n.toLocaleString("ko-KR");
 const RANGES = [{ v: "28", l: "최근 4주" }, { v: "56", l: "최근 8주" }, { v: "84", l: "최근 12주" }] as const;
 const TABS = ANALYSIS_TABS;
 // 탭 줄에는 사장님 말로 표시한다(「월별 종합(POS)」 → 「이번 달 마감」). 내부 값·주소는 그대로.
@@ -78,7 +78,7 @@ export default function Analysis() {
 
   return (
     <>
-      <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 월별 흐름은 어떤지, 현금이 어디서 어긋나는지 봅니다.`}>
+      <PageHead eyebrow="SALES ANALYSIS" title="매출 분석" lead={`${from} — ${to} · 언제 매출이 몰리는지, 월별 흐름은 어떤지, 현금이 어디서 어긋나는지 봅니다. 요일·시간대·현금은 일별 장부 기준, 「이번 달 마감」은 POS 원본 기준입니다.`}>
         {tab === "요일·시간대" && <Seg value={range} options={RANGES as unknown as { v: typeof range; l: string }[]} onChange={setRange} />}
       </PageHead>
 
@@ -186,7 +186,7 @@ export default function Analysis() {
                       </div>
                     ))}
                   </div>
-                  {best && worst && best !== worst && <p className="th-small th-muted" style={{ marginTop: 10 }}>가장 높은 {best.dow}요일은 가장 낮은 {worst.dow}요일의 {(Math.round((best.avg / Math.max(1, worst.avg)) * 10) / 10).toFixed(1)}배입니다. 근무표 인원을 이 차이에 맞춰 보세요.</p>}
+                  {best && worst && best !== worst && worst.avg > 0 && <p className="th-small th-muted" style={{ marginTop: 10 }}>가장 높은 {best.dow}요일은 가장 낮은 {worst.dow}요일의 {(Math.round((best.avg / worst.avg) * 10) / 10).toFixed(1)}배입니다. 근무표 인원을 이 차이에 맞춰 보세요.</p>}
                 </>
               )}
             </div>
@@ -247,7 +247,7 @@ export default function Analysis() {
                     <table>
                       <thead><tr><th>{g.title.replace("별", "")}</th><th className="num">기록</th><th className="num">1만원↑</th><th className="num">부족</th><th className="num">남음</th><th className="num">합계</th></tr></thead>
                       <tbody>
-                        {g.rows.map((r) => <tr key={r.key}><td className="th-strong">{g.name(r.key)}</td><td className="num">{r.count}</td><td className={`num ${r.off ? "th-neg th-strong" : ""}`}>{r.off}</td><td className="num">{r.short ? `-${won(r.short)}` : "0"}</td><td className="num">{r.over ? `+${won(r.over)}` : "0"}</td><td className={`num ${r.net < 0 ? "th-neg" : ""}`}>{r.net > 0 ? "+" : ""}{won(r.net)}</td></tr>)}
+                        {g.rows.map((r) => <tr key={r.key}><td className="th-strong">{g.name(r.key)}</td><td className="num">{r.count}</td><td className={`num ${r.off ? "th-neg th-strong" : ""}`}>{r.off}</td><td className="num">{r.short ? wonText(-r.short) : "0원"}</td><td className="num">{r.over ? `+${wonText(r.over)}` : "0원"}</td><td className={`num ${r.net < 0 ? "th-neg" : ""}`}>{signedWonText(r.net)}</td></tr>)}
                       </tbody>
                     </table>
                   </div>
@@ -259,8 +259,8 @@ export default function Analysis() {
               <div className="th-mcards">
                 {counts.map((c) => (
                   <Link className="th-mcard th-cmpcard" key={c.id} href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="th-strong">{c.date.slice(5).replace("-", "/")} · {storeName(c.storeId)}</span><b className={cashOff(c) ? "th-neg" : ""}>{c.diff === 0 ? "차액 없음" : `${c.diff > 0 ? "+" : ""}${won(c.diff)}`}</b></div>
-                    <div className="th-muted th-small">센 금액 {won(c.counted)} · 있어야 할 금액 {won(c.expected)}{c.createdBy ? ` · ${c.createdBy}` : ""}{c.memo ? ` · ${c.memo}` : ""}</div>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="th-strong">{c.date.slice(5).replace("-", "/")} · {storeName(c.storeId)}</span><b className={cashOff(c) ? "th-neg" : ""}>{c.diff === 0 ? "차액 없음" : signedWonText(c.diff)}</b></div>
+                    <div className="th-muted th-small">센 금액 {wonText(c.counted)} · 있어야 할 금액 {wonText(c.expected)}{c.createdBy ? ` · ${c.createdBy}` : ""}{c.memo ? ` · ${c.memo}` : ""}</div>
                   </Link>
                 ))}
               </div>
@@ -268,7 +268,7 @@ export default function Analysis() {
                 <table>
                   <thead><tr><th>날짜</th><th>매장</th><th className="num">준비금</th><th className="num">현금 매출</th><th className="num">센 금액</th><th className="num">차액</th><th>기록자</th><th>사유</th></tr></thead>
                   <tbody>
-                    {counts.map((c) => <tr key={c.id}><td><Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} style={{ textDecoration: "underline" }}>{c.date}</Link></td><td>{storeName(c.storeId)}</td><td className="num">{won(c.float)}</td><td className="num">{won(c.cashSales)}</td><td className="num">{won(c.counted)}</td><td className={`num ${cashOff(c) ? "th-neg th-strong" : ""}`}>{c.diff > 0 ? "+" : ""}{won(c.diff)}</td><td className="th-muted">{c.createdBy ?? ""}</td><td className="th-muted">{c.memo ?? ""}</td></tr>)}
+                    {counts.map((c) => <tr key={c.id}><td><Link href={`/tablehub/ledger?close=${c.date}&store=${c.storeId}`} style={{ textDecoration: "underline" }}>{c.date}</Link></td><td>{storeName(c.storeId)}</td><td className="num">{wonText(c.float)}</td><td className="num">{wonText(c.cashSales)}</td><td className="num">{wonText(c.counted)}</td><td className={`num ${cashOff(c) ? "th-neg th-strong" : ""}`}>{signedWonText(c.diff)}</td><td className="th-muted">{c.createdBy ?? ""}</td><td className="th-muted">{c.memo ?? ""}</td></tr>)}
                   </tbody>
                 </table>
               </div>

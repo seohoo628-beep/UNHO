@@ -34,7 +34,8 @@ export function Spark({ data, label }: { data: number[]; label: string }) {
 export function Delta({ v, bad = "down" }: { v: number | null; bad?: "up" | "down" }) {
   if (v == null) return <span>직전 기간 자료 없음</span>;
   const good = bad === "down" ? v >= 0 : v <= 0;
-  return <span className={good ? "th-pos" : "th-neg"}>직전 대비 {v > 0 ? "▲ +" : v < 0 ? "▼ " : ""}{v}%</span>;
+  // 음수는 유니코드 마이너스(−)로 적고, ▼ 와 부호가 겹치지 않게 한 번만 붙인다.
+  return <span className={good ? "th-pos" : "th-neg"}>직전 대비 {v > 0 ? "▲ +" : v < 0 ? "▼ −" : ""}{Math.abs(Math.round(v * 10) / 10)}%</span>;
 }
 
 export function Kpi({ label, badge, value, unit, sub, tone, icon, lead, spark }: { label: string; badge?: React.ReactNode; value: string; unit?: string; sub?: React.ReactNode; tone?: "pos" | "neg"; icon?: React.ReactNode; lead?: boolean; spark?: number[] }) {

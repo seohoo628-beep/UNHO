@@ -7,7 +7,7 @@ import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Modal, PageHead, Seg, StoreSelect, useDefaultStore } from "@th/components/ui";
 import { storeName } from "@th/lib/stores";
 import { addDays } from "@th/lib/finance";
-import { calcPay, calcTaxAndInsurance, resolveTaxType, shiftHours, weekStart } from "@th/lib/payroll";
+import { calcPay, calcTaxAndInsurance, resolveTaxType, shiftHours, taxTypeLabel, weekStart } from "@th/lib/payroll";
 import { attendanceMetrics, GPS_ISSUE_LABEL, GPS_ISSUE_OPTIONS, gpsVerdict, minutesText, validPoint } from "@th/lib/attendance";
 import type { Attendance, GpsIssue, Shift, Staff, StoreId } from "@th/lib/types";
 import { thPunch } from "@th/server/actions";
@@ -277,8 +277,9 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
   const rows = list.map((s) => {
     const st = th.settings(s.storeId);
     const p = calcPay(s, records, month, { minWage: st.minWage, fivePlus: st.fivePlus, shifts, today: th.today });
-    const tax = calcTaxAndInsurance(resolveTaxType(s), p.total, month);
-    return { s, p, tax };
+    const tt = resolveTaxType(s);
+    const tax = calcTaxAndInsurance(tt, p.total, month);
+    return { s, p, tax, tt };
   });
   const hourly = rows.filter((r) => r.s.wageType === "시급");
   const sumNet = hourly.reduce((a, r) => a + r.tax.net, 0);
@@ -293,15 +294,15 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
         <div className="th-paysum">
           <div><span>시급제 주휴수당 합계</span><b>{won(sumHoliday)}</b></div>
           <div><span>시급제 예상 실지급 합계</span><b>{won(sumNet)}</b></div>
-          <div><span>대상 직원</span><b>{hourly.length}명</b></div>
+          <div><span>시급제 직원</span><b>{hourly.length}명</b></div>
           <div><span>월급제(대표 포함)</span><b>{rows.length - hourly.length}명 · 기존 기준</b></div>
         </div>
       )}
-      <div className="th-mcards">{rows.map(({ s, p, tax }) => (
+      <div className="th-mcards">{rows.map(({ s, p, tax, tt }) => (
         <div className="th-mcard col th-paycard" key={s.id}>
           <div className="row">
             <div className="grow">
-              <div className="l1"><b>{s.name}</b><span className="th-tag">{s.wageType} {won(s.wage)}</span>{p.lateCount > 0 && <span className="th-tag warn">지각 {p.lateCount}</span>}{p.earlyCount > 0 && <span className="th-tag warn">조퇴 {p.earlyCount}</span>}{p.overtimeHours > 0 && <span className="th-tag">연장 {p.overtimeHours}h</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}</span>}</div>
+              <div className="l1"><b>{s.name}</b><span className="th-tag">{s.wageType} {won(s.wage)}</span><span className="th-tag">{taxTypeLabel(tt, month)}</span>{p.lateCount > 0 && <span className="th-tag warn">지각 {p.lateCount}</span>}{p.earlyCount > 0 && <span className="th-tag warn">조퇴 {p.earlyCount}</span>}{p.overtimeHours > 0 && <span className="th-tag">연장 {p.overtimeHours}h</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}</span>}</div>
               <div className="l2">{storeName(s.storeId)} · {p.days}일 · 실근무 {p.hours}시간</div>
             </div>
             {s.wageType === "시급" && <div className="side"><span className="th-small th-muted">예상 실지급</span><b>{won(tax.net)}</b></div>}
@@ -327,7 +328,7 @@ function PayrollPanel({ staff }: { staff: Staff[] }) {
                     </div>
                 ))}
               </div>
-              <p className="th-paydetail">기본급 {p.hours}h × {won(s.wage)}원 · 주휴수당 합계 {won(p.weeklyHoliday)}원 · 세전 {won(p.total)}원 − 공제 {won(tax.employee)}원 = 예상 실지급 {won(tax.net)}원 (소득세 별도)</p>
+              <p className="th-paydetail">기본급 {p.hours}h × {won(s.wage)}원 · 주휴수당 합계 {won(p.weeklyHoliday)}원 · 세전 {won(p.total)}원 − 공제 {won(tax.employee)}원 = 예상 실지급 {won(tax.net)}원{tt === "four_ins" ? " (소득세 별도)" : tt === "withholding_33" ? " (원천징수 후)" : " (공제 없음)"}</p>
             </>
           )}
         </div>

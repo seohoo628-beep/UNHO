@@ -9,6 +9,7 @@ import { STORES, storeName } from "@th/lib/stores";
 import { daysInMonth, pnlRows, storeCompare, summarize } from "@th/lib/finance";
 import { estimateLaborWithLedger } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
+import { rateText, wonText } from "@th/lib/kpiLabels";
 import type { Attendance, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 export default function Pnl() {
@@ -23,14 +24,19 @@ export default function Pnl() {
   const total = sumOf(stores.map((s) => s.id));
   const cols = [...stores.map((s) => ({ name: s.name, rows: pnlRows(sumOf([s.id])) })), ...(stores.length > 1 ? [{ name: "합계", rows: pnlRows(sumOf(stores.map((s) => s.id))) }] : [])];
   const cmp = storeCompare(stores.map((s) => ({ storeId: s.id, sum: sumOf([s.id]) })));
-  const cmpCols = [{ key: "sales", label: "매출", fmt: (r: (typeof cmp)[number]) => r.sales.toLocaleString("ko-KR") }, { key: "costRate", label: "원가율", fmt: (r: (typeof cmp)[number]) => `${r.costRate}%` }, { key: "laborRate", label: "인건비율", fmt: (r: (typeof cmp)[number]) => `${r.laborRate}%` }, { key: "profitRate", label: "이익률", fmt: (r: (typeof cmp)[number]) => `${r.profitRate}%` }];
+  const cmpCols = [
+    { key: "sales", label: "매출", fmt: (r: (typeof cmp)[number]) => wonText(r.sales) },
+    { key: "costRate", label: "식자재 원가율", fmt: (r: (typeof cmp)[number]) => rateText(r.costRate, r.sales) },
+    { key: "laborRate", label: "인건비율", fmt: (r: (typeof cmp)[number]) => rateText(r.laborRate, r.sales) },
+    { key: "profitRate", label: "영업이익률", fmt: (r: (typeof cmp)[number]) => rateText(r.profitRate, r.sales) },
+  ];
   const mark = (r: (typeof cmp)[number], k: string) => (r.worst.includes(k) ? "th-neg th-strong" : r.best.includes(k) ? "th-pos th-strong" : "");
   const labels = cols[0]?.rows.map((r) => r.label) ?? [];
   const fixed = th.of<FixedCost>("fixed");
   const [f, setF] = useState({ storeId: useDefaultStore(), name: "", category: "임대료", monthly: 0 });
 
   function exportCsv() {
-    download(`테이블허브_손익_${month}.csv`, toCsv([["항목", ...cols.flatMap((c) => [c.name, `${c.name} 비율(%)`])], ...labels.map((l, i) => [l, ...cols.flatMap((c) => [c.rows[i].amount, c.rows[i].rate])])]));
+    download(`테이블허브_손익_${month}.csv`, toCsv([["항목", ...cols.flatMap((c) => [c.name, `${c.name} 비율(%)`])], ...labels.map((l, i) => [l, ...cols.flatMap((c) => [c.rows[i].amount, c.rows[i].rate ?? ""])])]));
   }
   async function addFixed() {
     const monthly = f.monthly;
@@ -40,7 +46,7 @@ export default function Pnl() {
 
   return (
     <>
-      <PageHead eyebrow="PROFIT & LOSS" title="손익·고정비" lead={`${from} — ${to} · 매출에서 수수료·원가·인건비·고정비를 뺀 영업이익(추정)입니다.`}>
+      <PageHead eyebrow="PROFIT & LOSS" title="손익·고정비" lead={`${from} — ${to} · 일별 장부(tx) 기준입니다(POS 월별 마감은 반영하지 않음). 매출에서 수수료·식자재 원가·인건비·고정비를 뺀 영업이익(추정).`}>
         <input className="th-input" type="month" value={month} max={th.today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 150 }} />
         <button className="th-btn" onClick={exportCsv}>CSV 내보내기</button>
         <button className="th-btn" onClick={() => window.print()}>인쇄</button>
@@ -59,7 +65,7 @@ export default function Pnl() {
                     {cmp.map((r) => (
                       <tr key={r.storeId}>
                         <td className="th-strong"><i className={`th-sdot sc-${r.storeId}`} />{storeName(r.storeId)}</td>
-                        {r.sales === 0 ? <td colSpan={5} className="th-muted">매출 기록 없음</td> : <>{cmpCols.map((c) => <td key={c.key} className={`num ${mark(r, c.key)}`}>{c.fmt(r)}</td>)}<td className={`num ${r.profit >= 0 ? "" : "th-neg"}`}>{r.profit.toLocaleString("ko-KR")}</td></>}
+                        {r.sales === 0 ? <td colSpan={5} className="th-muted">매출 기록 없음</td> : <>{cmpCols.map((c) => <td key={c.key} className={`num ${mark(r, c.key)}`}>{c.fmt(r)}</td>)}<td className={`num ${r.profit >= 0 ? "" : "th-neg"}`}>{wonText(r.profit)}</td></>}
                       </tr>
                     ))}
                   </tbody>
@@ -72,7 +78,7 @@ export default function Pnl() {
                     {r.sales === 0 ? <div className="th-muted th-small">매출 기록 없음</div> : (
                       <div className="th-cmpgrid">
                         {cmpCols.map((c) => <div key={c.key}><span>{c.label}</span><b className={mark(r, c.key)}>{c.fmt(r)}</b></div>)}
-                        <div><span>영업이익</span><b className={r.profit >= 0 ? "" : "th-neg"}>{r.profit.toLocaleString("ko-KR")}</b></div>
+                        <div><span>영업이익</span><b className={r.profit >= 0 ? "" : "th-neg"}>{wonText(r.profit)}</b></div>
                       </div>
                     )}
                   </div>
@@ -90,7 +96,7 @@ export default function Pnl() {
             {c.rows.map((r) => (
               <div className={`th-pnlrow ${r.strong ? "strong" : ""}`} key={r.label}>
                 <span>{r.label}</span>
-                <span className={r.label.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}>{r.amount.toLocaleString("ko-KR")}<em>{r.rate}%</em></span>
+                <span className={r.label.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}>{wonText(r.amount)}<em>{r.rate == null ? "—" : `${r.rate}%`}</em></span>
               </div>
             ))}
           </div>
@@ -105,13 +111,13 @@ export default function Pnl() {
               {labels.map((l, i) => (
                 <tr key={l}>
                   <td className={cols[0].rows[i].strong ? "th-strong" : ""}>{l}{cols[0].rows[i].note && <span className="th-muted th-small"> · {cols.some((c) => c.rows[i].note) ? cols.find((c) => c.rows[i].note)!.rows[i].note : ""}</span>}</td>
-                  {cols.map((c) => { const r = c.rows[i]; return <td key={c.name} className={`num ${r.strong ? "th-strong" : ""} ${l.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}`}>{r.amount.toLocaleString("ko-KR")}<div className="th-muted th-small">{r.rate}%</div></td>; })}
+                  {cols.map((c) => { const r = c.rows[i]; return <td key={c.name} className={`num ${r.strong ? "th-strong" : ""} ${l.startsWith("영업이익") ? (r.amount >= 0 ? "th-pos" : "th-neg") : ""}`}>{wonText(r.amount)}<div className="th-muted th-small">{r.rate == null ? "—" : `${r.rate}%`}</div></td>; })}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="th-small th-muted" style={{ marginTop: 10 }}>인건비는 근태 기록 기준이며, 근태가 없는 시급 직원은 근무표로 추정합니다. 장부에 「인건비」로 등록한 지출도 더합니다(장부에 실제 인건비 지출이 있는 달은 급여 추정치를 더하지 않습니다). 세금과 등록하지 않은 비용은 빠져 있습니다.</p>
+        <p className="th-small th-muted" style={{ marginTop: 10 }}>인건비는 근태 기록 기준이며, 근태가 없는 시급 직원은 근무표로 추정합니다. 장부에 「인건비」로 등록한 지출도 더합니다(장부에 실제 인건비 지출이 있는 달은 급여 추정치를 더하지 않습니다). 세금과 등록하지 않은 비용은 빠져 있습니다. 이 화면의 매출·비율은 모두 일별 장부(tx) 기준이며, POS 월별 마감 실매출은 홈·장부의 월·년 카드에만 반영합니다.</p>
         {total.nonOpCount > 0 && <p className="th-small th-muted" style={{ marginTop: 6 }}>비영업 출금(대출원리금·이자, 계좌간·내부이체, 개인·기타출금, 법인카드 결제) {total.nonOpCount}건 · {total.nonOpAmount.toLocaleString("ko-KR")}원은 영업손익에서 제외했습니다.</p>}
         {total.fixedSkipped > 0 && <p className="th-small th-muted" style={{ marginTop: 6 }}>장부에 실제 임대료·관리비·공과금 지출이 있는 달은 고정비 추정치 {total.fixedSkipped.toLocaleString("ko-KR")}원을 더하지 않았습니다(이중 합산 방지).</p>}
       </div>
@@ -129,12 +135,12 @@ export default function Pnl() {
           <><div className="th-mcards">{fixed.map((x) => (
             <div className="th-mcard" key={x.id}>
               <div className="grow"><div className="l1"><b>{x.name}</b><span className="th-tag">{x.category}</span></div><div className="l2">{storeName(x.storeId)}</div></div>
-              <div className="side"><b>{x.monthly.toLocaleString("ko-KR")}</b><button className="th-btn sm ghost danger" onClick={() => th.remove(x.id)}>삭제</button></div>
+              <div className="side"><b>{wonText(x.monthly)}</b><button className="th-btn sm ghost danger" onClick={() => th.remove(x.id)}>삭제</button></div>
             </div>
           ))}</div>
           <div className="th-tablewrap th-desk"><table>
             <thead><tr><th>매장</th><th>분류</th><th>항목</th><th className="num">월 금액</th><th /></tr></thead>
-            <tbody>{fixed.map((x) => <tr key={x.id}><td>{storeName(x.storeId)}</td><td>{x.category}</td><td>{x.name}</td><td className="num">{x.monthly.toLocaleString("ko-KR")}</td><td className="num"><button className="th-btn sm ghost danger" onClick={() => th.remove(x.id)}>삭제</button></td></tr>)}</tbody>
+            <tbody>{fixed.map((x) => <tr key={x.id}><td>{storeName(x.storeId)}</td><td>{x.category}</td><td>{x.name}</td><td className="num">{wonText(x.monthly)}</td><td className="num"><button className="th-btn sm ghost danger" onClick={() => th.remove(x.id)}>삭제</button></td></tr>)}</tbody>
           </table></div></>
         )}
       </div>

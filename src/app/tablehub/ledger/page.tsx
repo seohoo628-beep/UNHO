@@ -14,6 +14,7 @@ import { periodRange, summarize, todayKst, won, type Period } from "@th/lib/fina
 import { applyTxEdit, TX_EDIT_TYPES, validateTxEdit, type TxEditInput } from "@th/lib/txEdit";
 import { matchLedgerCategory, parseLedgerQuery, type LedgerFilter } from "@th/lib/homeKpi";
 import { posPeriodTotals, withPosSales, type PosPeriodKind } from "@th/lib/posMonth";
+import { ledgerKpiCards } from "@th/lib/kpiLabels";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
@@ -77,6 +78,8 @@ function Ledger() {
   const pos = posKind ? posPeriodTotals(posRecords, th.storeIds, posKind, anchor) : null;
   const view = pos ? withPosSales(sum, pos.net) : sum;
   const pending = th.of<Tx>("tx").filter((t) => t.type === "매출" && t.settle && t.settleDate && t.settleDate >= th.today).reduce((a, t) => a + (t.settle ?? 0), 0);
+  // KPI 값·부제는 한곳(kpiLabels)에서 만든다 — 원가율 분모는 조회 매출과 같은 기간·기준(POS 원본 반영 시 POS 매출)을 쓴다.
+  const kpi = ledgerKpiCards({ sum, view, pos: pos ? { label: pos.label, count: pos.count, months: pos.months } : null, period: posKind ?? "월", pending });
 
   function exportCsv() {
     download(`테이블허브_장부_${from}_${to}.csv`, toCsv([["거래일", "시각", "매장", "유형", "채널", "분류", "거래처", "결제", "금액", "수수료", "정산예정액", "정산예정일", "메모"],
@@ -125,10 +128,10 @@ function Ledger() {
       {/* 드릴다운(dd)으로 들어오면 필터 바 바로 아래에 장부 목록을 먼저, 요약 KPI 는 그 아래에 둔다. */}
       <div className={hasQuery ? "th-ldwrap dd" : "th-ldwrap"}>
       <div className="th-grid c4">
-        <Kpi label="조회 매출" badge={pos ? <span className="th-tag">POS 원본 반영</span> : undefined} value={view.sales.toLocaleString("ko-KR")} unit="원" sub={pos ? `${pos.count.toLocaleString("ko-KR")}건 · ${pos.label} POS 월별종합` : `${sum.salesCount}건`} />
-        <Kpi label="매입·지출" value={(sum.food + sum.otherExpense + sum.labor).toLocaleString("ko-KR")} unit="원" sub={`식자재 원가율 ${sum.costRate}%`} />
-        <Kpi label="배달 수수료" value={sum.fee.toLocaleString("ko-KR")} unit="원" sub={`배달 매출 ${sum.deliverySales.toLocaleString("ko-KR")}원의 ${sum.feeRate}%`} />
-        <Kpi label="정산 예정액" value={pending.toLocaleString("ko-KR")} unit="원" sub="오늘 이후 입금 예정 배달앱 정산" />
+        <Kpi label={kpi.sales.label} badge={pos ? <span className="th-tag">POS 원본 반영</span> : undefined} value={kpi.sales.value} unit={kpi.sales.unit} sub={kpi.sales.sub} />
+        <Kpi label={kpi.expense.label} value={kpi.expense.value} unit={kpi.expense.unit} sub={kpi.expense.sub} />
+        <Kpi label={kpi.fee.label} value={kpi.fee.value} unit={kpi.fee.unit} sub={kpi.fee.sub} />
+        <Kpi label={kpi.settle.label} value={kpi.settle.value} unit={kpi.settle.unit} sub={kpi.settle.sub} />
       </div>
 
       <div className="th-card" id="th-ledger-list">
@@ -151,7 +154,7 @@ function Ledger() {
                   <div className="l2">{t.date.slice(5).replace("-", ".")} {t.time} · {storeName(t.storeId)}{noteOf(t) ? ` · ${noteOf(t)}` : ""}</div>
                   {t.fee ? <div className="l2">수수료 {t.fee.toLocaleString("ko-KR")}원{t.feeEstimated ? " 추정" : ""}</div> : null}
                 </div>
-                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "-"}{t.amount.toLocaleString("ko-KR")}</b><div className="acts"><button className="th-btn sm ghost" data-edit="1" onClick={() => setEditing(t)}>수정</button>{canDeleteTx
+                <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "−"}{t.amount.toLocaleString("ko-KR")}</b><div className="acts"><button className="th-btn sm ghost" data-edit="1" onClick={() => setEditing(t)}>수정</button>{canDeleteTx
                   ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
                   : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div></div>
               </div>
@@ -159,7 +162,7 @@ function Ledger() {
           </div>
           <div className="th-tablewrap th-desk">
             <table>
-              <thead><tr><th>거래일</th><th>매장</th><th>유형</th><th>채널·분류</th><th>내용</th><th className="num">금액</th><th className="num">수수료</th><th /></tr></thead>
+              <thead><tr><th>거래일</th><th>매장</th><th>유형</th><th>채널·분류</th><th>내용</th><th className="num">금액(원)</th><th className="num">수수료(원)</th><th /></tr></thead>
               <tbody>
                 {shown.slice(0, 300).map((t) => (
                   <tr key={t.id}>
@@ -181,6 +184,7 @@ function Ledger() {
           </>
         )}
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{pos ? `${pos.label} POS 실매출은 위 「조회 매출」에 반영 · 아래 목록은 일별 장부 기록입니다 · ` : ""}{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
+        {kpi.nonOpNote && <p className="th-small th-muted" style={{ marginTop: 6 }}>{kpi.nonOpNote}</p>}
         {!canDeleteTx && <p className="th-small th-muted" style={{ marginTop: 6 }}>직원 계정은 기존 장부 기록을 삭제할 수 없습니다(입력·금액 수정은 가능). 삭제는 매니저·대표에게 요청해 주세요.</p>}
       </div>
       </div>

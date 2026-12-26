@@ -80,7 +80,7 @@ function Report() {
               <section>
                 <h3>손익</h3>
                 <table><tbody>
-                  {rows.map((r) => <tr key={r.label} className={r.strong ? "strong" : ""}><td>{r.label}</td><td className="num">{won(r.amount)}</td><td className="num sub">{r.rate}%</td></tr>)}
+                  {rows.map((r) => <tr key={r.label} className={r.strong ? "strong" : ""}><td>{r.label}</td><td className="num">{won(r.amount)}</td><td className="num sub">{r.rate == null ? "—" : `${r.rate}%`}</td></tr>)}
                 </tbody></table>
               </section>
               <section>

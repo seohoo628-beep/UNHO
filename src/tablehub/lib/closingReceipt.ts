@@ -136,7 +136,7 @@ export function receiptText(store: string, r: ClosingReceipt): string {
     `[${store}] ${r.date} (${r.weekday}) 마감`,
     `실매출 ${n(r.sales)}원${r.count != null ? ` · ${n(r.count)}건 · 객단가 ${n(r.avgTicket ?? 0)}원` : " · 건수 미입력"}`,
     ...r.lines.filter((l) => l.amount > 0).map((l) => `- ${l.label} ${n(l.amount)}원${l.status.includes("추정") ? ` (${l.status.replace("일할 추정", "하루 환산")})` : ""}`),
-    `오늘 내 주머니에 진짜 남은 돈 ${n(r.net)}원 (순이익률 ${r.netRate}%)`,
+    `오늘 내 주머니에 진짜 남은 돈 ${r.net < 0 ? "−" : ""}${n(Math.abs(r.net))}원 (순이익률 ${r.netRate}%)`,
   ];
   return out.join("\n");
 }

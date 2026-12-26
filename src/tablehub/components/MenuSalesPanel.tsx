@@ -147,7 +147,7 @@ export function MenuSalesPanel() {
             <div className="th-card th-kpi th-menu-top">
               <div className="lbl">Top 1 메뉴 · {sort}</div>
               <div className="val">{sum.top?.menu}</div>
-              <div className="sub">{sum.top ? `${won(sum.top.qty)}개 · ${won(sum.top.amount)}원 · 매출 비중 ${sum.top.share}%` : ""}</div>
+              <div className="sub">{sum.top ? `${won(sum.top.qty)}개 · ${won(sum.top.amount)}원 · 매출 비중 ${sum.totalAmount > 0 ? `${sum.top.share}%` : "—"}` : ""}</div>
             </div>
           </div>
 
@@ -168,9 +168,9 @@ export function MenuSalesPanel() {
                       <b className="nm">{it.menu}</b>
                       <span className="qty">{won(it.qty)}개</span>
                       <span className="amt">{won(it.amount)}원</span>
-                      <span className="share">{it.share}%</span>
+                      <span className="share">{sum.totalAmount > 0 ? `${it.share}%` : "—"}</span>
                     </div>
-                    <div className="bar" role="img" aria-label={`${it.menu} 매출 비중 ${it.share}%`}>
+                    <div className="bar" role="img" aria-label={`${it.menu} 매출 비중 ${sum.totalAmount > 0 ? `${it.share}%` : "—"}`}>
                       <i style={{ width: `${Math.max(it.bar > 0 ? 1.5 : 0, Math.min(100, it.bar))}%` }} />
                     </div>
                   </div>
