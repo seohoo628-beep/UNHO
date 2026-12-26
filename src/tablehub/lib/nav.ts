@@ -1,4 +1,4 @@
-import type { Can } from "./types";
+import { canOf, type Can, type Role } from "./types";
 
 export interface NavItem { href: string; label: string; group: string; short?: string; need?: keyof Can }
 export const NAV: NavItem[] = [
@@ -19,3 +19,16 @@ export const NAV: NavItem[] = [
   { href: "/tablehub/settings", label: "설정·알림", short: "설정", group: "GROWTH" },
   { href: "/tablehub/guide", label: "이용 가이드", short: "가이드", group: "GROWTH" },
 ];
+
+/** 플랫폼 대표(테이블허브 role "master" = 플랫폼 로그인 role "owner")인지. 기존 권한표(canOf)의 마스터 기준을 그대로 쓴다. */
+export function isTablehubMaster(role: Role | string | null | undefined): boolean {
+  return canOf((role || "guest") as Role).members;
+}
+
+/**
+ * 「운호컴퍼니」 운영 플랫폼 홈(/hub)으로 돌아가는 바로가기.
+ * 대표(마스터) 계정에만 보여 준다. 매장 대표·매니저·직원·게스트에서는 null이라 화면과 DOM에 /hub 링크가 생기지 않는다.
+ */
+export function unhoHubLink(role: Role | string | null | undefined): { href: "/hub"; label: "운호컴퍼니" } | null {
+  return isTablehubMaster(role) ? { href: "/hub", label: "운호컴퍼니" } : null;
+}

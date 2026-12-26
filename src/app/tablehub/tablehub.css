@@ -18,6 +18,10 @@
 .th-main { flex:1; min-width:0; display:flex; flex-direction:column; }
 .th-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 28px; border-bottom:1px solid var(--line); background:var(--top); backdrop-filter:blur(6px); position:sticky; top:0; z-index:20; }
 .th-top .who { margin-left:auto; display:flex; align-items:center; gap:10px; color:var(--sub); font-size:13px; }
+/* 대표(마스터) 전용 「운호컴퍼니」 운영 플랫폼(/hub) 바로가기 칩 — 머리글 맨 왼쪽(모바일은 「테이블허브」 옆) */
+.th-hubchip { display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 12px 0 9px; border:1px solid var(--line); border-radius:99px; background:var(--card); color:var(--ink); font-size:12.5px; font-weight:650; letter-spacing:-.01em; white-space:nowrap; flex:none; }
+.th-hubchip:hover { border-color:var(--hover); }
+.th-hubchip svg { width:14px; height:14px; color:var(--sub); }
 .th-content { padding:26px 28px 90px; max-width:1240px; width:100%; }
 .th-banner { background:var(--ban-bg); border:1px solid var(--ban-line); color:var(--ban-ink); border-radius:10px; padding:9px 14px; font-size:13px; margin-bottom:18px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
 .th-banner.bad { background:var(--banbad-bg); border-color:var(--banbad-line); color:var(--banbad-ink); }
@@ -812,6 +816,9 @@
   .th-top { background:#fff; }
   .th-mbrand { display:block; margin-right:auto; font-size:19px; font-weight:800; letter-spacing:-.03em; color:var(--ink); }
   .th-mmenubtn { display:grid; margin-right:auto; }
+  /* 모바일: 「테이블허브」 바로 옆(오른쪽 끝)에 붙는 작은 칩 */
+  .th-hubchip { height:30px; padding:0 11px 0 8px; font-size:12px; }
+  .th-hubchip svg { width:13px; height:13px; }
   .th-themetoggle { display:none !important; }
   .th-top .who { width:100%; margin-left:0; justify-content:flex-end; gap:6px; }
 
