@@ -40,6 +40,8 @@ export function kindWriteError(role: Role, kind: string): string | null {
   if ((kind === "staff" || kind === "shift") && !can.staff) return NEED_MSG.staff;
   // 배달 정산(실입금·수수료)·메뉴 원가/마진·위생 서류는 민감한 재무·인사 정보라 직원(staff)은 쓰지 못한다(매니저 이상).
   if ((kind === "dlvsettle" || kind === "menucost" || kind === "compliance") && !can.staff) return NEED_MSG.staff;
+  // 아침 카톡 알림톡 브리핑 설정(alimtalk)은 매니저 이상만 보고 바꾼다(직원·게스트 차단).
+  if (kind === "alimtalk" && !can.staff) return NEED_MSG.staff;
   if (kind === "attendance" && !can.staff) return ATTENDANCE_WRITE_DENIED_MSG;
   return null;
 }

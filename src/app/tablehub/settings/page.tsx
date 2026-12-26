@@ -15,15 +15,16 @@ import { POS_VENDOR_LABEL, type PosVendor } from "@th/lib/posVendors";
 import { thAuditLog, thPlaceFromLink, thPlaceSearch, thPosInfo, thPosIssue, thPosRevoke, thSendReportTest, type Place, type PosInfo } from "@th/server/actions";
 import type { AuditLogItem } from "@th/lib/audit";
 import { AccountDeleteCard } from "@th/components/AccountDeleteCard";
+import { AlimtalkPanel } from "@th/components/AlimtalkPanel";
 
-type Tab = "매장 설정" | "매장 위치" | "포스 연동";
+type Tab = "매장 설정" | "매장 위치" | "포스 연동" | "카톡 알림톡";
 
 export default function Settings() {
   const th = useTh();
   const locked = !th.can.settings;
   const templates = th.all<Template>("template");
   const [tab, setTab] = useState<Tab>("매장 설정");
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "loc") setTab("매장 위치"); if (new URLSearchParams(window.location.search).get("tab") === "pos") setTab("포스 연동"); }, []);
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (t === "loc") setTab("매장 위치"); if (t === "pos") setTab("포스 연동"); if (t === "alimtalk") setTab("카톡 알림톡"); }, []);
   const mine = STORES.filter((s) => th.storeIds.includes(s.id));
   return (
     <>
@@ -32,10 +33,11 @@ export default function Settings() {
       </PageHead>
       {locked && <div className="th-banner">설정은 대표 권한 계정에서만 바꿀 수 있습니다.</div>}
       {th.mode === "live" && !th.sms && <div className="th-banner">문자 발송 설정(솔라피 키·발신번호)이 없어 아침 리포트와 예약 확인 문자는 보내지지 않습니다. 운영 플랫폼 설정에서 등록해 주세요.</div>}
-      <div style={{ marginBottom: 4 }}><Seg value={tab} options={["매장 설정", "매장 위치", "포스 연동"] as const} onChange={setTab} /></div>
+      <div style={{ marginBottom: 4 }}><Seg value={tab} options={["매장 설정", "매장 위치", "포스 연동", "카톡 알림톡"] as const} onChange={setTab} /></div>
       {tab === "매장 설정" && mine.map((s) => <StoreCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
       {tab === "매장 위치" && mine.map((s) => <LocationCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
       {tab === "포스 연동" && <PosPanel locked={locked} />}
+      {tab === "카톡 알림톡" && <AlimtalkPanel />}
       <div className="th-card">
         <div className="th-cardhead"><h2>저장된 가져오기 양식</h2><span className="th-muted th-small">같은 머리글의 파일은 자동으로 인식합니다</span></div>
         {templates.length === 0 ? <Empty>파일을 한 번 가져오면 양식이 저장됩니다</Empty> : <div className="th-list">{templates.map((t) => <div className="th-row" key={t.id}><div className="grow">{t.name}<div className="th-muted th-small">{Object.keys(t.mapping).length}개 열 연결</div></div><button className="th-btn sm ghost danger" onClick={() => th.remove(t.id)}>삭제</button></div>)}</div>}

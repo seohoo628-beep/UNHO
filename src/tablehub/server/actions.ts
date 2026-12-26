@@ -5,7 +5,7 @@ import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
-import type { AnyRecord, Attendance, GpsIssue, Kind, Member, Notice, NoticeSms, MemberRole, Mode, QrCard, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
+import type { AlimtalkSettings, AnyRecord, Attendance, ComplianceRecord, FixedCost, GpsIssue, Kind, Member, Notice, NoticeSms, MemberRole, Mode, PosMonth, QrCard, Reservation, Role, Shift, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
 import { canOf, hiddenKindsFor } from "../lib/types";
 import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, defaultSettings, isCustomStoreId, storeDefFromSettings, storeName } from "../lib/stores";
@@ -24,6 +24,8 @@ import { NEED_MSG, SYSTEM_KINDS, kindWriteError, needError, storeAccessError, vi
 import type { BranchInvitePreview, BranchInviteRole, BranchInviteView } from "../lib/branchInvite";
 import { acceptBranchInvite, createBranchInvite, listBranchInvites, previewBranchInvite, revokeBranchInvite } from "./branchInvite";
 import { buildMorningReport } from "./jobs";
+import { buildAlimtalkBriefing, buildAlimtalkMessage, normalizeAlimtalkSettings } from "../lib/alimtalk";
+import { alimtalkConfigFromEnv, alimtalkMissingForLive, sendAlimtalkMessage } from "../lib/alimtalkAdapter";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
 import { addNotice, listNotices, markNoticesRead, noticeForSave } from "./notice";
@@ -57,6 +59,8 @@ function needKind(w: Who, kind: string) {
   if ((kind === "staff" || kind === "shift") && !can.staff) throw new Error(NEED_MSG.staff);
   // 배달 정산(실입금·수수료)·메뉴 원가/마진·위생 서류는 민감한 재무·인사 정보라 직원(staff)은 읽지도 쓰지도 못한다(매니저 이상).
   if ((kind === "dlvsettle" || kind === "menucost" || kind === "compliance") && !can.staff) throw new Error(NEED_MSG.staff);
+  // 아침 카톡 알림톡 브리핑 설정은 매니저 이상만 보고 바꾼다(직원·게스트 차단).
+  if (kind === "alimtalk" && !can.staff) throw new Error(NEED_MSG.staff);
 }
 
 
@@ -645,6 +649,35 @@ export async function thSendReportTest(): Promise<Res<string>> {
     }
     if (!sent && errors.length) throw new Error(errors.join(" / "));
     return { ok: true, data: `${sent}건 발송 접수${errors.length ? ` · 실패 ${errors.join(" / ")}` : ""}` };
+  } catch (e) { return fail(e); }
+}
+
+// ── 아침 카톡 알림톡 브리핑 (dry-run 미리보기) ─────────────────────
+/**
+ * 알림톡 발송 페이로드 미리보기(dry-run). 매니저 이상·매장 배정을 확인한 뒤 저장된 설정과 실제 기록으로
+ * 브리핑을 조립해 어댑터 payload JSON 만 돌려준다. dryRunForced 로 고정해 이 함수는 절대 외부로 보내지 않는다.
+ */
+export async function thAlimtalkDryRun(storeId: StoreId): Promise<Res<{ payload: Record<string, unknown>; text: string; variables: Record<string, string>; missing: string[] }>> {
+  try {
+    const w = await requireLive("staff");
+    needStore(w, storeId);
+    const today = todayKst();
+    const recs = await loadKinds(["alimtalk", "settings", "tx", "fixed", "staff", "attendance", "shift", "compliance", "posmonth"], addDays(today, -70));
+    const saved = normalizeAlimtalkSettings(storeId, recs.find((r) => r.kind === "alimtalk" && r.storeId === storeId) as Partial<AlimtalkSettings> | undefined);
+    const briefing = buildAlimtalkBriefing({
+      today, stores: [{ storeId, items: saved.items }],
+      txs: recs.filter((r) => r.kind === "tx") as Tx[],
+      fixed: recs.filter((r) => r.kind === "fixed") as FixedCost[],
+      staff: recs.filter((r) => r.kind === "staff") as Staff[],
+      attendance: recs.filter((r) => r.kind === "attendance") as Attendance[],
+      shifts: recs.filter((r) => r.kind === "shift") as Shift[],
+      compliance: recs.filter((r) => r.kind === "compliance") as ComplianceRecord[],
+      posMonths: recs.filter((r) => r.kind === "posmonth") as PosMonth[],
+    });
+    const cfg = alimtalkConfigFromEnv();
+    const msg = buildAlimtalkMessage(briefing, { to: saved.phones[0]?.phone ?? "", templateCode: saved.templateCode });
+    const sent = await sendAlimtalkMessage(msg, { ...cfg, dryRunForced: true });
+    return { ok: true, data: { payload: sent.payload, text: briefing.text, variables: briefing.variables, missing: alimtalkMissingForLive(cfg) } };
   } catch (e) { return fail(e); }
 }
 

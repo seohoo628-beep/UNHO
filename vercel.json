@@ -44,6 +44,10 @@
       "schedule": "0 23 * * *"
     },
     {
+      "path": "/api/cron/tablehub-alimtalk",
+      "schedule": "0 23,0,1 * * *"
+    },
+    {
       "path": "/api/cron/tablehub-billing",
       "schedule": "0 0 * * *"
     }
