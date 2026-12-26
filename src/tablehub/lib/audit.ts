@@ -63,7 +63,7 @@ export function summarizeRecord(r: AnyRecord): string {
       t.memo ? `· ${t.memo}` : "",
     ].filter(Boolean).join(" ");
   } else {
-    const label = str(x.name ?? x.title ?? x.menu ?? x.staffName ?? x.date ?? x.month);
+    const label = str(x.name ?? x.title ?? x.menu ?? x.staffName ?? x.docType ?? x.date ?? x.month);
     const extra = [
       typeof x.amount === "number" ? `${num(x.amount)}원` : "",
       typeof x.monthly === "number" ? `월 ${num(x.monthly)}원` : "",

@@ -24,7 +24,8 @@ export type Kind =
   | "reservation" | "table"
   | "staff" | "shift" | "attendance" | "qrcard"
   | "checkTemplate" | "checkItem"
-  | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly";
+  | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly"
+  | "compliance" | "menucost" | "dlvsettle";
 
 export interface Base {
   id: string;
@@ -272,9 +273,56 @@ export interface PosHourly extends Base {
   source?: "firstpos";
 }
 
+// ── 보건증·영업신고증·위생교육 수료증(만료 관리) ─────────────────────
+export type ComplianceDocType = "보건증" | "영업신고증" | "위생교육";
+/** 서류 1건. 보건증은 staffId 로 직원과 연결하고, 영업신고증·위생교육은 매장 단위(staffId 없음)다. */
+export interface ComplianceRecord extends Base {
+  kind: "compliance";
+  docType: ComplianceDocType;
+  staffId?: string; // 보건증 대상 직원 id
+  staffName?: string; // 직원 이름 스냅샷(직원이 지워져도 표시용)
+  issuedDate?: string; // 발급일 YYYY-MM-DD
+  expiryDate?: string; // 만료일 YYYY-MM-DD. 영업신고증은 유효기간이 없어 비울 수 있다
+  photoId?: string; // 증빙 사진·PDF(th_records kind=photo id)
+  memo?: string;
+  source?: "manual" | "ocr";
+}
+
+// ── 메뉴별 원가(레시피) — 메뉴 판매량(menusale)과 메뉴 이름으로 이어 마진을 본다 ──
+export interface MenuCostEntry extends Base {
+  kind: "menucost";
+  menu: string; // 메뉴 이름(menusale.menu 와 같은 이름)
+  price: number; // 판매가(원)
+  foodCost: number; // 식자재 원가(1인분, 원)
+  packagingCost?: number; // 포장재·부자재 원가(1개, 원)
+  memo?: string;
+}
+
+// ── 배달앱(배민·쿠팡이츠·요기요…) 실정산 — 정산표의 주문매출·차감·실입금을 분리해 남긴다 ──
+export type DeliveryPlatform = "배민" | "쿠팡이츠" | "요기요" | "땡겨요" | "기타";
+export interface DeliverySettlement extends Base {
+  kind: "dlvsettle";
+  platform: DeliveryPlatform;
+  month: string; // 정산월 YYYY-MM
+  date: string; // YYYY-MM-DD (월 1일 또는 정산일) — rec_date 저장용
+  settleDate?: string; // 입금(예정)일 YYYY-MM-DD
+  orderRevenue: number; // 주문 매출(소비자 결제 기준)
+  storeDiscount?: number; // 사장님 부담 할인·쿠폰
+  commission: number; // 중개·이용 수수료
+  deliveryFee: number; // 배달비(사장님 부담 배달팁)
+  adPromo: number; // 광고·프로모션
+  paymentFee: number; // 카드·결제 수수료
+  otherDeduction?: number; // 기타 차감
+  actualDeposit: number | null; // 실입금액(통장에 꽂힌 돈). null = 입금 확인 전
+  memo?: string;
+  source?: "manual" | "paste" | "sample";
+  sample?: boolean; // 예시(샘플) 데이터 — 실제 정산표 아님
+}
+
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
-  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | QrCard | CheckTemplate | CheckItem | Content | Review | StoreSettings;
+  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | QrCard | CheckTemplate | CheckItem | Content | Review | StoreSettings
+  | ComplianceRecord | MenuCostEntry | DeliverySettlement;
 
 export type Mode = "demo" | "live";
 // master = 플랫폼 대표 계정(가입 승인 포함 전체). owner = 매장 대표 권한, manager = 매니저, staff = 직원.
@@ -294,7 +342,8 @@ export function canOf(role: Role): Can {
  * 근로계약서 조건·서명·급여명세서 교부 기록·급여 정보가 모두 직원 명부에 들어 있어, 목록·타인 급여 열람이 원천 차단된다.
  */
 export function hiddenKindsFor(role: Role): Kind[] {
-  return canOf(role).staff ? [] : ["staff"];
+  // 위생 서류(compliance)·메뉴 원가/마진(menucost)·배달 실정산(dlvsettle)도 매니저 이상만 본다.
+  return canOf(role).staff ? [] : ["staff", "compliance", "menucost", "dlvsettle"];
 }
 
 /** 알림함 한 줄. 직원 입력·가입 신청 등을 매니저 이상이 확인한다(서버에서만 만든다). */

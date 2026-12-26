@@ -4,10 +4,12 @@
 // FirstPOS 상품별(000029) 자동 동기화(scripts/firstpos-sync)나 엑셀 가져오기로 들어온 menusale 기록을
 // 메뉴 이름으로 묶어 판매 수량·매출액·매출 비중을 순위로 보여 준다. 매장 범위는 상단 매장 선택(th.storeIds)을 따른다.
 // 기간은 프리셋(전체·오늘·최근 7일·최근 30일·이번 달·지난달) 또는 직접 고른 시작일~종료일(기간 선택)로 본다.
+// 같은 탭 안 「원가·마진」 보기로 바꾸면 메뉴별 원가(menucost)와 이어 원가율·개당 마진·월 총 공헌이익을 본다(?view=cost).
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTh } from "@th/lib/store";
-import { Kpi } from "@th/components/ui";
+import { Kpi, Seg } from "@th/components/ui";
+import { MenuMarginPanel } from "@th/components/MenuMarginPanel";
 import { storeName } from "@th/lib/stores";
 import {
   MENU_SALES_CUSTOM_RANGE, MENU_SALES_DEFAULT_RANGE, MENU_SALES_DEFAULT_SORT, MENU_SALES_RANGES, MENU_SALES_SORTS,
@@ -17,8 +19,18 @@ import type { MenuSale } from "@th/lib/types";
 
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 
+type MenuView = "sales" | "cost";
+const MENU_VIEWS: { v: MenuView; l: string }[] = [
+  { v: "sales", l: "판매량 순위" },
+  { v: "cost", l: "원가·마진" },
+];
+
 export function MenuSalesPanel() {
   const th = useTh();
+  const [view, setView] = useState<MenuView>(() => {
+    if (typeof window === "undefined") return "sales";
+    return new URLSearchParams(window.location.search).get("view") === "cost" ? "cost" : "sales";
+  });
   const [range, setRange] = useState<MenuRangeKey>(MENU_SALES_DEFAULT_RANGE);
   const [sort, setSort] = useState<MenuSortKey>(MENU_SALES_DEFAULT_SORT);
   const [customFrom, setCustomFrom] = useState("");
@@ -46,28 +58,37 @@ export function MenuSalesPanel() {
   // 메뉴별 판매 기록이 아직 하나도 없을 때 — 어디서 들어오는지 안내한다.
   if (!bounds) {
     return (
-      <div className="th-card th-menusales-empty">
-        <div className="th-cardhead">
-          <div><h2>메뉴별 판매량</h2><div className="th-muted th-small">{storeLabel}</div></div>
-        </div>
-        <div className="th-empty">
-          <b className="th-strong">메뉴별 판매 기록이 아직 없습니다.</b><br />
-          매장 PC의 FirstPOS 자동 동기화(<code>scripts/firstpos-sync</code>)가 매일 밤 메뉴별 판매를 보내면 여기에 순위·매출 비중이 자동으로 쌓입니다.<br />
-          엑셀 파일(날짜·메뉴·수량·매출)로도 올릴 수 있습니다.
-        </div>
-        <div className="th-actions" style={{ justifyContent: "center", marginTop: 12 }}>
-          <Link href="/tablehub/settings?tab=pos" className="th-btn pri">포스 연동 설정</Link>
-          <Link href="/tablehub/ledger?import=1" className="th-btn">엑셀 업로드</Link>
-        </div>
-        <p className="th-small th-muted" style={{ textAlign: "center", marginTop: 12 }}>
-          엑셀은 장부 → 가져오기 → 「메뉴별 판매 수량」을 고르고 날짜·메뉴·수량(·매출) 열을 맞춰 주세요.
-        </p>
+      <div className="th-menusales">
+        <div className="th-menusaleview"><Seg value={view} options={MENU_VIEWS} onChange={setView} /></div>
+        {view === "cost" ? (
+          <MenuMarginPanel sales={mine} from={`${th.today.slice(0, 7)}-01`} to={th.today} />
+        ) : (
+          <div className="th-card th-menusales-empty">
+            <div className="th-cardhead">
+              <div><h2>메뉴별 판매량</h2><div className="th-muted th-small">{storeLabel}</div></div>
+            </div>
+            <div className="th-empty">
+              <b className="th-strong">메뉴별 판매 기록이 아직 없습니다.</b><br />
+              매장 PC의 FirstPOS 자동 동기화(<code>scripts/firstpos-sync</code>)가 매일 밤 메뉴별 판매를 보내면 여기에 순위·매출 비중이 자동으로 쌓입니다.<br />
+              엑셀 파일(날짜·메뉴·수량·매출)로도 올릴 수 있습니다.
+            </div>
+            <div className="th-actions" style={{ justifyContent: "center", marginTop: 12 }}>
+              <Link href="/tablehub/settings?tab=pos" className="th-btn pri">포스 연동 설정</Link>
+              <Link href="/tablehub/ledger?import=1" className="th-btn">엑셀 업로드</Link>
+            </div>
+            <p className="th-small th-muted" style={{ textAlign: "center", marginTop: 12 }}>
+              엑셀은 장부 → 가져오기 → 「메뉴별 판매 수량」을 고르고 날짜·메뉴·수량(·매출) 열을 맞춰 주세요.
+            </p>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     <div className="th-menusales">
+      <div className="th-menusaleview"><Seg value={view} options={MENU_VIEWS} onChange={setView} /></div>
+
       <div className="th-card th-menufilter">
         <div className="th-menufilter-row">
           <div className="th-menufilter-g">
@@ -76,12 +97,14 @@ export function MenuSalesPanel() {
               {MENU_SALES_RANGES.map((r) => <button key={r} type="button" className={range === r ? "on" : ""} aria-pressed={range === r} onClick={() => pickRange(r)}>{r}</button>)}
             </div>
           </div>
-          <div className="th-menufilter-g">
-            <span className="th-muted th-small">정렬</span>
-            <div className="th-seg" role="group" aria-label="정렬">
-              {MENU_SALES_SORTS.map((s) => <button key={s} type="button" className={sort === s ? "on" : ""} aria-pressed={sort === s} onClick={() => setSort(s)}>{s}</button>)}
+          {view === "sales" && (
+            <div className="th-menufilter-g">
+              <span className="th-muted th-small">정렬</span>
+              <div className="th-seg" role="group" aria-label="정렬">
+                {MENU_SALES_SORTS.map((s) => <button key={s} type="button" className={sort === s ? "on" : ""} aria-pressed={sort === s} onClick={() => setSort(s)}>{s}</button>)}
+              </div>
             </div>
-          </div>
+          )}
         </div>
         {range === MENU_SALES_CUSTOM_RANGE && (
           <>
@@ -106,7 +129,9 @@ export function MenuSalesPanel() {
         </div>
       </div>
 
-      {sum.menuCount === 0 ? (
+      {view === "cost" ? (
+        <MenuMarginPanel sales={mine} from={from} to={to} />
+      ) : sum.menuCount === 0 ? (
         <div className="th-card">
           <div className="th-empty">
             선택한 기간에 메뉴별 판매 기록이 없습니다. (현재 기록: {bounds.first} ~ {bounds.last})

@@ -374,8 +374,8 @@ test("권한 가드: 직원(staff)·게스트는 계약서·급여명세서 목�
   assert.equal(canOf("master").staff, true);
 
   // 서버 부트스트랩: 직원·게스트에게는 직원 명부(kind="staff" — 급여·계약 조건·서명·급여명세서 교부 기록)를 내려 주지 않는다
-  assert.deepEqual(hiddenKindsFor("staff"), ["staff"]);
-  assert.deepEqual(hiddenKindsFor("guest"), ["staff"]);
+  assert.deepEqual(hiddenKindsFor("staff"), ["staff", "compliance", "menucost", "dlvsettle"]);
+  assert.deepEqual(hiddenKindsFor("guest"), ["staff", "compliance", "menucost", "dlvsettle"]);
   assert.deepEqual(hiddenKindsFor("manager"), []);
   assert.deepEqual(hiddenKindsFor("owner"), []);
   assert.deepEqual(hiddenKindsFor("master"), []);
