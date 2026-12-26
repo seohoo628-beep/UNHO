@@ -6,10 +6,10 @@ export const CONFIRM_PLACEHOLDER = "[확인 필요]";
 /** 고객센터·문의 이메일 (2026-12-26 대표님 확정) */
 export const SUPPORT_EMAIL = "uc@unocompany.net";
 /**
- * 고객센터 전화번호 — 대표님 휴대폰의 050 안심번호를 쓸 예정. 발급 전까지 자리만 둔다.
+ * 고객센터 전화번호 — 주식회사 운호컴퍼니 공식 050 안심번호(2026-12-26 발급, 대표님 휴대폰 착신).
  * 개인 번호(010)는 공개 페이지에 직접 적지 않고, 타 법인(뷰티밤) 번호도 쓰지 않는다.
  */
-export const SUPPORT_PHONE_PLACEHOLDER = "[050 안심번호 발급 후 입력]";
+export const SUPPORT_PHONE = "0507-0179-3633";
 /** 사업장 주소 (2026-12-26 대표님 확정) — 푸터·이용약관·개인정보처리방침·환불규정 전체 통일 */
 export const BUSINESS_ADDRESS = "서울특별시 강남구 압구정로4길 13-13, 302호";
 
@@ -24,7 +24,7 @@ export const BUSINESS_INFO: BusinessInfoField[] = [
   { label: "사업자등록번호", value: CONFIRM_PLACEHOLDER },
   { label: "통신판매업 신고번호", value: CONFIRM_PLACEHOLDER },
   { label: "사업장 주소", value: BUSINESS_ADDRESS },
-  { label: "고객센터 연락처", value: SUPPORT_PHONE_PLACEHOLDER },
+  { label: "고객센터 연락처", value: SUPPORT_PHONE },
   { label: "고객센터 이메일", value: SUPPORT_EMAIL },
 ];
 
@@ -210,7 +210,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     heading: "10. 개인정보 보호책임자",
     bullets: [
       `성명: ${CONFIRM_PLACEHOLDER}`,
-      `연락처: ${SUPPORT_PHONE_PLACEHOLDER}`,
+      `연락처: ${SUPPORT_PHONE}`,
       `이메일: ${SUPPORT_EMAIL}`,
     ],
   },
@@ -275,7 +275,7 @@ export const REFUND_SECTIONS: LegalSection[] = [
   {
     heading: "제6조 (문의처)",
     bullets: [
-      `고객센터(24시간 해지·환불 접수): ${SUPPORT_PHONE_PLACEHOLDER}`,
+      `고객센터(24시간 해지·환불 접수): ${SUPPORT_PHONE}`,
       `이메일: ${SUPPORT_EMAIL}`,
     ],
   },
