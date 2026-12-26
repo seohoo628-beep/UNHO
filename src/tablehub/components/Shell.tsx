@@ -12,6 +12,7 @@ import { InstallApp } from "./InstallApp";
 import { HeaderTools } from "./HeaderTools";
 import { MENU_ICON, MobileMenuSheet, MobileTabBar } from "./MobileNav";
 import { PhotoSheetHost } from "./PhotoSheet";
+import { UnhoHubChip } from "./UnhoHubChip";
 
 /**
  * 옆으로 밀리는 줄(매장 탭·하단 메뉴 등)에 「더 있음」 흐림을 표시하고, 선택된 항목을 가운데로 가져온다.
@@ -82,6 +83,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <InstallApp />
         <header className="th-top">
           <Link href="/tablehub" className="th-mbrand" aria-label="테이블허브 홈">테이블허브</Link>
+          {/* 대표(마스터)에게만: 운호컴퍼니 운영 플랫폼(/hub)으로 돌아가는 칩. 다른 역할에는 그리지 않는다. */}
+          <UnhoHubChip role={th.role} />
           <div className="th-seg" role="tablist" aria-label="매장 선택">
             {th.ready && tabs.canSwitch && (
               <button className={th.scope === "all" ? "on" : ""} onClick={() => th.setScope("all")}>{tabs.allLabel}</button>
