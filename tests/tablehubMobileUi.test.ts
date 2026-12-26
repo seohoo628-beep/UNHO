@@ -80,6 +80,9 @@ test("소스: 하단 4탭(홈·장부·매출분석·매장/직원) + 가운데 
   for (const k of ["/tablehub/ledger?shot=1", "/tablehub/inventory?shot=1", "/tablehub/schedule?shot=1", "/tablehub/reservations?shot=1", "매출 영수증", "거래명세서·식자재", "근무표"]) assert.ok(photo.includes(k), k);
   const css = src("../src/app/tablehub/tablehub.css");
   for (const k of [".th-tabbar", ".th-tabfab", "grid-template-columns:repeat(5,minmax(0,1fr))", "env(safe-area-inset-bottom)", "color-scheme:light"]) assert.ok(css.includes(k), k);
+  // 흰 + 아이콘: `.th button { color:inherit }`(0,1,1)를 이기도록 `.th .th-tabfab`(0,2,0)에 color:#fff를 둔다.
+  assert.ok(/\.th \.th-tabfab\s*\{[^}]*color:#fff/.test(css));
+  assert.ok(/^\s*\.th-tabfab\s*\{[^}]*color:#fff/m.test(css) === false);
 });
 
 test("소스: 홈 3숫자 요약 — 오늘 실매출 · 진짜 남은 돈 (추정) · 전주 대비 / 기록 없음 · 새 매장 시작 안내", () => {
