@@ -7,7 +7,7 @@ import { WonInput } from "@th/components/WonInput";
 import { storeName } from "@th/lib/stores";
 import { calcPay, calcTaxAndInsurance, docAlerts, resolveTaxType, taxTypeLabel, withholdingRateFor, TAX_TYPE_OPTIONS } from "@th/lib/payroll";
 import { toCsv } from "@th/lib/importer";
-import type { Attendance, Staff, TaxType } from "@th/lib/types";
+import type { Attendance, Shift, Staff, TaxType } from "@th/lib/types";
 
 type Tab = "직원 명부" | "급여 참고 계산";
 type TaxMode = "4대보험 적용" | "적용 전";
@@ -28,17 +28,19 @@ export default function StaffPage() {
   // 급여 참고 계산의 기준 월(YYYY-MM)에 사업소득 원천징수율이 붙는다: 2026년 3.3%, 2027-01-01부터 2.2%.
   const wht = withholdingRateFor(month);
   const todayMonth = th.today.slice(0, 7);
+  const shifts = th.all<Shift>("shift");
   const pays = staff.filter((s) => s.active).map((s) => {
     const st = th.settings(s.storeId);
-    const p = calcPay(s, th.all<Attendance>("attendance"), month, { minWage: st.minWage, fivePlus: st.fivePlus });
+    // 근무표가 있으면 주차별(월~일) 소정근로 15시간 이상 + 개근을 판정해 주휴수당을 계산한다(월급제·대표는 기존 기준 유지).
+    const p = calcPay(s, th.all<Attendance>("attendance"), month, { minWage: st.minWage, fivePlus: st.fivePlus, shifts, today: th.today });
     const taxType = resolveTaxType(s);
     return { ...p, taxType, tax: calcTaxAndInsurance(taxType, p.total, month) };
   });
   const sum = pays.reduce((a, p) => ({ gross: a.gross + p.total, employee: a.employee + p.tax.employee, employer: a.employer + p.tax.employer, totalCost: a.totalCost + p.tax.totalCost }), { gross: 0, employee: 0, employer: 0, totalCost: 0 });
 
   function exportCsv() {
-    download(`테이블허브_급여참고_${month}.csv`, toCsv([["이름", "매장", "세금·보험 유형", "급여 형태", "시급·월급", "근무일", "근무시간", "기본급", "주휴수당", "연장 가산", "야간 가산", "세전 합계", "국민연금(근로자)", "건강보험(근로자)", "장기요양(근로자)", "고용보험(근로자)", `${withholdingRateFor(month).label} 원천징수`, "근로자 공제 합계", "국민연금(사업주)", "건강보험(사업주)", "장기요양(사업주)", "고용보험(사업주)", "산재보험(사업주)", "사업주 부담 합계", "예상 실수령(소득세 별도)", "실질 인건비 합계"],
-      ...pays.map((p) => [p.name, storeName(staff.find((s) => s.id === p.staffId)!.storeId), taxTypeLabel(p.taxType, month), p.wageType, p.wage, p.days, p.hours, p.base, p.weeklyHoliday, p.overtime, p.night, p.total,
+    download(`테이블허브_급여참고_${month}.csv`, toCsv([["이름", "매장", "세금·보험 유형", "급여 형태", "시급·월급", "근무일", "근무시간", "기본급", "주휴수당", "주휴 대상 주", "지각 횟수", "조퇴 횟수", "연장(근무표 초과) 시간", "연장 가산", "야간 가산", "세전 합계", "국민연금(근로자)", "건강보험(근로자)", "장기요양(근로자)", "고용보험(근로자)", `${withholdingRateFor(month).label} 원천징수`, "근로자 공제 합계", "국민연금(사업주)", "건강보험(사업주)", "장기요양(사업주)", "고용보험(사업주)", "산재보험(사업주)", "사업주 부담 합계", "예상 실수령(소득세 별도)", "실질 인건비 합계"],
+      ...pays.map((p) => [p.name, storeName(staff.find((s) => s.id === p.staffId)!.storeId), taxTypeLabel(p.taxType, month), p.wageType, p.wage, p.days, p.hours, p.base, p.weeklyHoliday, p.weeks.filter((w) => w.eligible).length, p.lateCount, p.earlyCount, p.overtimeHours, p.overtime, p.night, p.total,
         p.tax.pension, p.tax.health, p.tax.longTermCare, p.tax.employment, p.taxType === "withholding_33" ? p.tax.employee : 0, p.tax.employee,
         p.tax.employerPension, p.tax.employerHealth, p.tax.employerLongTermCare, p.tax.employerEmployment, p.tax.industrialAccident, p.tax.employer, p.tax.net, p.tax.totalCost])]));
   }
@@ -99,6 +101,7 @@ export default function StaffPage() {
                       <div className="l1"><b>{p.name}</b><span className={`th-tag ${taxTagCls(p.taxType)}`}>{taxTypeLabel(p.taxType, month)}</span>{p.belowMinWage && <span className="th-tag bad">최저임금 미만</span>}{p.missingOut > 0 && <span className="th-tag warn">퇴근 미기록 {p.missingOut}건</span>}</div>
                       <div className="l2">{p.wageType} {p.wage.toLocaleString("ko-KR")} · {p.days}일 · {p.hours}시간</div>
                       <div className="l2">기본 {won(p.base)} · 주휴 {won(p.weeklyHoliday)} · 연장·야간 {won(p.overtime + p.night)}</div>
+                      {p.wageType === "시급" && <div className="l2">주휴 {p.weeks.filter((w) => w.eligible).length}주 개근{p.lateCount || p.earlyCount || p.overtimeHours ? ` · 지각 ${p.lateCount} · 조퇴 ${p.earlyCount} · 연장 ${p.overtimeHours}h` : ""}</div>}
                     </div>
                     <div className="side"><span className="th-small th-muted">세전 합계</span><b>{won(p.total)}</b></div>
                   </div>
@@ -130,7 +133,7 @@ export default function StaffPage() {
                 </tr>
               ))}</tbody>
             </table></div>
-            <p className="th-small th-muted" style={{ marginTop: 10 }}>참고 계산입니다. 휴게시간은 4시간 이상 30분, 8시간 이상 1시간을 뺐고, 주휴수당은 주 15시간 이상 근무한 주에 (주 근무시간 ÷ 40) × 8시간 × 시급으로 계산했습니다. 개근 여부, 연장·야간·휴일 가산(상시 5인 이상 매장만 적용)과 근로소득 소득세·지방소득세는 반영하지 않았습니다(소득세는 근로소득 간이세액표에 따른 부양가족 수·공제에 따라 달라져 <b>간이세액 별도 확인</b>).</p>
+            <p className="th-small th-muted" style={{ marginTop: 10 }}>참고 계산입니다. 휴게시간은 근무표에 적힌 값, 없으면 4시간 이상 30분·8시간 이상 1시간을 뺐습니다. 주휴수당은 월~일 주차별로 소정근로(근무표가 없으면 실근무) 15시간 이상이고 <b>결근 없이 개근</b>한 주에 (주 소정근로시간 ÷ 40) × 8시간 × 시급(최대 8시간분)으로 계산했습니다(일요일이 그 달에 있는 주가 그 달 귀속, 월급제·대표는 월급 그대로). 연장·야간·휴일 가산(상시 5인 이상 매장만 적용)과 근로소득 소득세·지방소득세는 반영하지 않았습니다(소득세는 근로소득 간이세액표에 따른 부양가족 수·공제에 따라 달라져 <b>간이세액 별도 확인</b>).</p>
             <p className="th-small th-muted" style={{ marginTop: 6 }}>2026년 법정 요율 기준 참고 계산입니다. 사업소득 원천징수는 귀속 월에 따라 자동으로 바뀝니다(2026년 3.3% → 2027년 1월부터 2.2%). 이 달 적용: {wht.label} ({wht.note}). 실제 고지액은 보수월액·비과세(식대 20만 등)·부양가족 소득세·산재업종요율에 따라 달라지므로 지급 전 세무사/노무 확인이 필요합니다.</p>
             <details className="th-rates">
               <summary>2026년 적용 요율·근거 보기</summary>

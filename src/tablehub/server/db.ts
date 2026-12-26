@@ -21,8 +21,8 @@ export async function loadAll(exclude: Kind[] = []): Promise<AnyRecord[]> {
   const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
   const out: AnyRecord[] = [];
   for (let from = 0; ; from += 1000) {
-    // audit(수정·삭제 감사 로그)는 화면 본문에 싣지 않는다(대표가 이력 화면에서 따로 읽는다).
-    let q = svc.from("th_records").select("*").not("kind", "in", "(photo,member,push,notice,poskey,audit)").order("created_at", { ascending: true }).range(from, from + 999);
+    // audit(수정·삭제 감사 로그)·qrcard(매장 고정 QR 토큰)는 화면 본문에 싣지 않는다(대표가 이력 화면·발급 함수로 따로 읽는다).
+    let q = svc.from("th_records").select("*").not("kind", "in", "(photo,member,push,notice,poskey,audit,qrcard)").order("created_at", { ascending: true }).range(from, from + 999);
     if (exclude.length) q = q.not("kind", "in", `(${exclude.join(",")})`);
     q = q.or(`rec_date.is.null,rec_date.gte.${since}`);
     const { data, error } = await q;
