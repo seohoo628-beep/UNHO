@@ -4,7 +4,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { SESSION_DAYS, makeSession } from "@th/server/authCore";
 import { SESSION_COOKIE, getMemberRow, memberIdOf } from "@th/server/auth";
 import { SIGNUP_COOKIE, STATE_COOKIE, INVITE_STORE_COOKIE, exchangeCode, makeSignupToken } from "@th/server/google";
-import { STORE_IDS, resolveStoreParam } from "@th/lib/stores";
+import { validStoreIds, resolveStoreParam } from "@th/lib/stores";
 
 // 구글 간편 로그인 돌아오는 곳. 승인된 계정이면 바로 로그인, 처음 보는 이메일이면 가입 신청 화면으로 보낸다.
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function GET(req: Request) {
       return r;
     }
     if (row.data.status === "pending") return back("pending");
-    const stores = (row.data.stores ?? []).filter((s) => STORE_IDS.includes(s));
+    const stores = validStoreIds(row.data.stores);
     if (row.data.status !== "approved" || !stores.length) return back("error", "승인되지 않은 계정입니다. 대표에게 문의해 주세요.");
     if (p.sub && row.data.googleSub !== p.sub) await createSupabaseServiceClient().from("th_records").update({ data: { ...row.data, googleSub: p.sub, fails: 0, lockUntil: undefined } }).eq("id", row.id);
     const r = NextResponse.redirect(`${origin}/tablehub`);

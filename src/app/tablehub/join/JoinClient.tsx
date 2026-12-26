@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Field, PageHead, Seg } from "@th/components/ui";
 import { STORES } from "@th/lib/stores";
+import { BRANCH_INVITE_ROLE_LABEL, formatInviteExpiry, type BranchInvitePreview } from "@th/lib/branchInvite";
 import { ROLE_LABEL, type MemberRole, type StoreId } from "@th/lib/types";
-import { thAuthOptions, thChangePassword, thLogin, thLogout, thSignup } from "@th/server/actions";
+import { thAuthOptions, thChangePassword, thInviteAccept, thInvitePreview, thLogin, thLogout, thSignup } from "@th/server/actions";
 import { emailTypo } from "@th/lib/validate";
 
 type Tab = "로그인" | "가입 신청";
@@ -15,8 +16,9 @@ const ROLE_NOTE: Record<MemberRole, string> = {
   owner: "매니저 권한 + 매장 설정·위치·알림",
 };
 
-/** /tablehub/join 화면. storeId는 주소의 ?store= 매장(초대 링크)에서만 온다. 없으면 매장명을 하나도 보여 주지 않는다. */
-export default function JoinClient({ storeId }: { storeId: StoreId | null }) {
+/** /tablehub/join 화면. storeId는 주소의 ?store= 매장(초대 링크)에서만 온다. 없으면 매장명을 하나도 보여 주지 않는다.
+ *  inviteToken 은 프랜차이즈 본사가 만든 지점 초대 링크(?invite=thin_...)의 토큰이다. */
+export default function JoinClient({ storeId, inviteToken }: { storeId: StoreId | null; inviteToken?: string | null }) {
   const th = useTh();
   const invite = storeId ? STORES.find((s) => s.id === storeId) ?? null : null;
   const [tab, setTab] = useState<Tab>("로그인");
@@ -70,6 +72,8 @@ export default function JoinClient({ storeId }: { storeId: StoreId | null }) {
       {th.member ? <ChangePassword /> : <div className="th-card"><p className="th-muted" style={{ margin: 0 }}>이 계정의 비밀번호는 운영 플랫폼에서 관리합니다.</p></div>}
     </>
   );
+
+  if (inviteToken) return <InviteAccept token={inviteToken} />;
 
   const googleHref = invite ? `/tablehub/api/auth/google?store=${invite.id}` : "/tablehub/api/auth/google";
 
@@ -177,5 +181,90 @@ function ChangePassword() {
         <button className="th-btn pri" disabled={busy}>{busy ? "바꾸는 중…" : "비밀번호 변경"}</button>
       </div>
     </form>
+  );
+}
+
+/** 프랜차이즈 본사 지점 초대 링크(?invite=thin_...) 수락 화면. 이 지점 매장 하나에만 연결된다. */
+function InviteAccept({ token }: { token: string }) {
+  const th = useTh();
+  const [preview, setPreview] = useState<BranchInvitePreview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [f, setF] = useState({ name: "", phone: "", email: "", password: "", password2: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    thInvitePreview(token).then((p) => { if (alive) { setPreview(p); setLoading(false); } }).catch(() => {
+      if (alive) { setPreview({ state: "invalid", message: "초대 링크를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." }); setLoading(false); }
+    });
+    return () => { alive = false; };
+  }, [token]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (f.password !== f.password2) { setErr("비밀번호 확인이 일치하지 않습니다."); return; }
+    const typo = emailTypo(f.email);
+    if (typo) { setErr(`이메일 도메인을 확인해 주세요. ${typo}`); return; }
+    setErr("");
+    setBusy(true);
+    const r = await thInviteAccept(token, { name: f.name, phone: f.phone, email: f.email, password: f.password });
+    setBusy(false);
+    if (!r.ok) { setErr(r.error); th.toast(r.error, true); return; }
+    setDone(`${r.data.branchName} 지점으로 시작합니다.`);
+    th.toast(`${r.data.branchName} 지점에 연결되었습니다.`);
+    location.href = "/tablehub";
+  }
+
+  const active = preview?.state === "active";
+  return (
+    <>
+      <PageHead
+        eyebrow="INVITE"
+        title={active ? `${preview!.branchName} 지점 초대` : "지점 초대"}
+        lead={active ? `초대 링크로 들어왔습니다. 계정을 만들면 ${preview!.branchName} 지점에만 연결됩니다.` : "초대 링크를 확인하고 있습니다."}
+      />
+      <div className="th-card th-invjoin" style={{ maxWidth: 620 }}>
+        {loading ? <p className="th-muted" style={{ margin: 0 }}>초대 링크를 확인하고 있습니다…</p> : !active ? (
+          <>
+            <p className="th-banner bad" style={{ marginTop: 0 }}>{preview?.message ?? "초대 링크를 확인하지 못했습니다."}</p>
+            <div className="th-actions" style={{ marginTop: 14 }}>
+              <a className="th-btn" href="/tablehub/join">로그인 화면으로</a>
+            </div>
+          </>
+        ) : done ? (
+          <div>
+            <p className="th-strong" style={{ margin: 0 }}>{done}</p>
+            <p className="th-small th-muted" style={{ marginTop: 8 }}>이동하지 않으면 <a href="/tablehub">대시보드로</a> 눌러 주세요.</p>
+          </div>
+        ) : (
+          <>
+            <div className="th-invmeta">
+              <span className="th-tag dark">{preview!.role ? BRANCH_INVITE_ROLE_LABEL[preview!.role] : "직원"}</span>
+              <span className="th-tag good">1회용 초대</span>
+              {preview!.expiresAt && <span className="th-tag">{formatInviteExpiry(preview!.expiresAt)}까지</span>}
+              {preview!.brandName && <span className="th-tag">{preview!.brandName}</span>}
+            </div>
+            <p className="th-small th-muted" style={{ margin: "10px 0 0" }}>이 초대는 {preview!.branchName} 지점 매장에만 연결됩니다. 다른 지점의 매출·장부·직원 정보는 볼 수 없습니다.</p>
+            <form onSubmit={submit} style={{ marginTop: 14 }}>
+              <div className="th-form">
+                <Field label="이름"><input className="th-input" required minLength={2} maxLength={30} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+                <Field label="휴대폰 번호"><input className="th-input" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+                <Field label="이메일" wide><input className="th-input" type="email" autoComplete="username" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+                <Field label="비밀번호(8자 이상)"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+                <Field label="비밀번호 확인"><input className="th-input" type="password" autoComplete="new-password" required minLength={8} value={f.password2} onChange={(e) => setF({ ...f, password2: e.target.value })} /></Field>
+              </div>
+              {err && <p className="th-banner bad" role="alert" style={{ marginTop: 12 }}>{err}</p>}
+              <div className="th-actions" style={{ marginTop: 14, justifyContent: "space-between" }}>
+                <span className="th-small th-muted">수락하면 바로 로그인되어 이 지점으로 들어갑니다.</span>
+                <button className="th-btn pri" disabled={busy}>{busy ? "연결하는 중…" : "초대 수락하고 시작하기"}</button>
+              </div>
+            </form>
+          </>
+        )}
+      </div>
+    </>
   );
 }

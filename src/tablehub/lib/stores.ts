@@ -53,6 +53,16 @@ export function invitePath(storeId: StoreId): string {
 }
 export const INVITE_STORE_KEY = "th-invite-store";
 
+/** 계정에 배정할 수 있는 매장 목록(기본 4매장 + 사업자등록증으로 만든 store-xxxx). 모르는 값·중복은 버린다. */
+export function validStoreIds(list: readonly unknown[] | null | undefined): StoreId[] {
+  const out: StoreId[] = [];
+  for (const raw of list ?? []) {
+    const s = String(raw ?? "");
+    if ((STORE_IDS.includes(s as StoreId) || isCustomStoreId(s)) && !out.includes(s as StoreId)) out.push(s as StoreId);
+  }
+  return out;
+}
+
 /** 계정에 보여 줄 매장. 마스터(플랫폼 대표)만 전체 매장이고, 매장 대표·매니저·직원은 승인 때 배정된 매장만 본다. */
 export function scopedStores(role: Role | string, stores?: readonly string[] | null): StoreId[] {
   if (role === "master") {
@@ -60,9 +70,7 @@ export function scopedStores(role: Role | string, stores?: readonly string[] | n
     for (const s of stores ?? []) if (isCustomStoreId(s) && !out.includes(s as StoreId)) out.push(s as StoreId);
     return out;
   }
-  const out: StoreId[] = [];
-  for (const s of stores ?? []) if ((STORE_IDS.includes(s as StoreId) || isCustomStoreId(s)) && !out.includes(s as StoreId)) out.push(s as StoreId);
-  return out;
+  return validStoreIds(stores);
 }
 /** 이 계정이 그 매장을 볼 수 있는지. 서버 액션의 매장 검사와 같은 기준. */
 export function canSeeStore(role: Role | string, stores: readonly string[] | null | undefined, storeId: string): boolean {

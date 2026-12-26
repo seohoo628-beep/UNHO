@@ -5,7 +5,7 @@
 //   TABLEHUB_POS_SYNC_TOKEN=... + TABLEHUB_POS_SYNC_STORE=daewoon (한 매장만 쓸 때)
 // 설정 화면에서 발급한 매장별 연동 키(thp_<매장>_...)는 server/pos.ts 의 storeOfPosKey 가 이어서 확인한다.
 import { createHash, timingSafeEqual } from "crypto";
-import { STORE_IDS } from "./stores";
+import { STORE_IDS, isCustomStoreId } from "./stores";
 import type { StoreId } from "./types";
 
 export const SYNC_TOKEN_MIN_LEN = 16;
@@ -46,4 +46,15 @@ export function matchSyncToken(token: string, env: Record<string, string | undef
     if (timingSafeEqual(a, digest(e.token)) && !hit) hit = e;
   }
   return hit;
+}
+
+/**
+ * 설정 화면에서 발급한 매장 연동 키(thp_<매장>_<무작위>)에서 매장 id 만 꺼낸다(순수 함수).
+ * 기본 4매장과 사업자등록증·지점 초대로 만든 store-xxxx 를 모두 받는다. 해시 검증은 server/pos.ts 의 storeOfPosKey 가 한다.
+ */
+export function parsePosKeyStoreId(key: string): StoreId | null {
+  const m = /^thp_([a-z0-9-]+)_[A-Za-z0-9_-]{20,}$/.exec(String(key ?? ""));
+  if (!m) return null;
+  const id = m[1];
+  return STORE_IDS.includes(id as StoreId) || isCustomStoreId(id) ? (id as StoreId) : null;
 }

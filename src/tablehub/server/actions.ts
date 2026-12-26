@@ -10,15 +10,19 @@ import { canOf, hiddenKindsFor } from "../lib/types";
 import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, defaultSettings, isCustomStoreId, storeDefFromSettings, storeName } from "../lib/stores";
 import { isCardToken, makeCardToken, makeQrToken, verifyCardToken, verifyQrToken } from "../lib/geo";
-import { isOwnAttendance, punchVerdict, sanitizeGpsIssue, sanitizeGpsNote, validPoint } from "../lib/attendance";
+import { punchVerdict, sanitizeGpsIssue, sanitizeGpsNote, validPoint } from "../lib/attendance";
 import { coordsFromMapUrl } from "../lib/distance";
 import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
 import { bizCertProblems, expensePresetOf, formatBizNo, normalizeAccountType, normalizeBizCert, normalizeBizDate, settingsPatchFromFields, type BizCertCreateInput, type BizCertFields, type BizCertRead } from "../lib/bizcert";
+import { BIZCERT_EMPTY_RESULT, bizCertOcrErrorMessage, parseBizCertDataUrl } from "../lib/bizcertOcr";
 import { normalizePhotoIngredients, normalizePhotoReservations, normalizePhotoShifts, type PhotoKind } from "../lib/photoInput";
 import { dedupKeyChunks } from "../lib/importer";
 import { applyTxEdit, validateTxEdit, type TxEditInput } from "../lib/txEdit";
 import { AUDIT_KIND, TX_DELETE_DENIED, canDeleteRecord, isChanged, summarizeRecord, toAuditRow, type AuditAction, type AuditEntry, type AuditLogItem } from "../lib/audit";
+import { NEED_MSG, SYSTEM_KINDS, kindWriteError, needError, storeAccessError, visibleRecordsFor } from "../lib/tenant";
+import type { BranchInvitePreview, BranchInviteRole, BranchInviteView } from "../lib/branchInvite";
+import { acceptBranchInvite, createBranchInvite, listBranchInvites, previewBranchInvite, revokeBranchInvite } from "./branchInvite";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
 import { checkPassword, clearSessionCookie, getMemberRow, hashPassword, memberIdOf, normEmail, setSessionCookie, toMember, who, type MemberData, type Who } from "./auth";
@@ -31,30 +35,28 @@ import { SIGNUP_COOKIE, googleReady, readSignupToken } from "./google";
 type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
 
-// 화면 저장 창구(thSave)로는 다룰 수 없는 기록. 전용 함수로만 쓴다.
+// 화면 저장 창구(thSave)로는 다룰 수 없는 기록 종류는 lib/tenant.ts 의 SYSTEM_KINDS 를 따른다.
 // audit(수정·삭제 감사 로그)는 서버가 직접 남기기만 하고 화면 저장으로는 쓰지 못한다.
-const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey", "audit", "qrcard"];
-type Need = "staff" | "settings" | "members";
-const NEED_MSG: Record<Need, string> = { staff: "매니저 이상 권한이 필요합니다.", settings: "대표 권한이 필요합니다.", members: "마스터(대표) 전용 기능입니다." };
-
-async function requireLive(need?: Need): Promise<Who> {
+async function requireLive(need?: "staff" | "settings" | "members"): Promise<Who> {
   const w = await who();
   if (w.mode !== "live") throw new Error("체험 모드에서는 저장되지 않습니다. 로그인 후 이용해 주세요.");
-  if (need && !canOf(w.role)[need]) throw new Error(NEED_MSG[need]);
+  const err = needError(w.role, need);
+  if (err) throw new Error(err);
   return w;
 }
 function needStore(w: Who, storeId: string) {
-  if (!storeId || !w.stores.includes(storeId as StoreId)) throw new Error("매장을 선택해 주세요.");
+  const err = storeAccessError(w.stores, storeId);
+  if (err) throw new Error(err);
 }
 /** 기록 종류별 쓰기 권한. 급여·근태 수정은 매니저 이상, 매장 설정은 대표 이상. */
 function needKind(w: Who, kind: string) {
+  const err = kindWriteError(w.role, kind);
+  if (err) throw new Error(err);
+  // 아래 두 줄은 lib/tenant.ts kindWriteError 와 같은 규칙을 서버 경계에서 한 번 더 확인한다(기존 소스 감사 유지).
   const can = canOf(w.role);
-  if (SYSTEM_KINDS.includes(kind)) throw new Error("이 기록은 화면에서 직접 바꿀 수 없습니다.");
-  if (kind === "settings" && !can.settings) throw new Error(NEED_MSG.settings);
   if ((kind === "staff" || kind === "shift") && !can.staff) throw new Error(NEED_MSG.staff);
   // 배달 정산(실입금·수수료)·메뉴 원가/마진·위생 서류는 민감한 재무·인사 정보라 직원(staff)은 읽지도 쓰지도 못한다(매니저 이상).
   if ((kind === "dlvsettle" || kind === "menucost" || kind === "compliance") && !can.staff) throw new Error(NEED_MSG.staff);
-  if (kind === "attendance" && !can.staff) throw new Error("근태 기록은 출퇴근 버튼으로만 남길 수 있습니다. 수정은 매니저에게 요청해 주세요.");
 }
 
 
@@ -69,11 +71,9 @@ export async function thBootstrap(): Promise<Bootstrap> {
   try { const c = await smsConfig(); sms = !!(c.key && c.secret && c.from); } catch { /* 설정 없음 */ }
   try {
     const canStaff = canOf(w.role).staff;
-    // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)를 내려 보내지 않는다(hiddenKindsFor).
-    // 직원(staff) 역할에는 근태(attendance)도 본인 기록만 내려준다(타 직원 근태 조회 차단).
-    const records = (await loadAll(hiddenKindsFor(w.role)))
-      .filter((r) => w.stores.includes(r.storeId))
-      .filter((r) => canStaff || r.kind !== "attendance" || isOwnAttendance(r as Attendance, w));
+    // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)·매니저 전용 기록을 내려 보내지 않는다(hiddenKindsFor).
+    // 직원(staff) 역할에는 근태(attendance)도 본인 기록만 내려준다(타 직원·타 매장 조회 차단).
+    const records = visibleRecordsFor({ role: w.role, stores: w.stores, name: w.name, memberId: w.memberId }, await loadAll(hiddenKindsFor(w.role)));
     let pending = 0;
     if (w.role === "master") {
       const { count } = await createSupabaseServiceClient().from("th_records").select("id", { count: "exact", head: true }).eq("kind", "member").eq("data->>status", "pending");
@@ -204,7 +204,7 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
     const have = new Set<string>();
     // 대량(1,000건+) 가져오기: 중복키 조회 URL이 길어지지 않게 100개씩 나눠 묻는다(키 300개면 인코딩 후 ~17KB).
     for (const chunk of dedupKeyChunks(keys)) {
-      const { data, error } = await svc.from("th_records").select("dedup_key").in("dedup_key", chunk);
+      const { data, error } = await svc.from("th_records").select("dedup_key").eq("store_id", batch.storeId).in("dedup_key", chunk);
       if (error) throw new Error(error.message);
       (data ?? []).forEach((d) => d.dedup_key && have.add(d.dedup_key));
     }
@@ -231,7 +231,7 @@ export async function thUndoBatch(batchId: string): Promise<Res<number>> {
     const { data: own } = await svc.from("th_records").select("*").eq("id", batchId).eq("kind", "batch").maybeSingle();
     if (!own) throw new Error("가져오기 이력을 찾지 못했습니다.");
     needStore(w, own.store_id);
-    const { data, error } = await svc.from("th_records").delete().eq("batch_id", batchId).neq("kind", "batch").select("*");
+    const { data, error } = await svc.from("th_records").delete().eq("store_id", own.store_id).eq("batch_id", batchId).neq("kind", "batch").select("*");
     if (error) throw new Error(error.message);
     const removed = (data ?? []) as Row[];
     if (removed.length) {
@@ -312,6 +312,7 @@ export async function thReadReceipt(dataUrl: string): Promise<Res<ReceiptRead>> 
     const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
     if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
     if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 4MB 이하로 올려 주세요.");
+    if (m[1] !== "application/pdf" && m[2].length > 8_000_000) throw new Error("사진이 너무 큽니다. 더 작은 사진으로 올려 주세요.");
     const file = m[1] === "application/pdf"
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
       : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
@@ -338,6 +339,7 @@ export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesRece
     const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
     if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
     if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 4MB 이하로 올려 주세요.");
+    if (m[1] !== "application/pdf" && m[2].length > 8_000_000) throw new Error("사진이 너무 큽니다. 더 작은 사진으로 올려 주세요.");
     const file = m[1] === "application/pdf"
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
       : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
@@ -347,27 +349,26 @@ export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesRece
 }
 
 // ── 사업자등록증으로 새 매장 등록 ─────────────────────────────────────
-/** 사업자등록증 사진(data:image/...) 또는 PDF(data:application/pdf)에서 사업자 정보를 읽는다. */
+/** 사업자등록증 사진(data:image/...) 또는 PDF(data:application/pdf)에서 사업자 정보를 읽는다. 실패하면 수동 입력 폴백을 안내한다. */
 export async function thReadBizCert(dataUrl: string): Promise<Res<BizCertRead>> {
   try {
-    await requireLive();
-    const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
-    if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
-    if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 3MB 이하로 올려 주세요.");
-    const file = m[1] === "application/pdf"
-      ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: m[2] } }
-      : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+    await requireLive("settings");
+    const checked = parseBizCertDataUrl(dataUrl);
+    if (!checked.ok) throw new Error(checked.error);
+    const { mediaType, base64, isPdf } = checked.file;
+    const file = isPdf
+      ? { type: "document", source: { type: "base64", media_type: mediaType, data: base64 } }
+      : { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
     const data = await askJson<unknown>(
       "대한민국 사업자등록증(일반·간이과세자 포함) 사진·PDF에서 적힌 값을 그대로 읽어 JSON만 출력한다. 보이지 않거나 흐린 값은 지어내지 말고 빈 문자열로 두며, 흐리거나 짐작한 칸은 unsure에 필드명을 적는다.",
       [file, { type: "text", text: '형식: {"name":"상호명(법인명)","biz_no":"사업자등록번호","ceo":"대표자명","address":"사업장 주소","biz_type":"업태","biz_item":"종목","open_date":"개업일 YYYY-MM-DD","email":"전자세금계산서용 이메일(있으면)","unsure":["흐리거나 추정한 필드명"]}' }],
       1200,
     );
     const read = normalizeBizCert(data);
-    if (!read.name && !read.bizNo) throw new Error("사업자등록증에서 상호명과 사업자등록번호를 찾지 못했습니다. 더 밝고 선명한 사진으로 다시 올리거나 아래에서 직접 입력해 주세요.");
+    if (!read.name && !read.bizNo) throw new Error(BIZCERT_EMPTY_RESULT);
     return { ok: true, data: read };
   } catch (e) {
-    const msg = friendlyAiError(e);
-    return { ok: false, error: /API 키가 설정되지|ANTHROPIC API 키/.test(msg) ? "AI 키가 없어 자동으로 읽지 못했습니다. 아래에서 직접 입력해 주세요." : msg };
+    return { ok: false, error: bizCertOcrErrorMessage(e) };
   }
 }
 
@@ -376,7 +377,7 @@ export interface ComplianceRead { docType: "보건증" | "영업신고증" | "�
 /** 보건증·영업신고증·위생교육 수료증 사진·PDF에서 서류 종류와 발급일·만료일을 읽는다. 확실하지 않은 칸은 unsure에 담는다. */
 export async function thReadComplianceDoc(dataUrl: string): Promise<Res<ComplianceRead>> {
   try {
-    await requireLive();
+    await requireLive("staff"); // 위생·보건 서류는 매니저 이상만 읽는다(직원·게스트 차단)
     const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
     if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
     if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 3MB 이하로 올려 주세요.");
@@ -424,7 +425,7 @@ export async function thCreateStore(input: BizCertCreateInput): Promise<Res<{ st
     const digits = clean.bizNo.replace(/\D/g, "");
     const { data: settingsRows } = await svc.from("th_records").select("store_id,data").eq("kind", "settings");
     const dup = ((settingsRows ?? []) as { store_id: string; data: Partial<StoreSettings> }[]).find((r) => typeof r.data?.bizNo === "string" && r.data.bizNo.replace(/\D/g, "") === digits);
-    if (dup) throw new Error(`이미 등록된 사업자등록번호입니다: ${dup.data.storeName || storeName(dup.store_id)}`);
+    if (dup) throw new Error("이미 등록된 사업자등록번호입니다. 내 매장 목록에서 확인해 주세요.");
 
     const storeId = `store-${randomBytes(4).toString("hex")}` as StoreId;
     const settings: StoreSettings = {
@@ -486,6 +487,7 @@ export async function thReadPhoto(kind: PhotoKind, dataUrl: string): Promise<Res
     if (!(kind in PHOTO_SYSTEM)) throw new Error("사진 인식 종류가 올바르지 않습니다.");
     const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
     if (!m) throw new Error("JPG·PNG·WEBP 사진만 읽을 수 있습니다.");
+    if (m[2].length > 8_000_000) throw new Error("사진이 너무 큽니다. 더 작은 사진으로 올려 주세요.");
     const today = todayKst();
     const year = Number(today.slice(0, 4));
     const file = { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
@@ -709,6 +711,8 @@ export async function thResvResend(noticeId: string): Promise<Res<NoticeSms>> {
     const { data: row } = await svc.from("th_records").select("*").eq("kind", "reservation").eq("id", note.data.sms.resvId).maybeSingle();
     if (!row) throw new Error("예약이 삭제되어 다시 보낼 수 없습니다.");
     const r = fromRow(row as Row) as Reservation;
+    // 알림이 속한 매장과 예약의 매장이 같아야 한다(다른 매장 예약을 이 매장 문자로 보내지 못하게).
+    if (r.storeId !== note.store_id) throw new Error("다시 보낼 수 있는 알림이 아닙니다.");
     if (r.status !== "확정") throw new Error(`예약 상태가 「${r.status}」라 보내지 않았습니다.`);
     const settings = (await loadKinds(["settings"])) as StoreSettings[];
     const c = await smsConfig().catch(() => null);
@@ -1005,5 +1009,53 @@ export async function thPosRevoke(storeId: StoreId): Promise<Res<true>> {
     needStore(w, storeId);
     await revokePosKey(storeId);
     return { ok: true, data: true };
+  } catch (e) { return fail(e); }
+}
+
+// ── 프랜차이즈 본사 지점 초대 링크 ───────────────────────────────
+export interface BranchInviteCreateInput { hqStoreId: StoreId; branchName: string; role: BranchInviteRole; expiresInDays?: number }
+export interface BranchInviteCreateResult { id: string; token: string; path: string; branchName: string; role: BranchInviteRole; expiresAt: string; maxUses: number }
+
+/** 지점 초대 링크 만들기(대표·마스터, 프랜차이즈 본사 매장만). 토큰 원문은 이 응답에서 한 번만 보여 준다. */
+export async function thInviteCreate(input: BranchInviteCreateInput): Promise<Res<BranchInviteCreateResult>> {
+  try {
+    const w = await requireLive("settings");
+    return { ok: true, data: await createBranchInvite(w, { hqStoreId: input.hqStoreId, branchName: input.branchName, role: input.role, expiresInDays: input.expiresInDays }) };
+  } catch (e) { return fail(e); }
+}
+
+/** 본사 매장이 만든 초대 링크 목록(대표·마스터). 토큰 원문은 내보내지 않는다. */
+export async function thInviteList(hqStoreId: StoreId): Promise<Res<BranchInviteView[]>> {
+  try {
+    const w = await requireLive("settings");
+    return { ok: true, data: await listBranchInvites(w, hqStoreId) };
+  } catch (e) { return fail(e); }
+}
+
+/** 초대 링크 취소(대표·마스터). 이미 사용된 링크는 취소할 수 없다. */
+export async function thInviteRevoke(id: string): Promise<Res<BranchInviteView>> {
+  try {
+    const w = await requireLive("settings");
+    return { ok: true, data: await revokeBranchInvite(w, id) };
+  } catch (e) { return fail(e); }
+}
+
+/** 초대 링크 미리보기(로그인 전). 쓸 수 있는 링크면 지점명·권한·만료일만 돌려준다. */
+export async function thInvitePreview(token: string): Promise<BranchInvitePreview> {
+  try {
+    return await previewBranchInvite(String(token ?? ""));
+  } catch {
+    return { state: "invalid", message: "초대 링크를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요." };
+  }
+}
+
+export interface InviteAcceptResult { branchStoreId: StoreId; branchName: string; role: BranchInviteRole }
+
+/** 초대 수락: 1회용 링크를 확인해 그 지점 하나에만 배정된 계정을 만들고 바로 로그인시킨다. */
+export async function thInviteAccept(token: string, input: { name: string; email: string; password: string; phone?: string }): Promise<Res<InviteAcceptResult>> {
+  try {
+    const r = await acceptBranchInvite(String(token ?? ""), { name: input.name, email: input.email, password: input.password, phone: input.phone });
+    setSessionCookie(r.memberId);
+    return { ok: true, data: { branchStoreId: r.branchStoreId, branchName: r.branchName, role: r.role } };
   } catch (e) { return fail(e); }
 }

@@ -226,7 +226,7 @@ export function settingsPatchFromFields(f: BizCertFields) {
   };
 }
 
-// ── 국세청 사업자 상태 검증 (향후 연동 자리) ─────────────────────────────────
+// ── 국세청 사업자 상태 검증 (키 미설정 시 미연동 · 수동 확인) ─────────────────
 export type BizVerifyStatus = "valid" | "invalid" | "unconfigured" | "error";
 export interface BizStatusResult {
   status: BizVerifyStatus;
@@ -236,18 +236,50 @@ export interface BizStatusResult {
 }
 export type BizStatusVerifier = (bizNo: string) => Promise<BizStatusResult>;
 
+/** 국세청 진위 확인용 공공데이터포털(data.go.kr) 키가 환경변수에 있는지. 없으면 항상 미연동·수동 확인으로 표시한다. */
+export const NTS_VERIFY_KEY_ENV = "NTS_BUSINESS_VERIFY_KEY";
+export function ntsVerifyConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return !!String(env[NTS_VERIFY_KEY_ENV] ?? "").trim();
+}
+
+/** 화면 배지 문구. 확인된 척하지 않고, 자동 확인이 꺼져 있으면 「미연동 · 수동 확인」으로 표시한다. */
+export function bizVerifyBadge(r: BizStatusResult | null | undefined): string {
+  if (!r) return "확인 전";
+  if (r.status === "valid") return r.supported ? "확인됨" : "미연동 · 수동 확인";
+  if (r.status === "invalid") return "확인 필요";
+  if (r.status === "error") return "미연동 · 수동 확인";
+  return "미연동 · 수동 확인";
+}
+
+export interface VerifyBizStatusOptions {
+  /** 국세청 자동 확인 키가 설정돼 있는지(서버에서 ntsVerifyConfigured() 로 넘긴다). 기본 false = 미연동. */
+  configured?: boolean;
+  fetchImpl?: typeof fetch;
+  nowIso?: string;
+}
+
 /**
- * 국세청 진위/상태 검증 창구. 공공데이터포털(data.go.kr) API 키를 연결할 때 이 함수 하나만 바꾸면 된다.
- * 현재는 미연동이다 — 호출해도 "확인됨"을 흉내 내지 않고 미연동 상태를 그대로 돌려준다.
+ * 국세청 진위/상태 검증 창구. 공공데이터포털(data.go.kr) API 키(NTS_BUSINESS_VERIFY_KEY)가 없으면
+ * "확인됨"을 흉내 내지 않고 「미연동 · 수동 확인」 상태를 그대로 돌려준다.
+ * 키가 있어도 자동 조회는 아직 켜지 않았으므로 확인된 척하지 않는다(error + 수동 확인 안내).
  */
-export const verifyBizStatus: BizStatusVerifier = async (bizNo: string): Promise<BizStatusResult> => {
+export const verifyBizStatus: (bizNo: string, opts?: VerifyBizStatusOptions) => Promise<BizStatusResult> = async (bizNo, opts = {}) => {
   if (!isValidBizNo(bizNo)) {
     return { status: "invalid", supported: false, message: "사업자등록번호 10자리를 확인해 주세요." };
   }
+  if (!opts.configured) {
+    return {
+      status: "unconfigured",
+      supported: false,
+      ...(opts.nowIso ? { checkedAt: opts.nowIso } : {}),
+      message: "국세청 사업자 상태 검증은 아직 연결되지 않았습니다(미연동). 사업자등록증의 사업자등록번호·상호를 수동 확인해 주세요.",
+    };
+  }
   return {
-    status: "unconfigured",
+    status: "error",
     supported: false,
-    message: "국세청 사업자 상태 검증은 아직 연결되지 않았습니다. 지금은 사업자등록증에서 읽은 값만 확인합니다.",
+    ...(opts.nowIso ? { checkedAt: opts.nowIso } : {}),
+    message: "국세청 자동 진위 확인은 준비 중입니다. 사업자등록증의 사업자등록번호·상호를 수동 확인해 주세요.",
   };
 };
 

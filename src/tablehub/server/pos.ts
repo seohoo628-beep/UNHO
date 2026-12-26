@@ -1,11 +1,10 @@
 // 포스 연동 키와 수신 저장(서버 전용). 키는 해시만 보관하고 원문은 발급 때 한 번만 보여 준다.
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-import { STORE_IDS } from "../lib/stores";
 import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
 import { normalizePosMonths } from "../lib/posMonth";
 import { normalizePosSyncDaily, normalizePosSyncHourly, normalizePosSyncMenu, posSyncMenuPrefix } from "../lib/posSync";
-import { matchSyncToken } from "../lib/posSyncAuth";
+import { matchSyncToken, parsePosKeyStoreId } from "../lib/posSyncAuth";
 import { toRow } from "./db";
 import type { StoreId } from "../lib/types";
 
@@ -35,11 +34,10 @@ export async function revokePosKey(storeId: StoreId): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** 키로 매장을 찾는다. 키 안의 매장 표시는 조회용일 뿐이고, 해시가 맞아야 통과한다. */
+/** 연동 키(thp_<매장>_...)로 매장을 찾는다. 키 안의 매장 표시는 조회용일 뿐이고, 해시가 맞아야 통과한다. */
 export async function storeOfPosKey(key: string): Promise<StoreId | null> {
-  const m = /^thp_([a-z]+)_[A-Za-z0-9_-]{20,}$/.exec(key);
-  if (!m || !STORE_IDS.includes(m[1] as StoreId)) return null;
-  const storeId = m[1] as StoreId;
+  const storeId = parsePosKeyStoreId(key);
+  if (!storeId) return null;
   const row = await posKeyRow(storeId).catch(() => null);
   if (!row) return null;
   const a = Buffer.from(sha(key)), b = Buffer.from(row.hash);
