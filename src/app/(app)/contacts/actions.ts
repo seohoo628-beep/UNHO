@@ -5,6 +5,14 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import { isCeoUser } from "@/lib/ceo";
 import { snapshotCeoRecord } from "@/lib/ceoRevisions";
+import {
+  isContactChannel,
+  isImportance,
+  isValidDateStr,
+  type ContactChannel,
+  type Importance,
+  type OutreachLog,
+} from "@/lib/contactsOutreach";
 
 type Result = { ok: boolean; error?: string; tableMissing?: boolean };
 
@@ -248,4 +256,125 @@ export async function deleteContact(id: string): Promise<Result> {
   if (error) return { ok: false, error: error.message };
   revalidatePath("/contacts");
   return { ok: true };
+}
+
+// ─────────────────────────────────────────────────────────────
+// 인맥 연락 시스템(0115): 중요도·주기·다음 연락일 + 연락 완료 기록
+// 마이그레이션(0115)이 아직 적용되지 않았으면 tableMissing=true 를 돌려주고,
+// 화면은 이 기기(localStorage)에 임시 저장한다. 500 으로 죽지 않는다.
+// ─────────────────────────────────────────────────────────────
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isOutreachSchemaMissing(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  if (err.code === "42703" || err.code === "42P01" || err.code === "PGRST204") return true;
+  return /contact_outreach_logs|importance|recontact_days|last_contacted_at|next_contact_at/.test(err.message ?? "");
+}
+
+function mapOutreachLog(r: any): OutreachLog {
+  return {
+    id: String(r.id),
+    contactId: String(r.contact_id),
+    channel: isContactChannel(r.channel) ? r.channel : "sms",
+    note: r.note ?? "",
+    contactedAt: String(r.contacted_at).slice(0, 10),
+    nextContactAt: r.next_contact_at ? String(r.next_contact_at).slice(0, 10) : null,
+    createdAt: r.created_at ?? new Date().toISOString(),
+  };
+}
+
+export type OutreachMetaPatch = {
+  importance?: Importance;
+  recontactDays?: number | null;
+  nextContactAt?: string | null;
+};
+
+/** 중요도·재연락 주기·다음 연락일 저장 */
+export async function saveOutreachMeta(contactId: string, patch: OutreachMetaPatch): Promise<Result> {
+  try {
+    await guard();
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "권한 오류" };
+  }
+  if (!UUID_RE.test(String(contactId ?? ""))) return { ok: false, error: "잘못된 인맥 ID입니다." };
+
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.importance !== undefined) {
+    if (!isImportance(patch.importance)) return { ok: false, error: "잘못된 중요도입니다." };
+    row.importance = patch.importance;
+  }
+  if (patch.recontactDays !== undefined) {
+    const d = Number(patch.recontactDays);
+    row.recontact_days = patch.recontactDays !== null && Number.isFinite(d) && d > 0 ? Math.round(d) : null;
+  }
+  if (patch.nextContactAt !== undefined) {
+    row.next_contact_at = patch.nextContactAt && isValidDateStr(patch.nextContactAt) ? patch.nextContactAt : null;
+  }
+
+  const supabase = createSupabaseServerClient();
+  const { error } = await supabase.from("contacts").update(row).eq("id", contactId);
+  if (error) return { ok: false, error: error.message, tableMissing: isOutreachSchemaMissing(error) };
+  revalidatePath("/contacts");
+  return { ok: true };
+}
+
+export type OutreachRecordInput = {
+  contactId: string;
+  channel: ContactChannel;
+  note?: string;
+  contactedAt: string;
+  nextContactAt?: string | null;
+  recontactDays?: number | null;
+};
+
+/** 연락 완료 기록 저장 + 이 사람의 마지막 연락일·다음 연락일·주기 갱신 */
+export async function recordOutreach(
+  input: OutreachRecordInput
+): Promise<Result & { log?: OutreachLog }> {
+  try {
+    await guard();
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "권한 오류" };
+  }
+  const contactId = String(input?.contactId ?? "");
+  if (!UUID_RE.test(contactId)) return { ok: false, error: "잘못된 인맥 ID입니다." };
+  if (!isContactChannel(input?.channel)) return { ok: false, error: "잘못된 채널입니다." };
+  const contactedAt = input?.contactedAt;
+  if (!isValidDateStr(contactedAt)) return { ok: false, error: "잘못된 날짜입니다." };
+  const nextContactAt = input?.nextContactAt && isValidDateStr(input.nextContactAt) ? input.nextContactAt : null;
+  const days = input?.recontactDays !== undefined && input?.recontactDays !== null ? Number(input.recontactDays) : undefined;
+  const recontactDays = days !== undefined && Number.isFinite(days) && days > 0 ? Math.round(days) : days === null ? null : undefined;
+
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("contact_outreach_logs")
+    .insert({
+      contact_id: contactId,
+      channel: input.channel,
+      note: String(input.note ?? "").trim() || null,
+      contacted_at: contactedAt,
+      next_contact_at: nextContactAt,
+    })
+    .select("id,contact_id,channel,note,contacted_at,next_contact_at,created_at")
+    .single();
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "연락 기록을 저장하지 못했습니다.", tableMissing: isOutreachSchemaMissing(error) };
+  }
+
+  const patch: Record<string, unknown> = {
+    last_contacted_at: contactedAt,
+    next_contact_at: nextContactAt,
+    updated_at: new Date().toISOString(),
+  };
+  if (recontactDays !== undefined) patch.recontact_days = recontactDays;
+  const { error: updErr } = await supabase.from("contacts").update(patch).eq("id", contactId);
+
+  revalidatePath("/contacts");
+  return {
+    ok: true,
+    log: mapOutreachLog(data),
+    // 기록은 남았는데 다음 연락일 갱신만 실패한 경우 — 호출부가 안내할 수 있게
+    error: updErr ? `연락 기록은 저장됐지만 다음 연락일 갱신에 실패했습니다: ${updErr.message}` : undefined,
+  };
 }
