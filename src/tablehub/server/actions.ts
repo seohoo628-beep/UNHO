@@ -6,7 +6,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
 import type { AnyRecord, Attendance, GpsIssue, Kind, Member, Notice, NoticeSms, MemberRole, Mode, QrCard, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
-import { canOf } from "../lib/types";
+import { canOf, hiddenKindsFor } from "../lib/types";
 import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, defaultSettings, isCustomStoreId, storeDefFromSettings, storeName } from "../lib/stores";
 import { isCardToken, makeCardToken, makeQrToken, verifyCardToken, verifyQrToken } from "../lib/geo";
@@ -66,8 +66,9 @@ export async function thBootstrap(): Promise<Bootstrap> {
   try { const c = await smsConfig(); sms = !!(c.key && c.secret && c.from); } catch { /* 설정 없음 */ }
   try {
     const canStaff = canOf(w.role).staff;
-    // 직원(staff) 역할에는 직원 명부를 빼고, 근태(attendance)도 본인 기록만 내려준다(타 직원 근태 조회 차단).
-    const records = (await loadAll(canStaff ? [] : ["staff"]))
+    // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)를 내려 보내지 않는다(hiddenKindsFor).
+    // 직원(staff) 역할에는 근태(attendance)도 본인 기록만 내려준다(타 직원 근태 조회 차단).
+    const records = (await loadAll(hiddenKindsFor(w.role)))
       .filter((r) => w.stores.includes(r.storeId))
       .filter((r) => canStaff || r.kind !== "attendance" || isOwnAttendance(r as Attendance, w));
     let pending = 0;

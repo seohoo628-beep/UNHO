@@ -132,6 +132,14 @@ export interface TableDef extends Base { kind: "table"; name: string; seats: num
 // 직원별 세금·보험 유형. 기존 직원(값 없음)은 4대보험으로 본다.
 export type TaxType = "four_ins" | "withholding_33" | "none";
 
+// 고용형태 — 근로계약서에 적는 근로자 구분.
+export type EmploymentType = "정규직" | "단시간" | "알바" | "대표";
+export const EMPLOYMENT_TYPES: readonly EmploymentType[] = ["정규직", "단시간", "알바", "대표"];
+export const WORK_DAY_LABELS: readonly string[] = ["월", "화", "수", "목", "금", "토", "일"];
+
+/** 급여명세서 교부 기록(귀속월별). 4대보험 직원은 근로소득세·지방소득세를 간이세액표에서 확인해 적어 둘 수 있다. */
+export interface PayslipIssue { issuedAt?: string; issuedBy?: string; incomeTax?: number; localTax?: number }
+
 export interface Staff extends Base {
   kind: "staff";
   name: string;
@@ -144,6 +152,21 @@ export interface Staff extends Base {
   healthCertExpiry?: string;
   contractEnd?: string;
   active: boolean;
+  // 근로계약서·급여명세서에 쓰는 조건(선택 — 값이 없으면 기본값으로 채운다). 기존 직원 기록은 그대로 읽힌다.
+  employmentType?: EmploymentType;
+  workDays?: string[]; // ["월","화",...] — 근무 요일
+  workStart?: string; // HH:mm — 근무 시작
+  workEnd?: string; // HH:mm — 근무 종료
+  breakMin?: number; // 1일 휴게시간(분)
+  payDay?: number; // 매월 급여 지급일(1~31, 기본 10일)
+  mealAllowance?: number; // 월 비과세 식대(원)
+  bankAccount?: string; // 급여 입금 계좌
+  memo?: string; // 세무 전달 메모
+  contractIssuedAt?: string; // 근로계약서 교부 완료 일시(ISO)
+  contractIssuedBy?: string; // 교부 확인자
+  contractSignedAt?: string; // 근로자 서명 일시(ISO)
+  contractSignature?: string; // 근로자 서명 이미지(data URL)
+  payslips?: Record<string, PayslipIssue>; // "YYYY-MM" → 급여명세서 교부 기록
 }
 export interface Shift extends Base { kind: "shift"; staffId: string; date: string; start: string; end: string; breakMin?: number }
 // GPS로 위치를 확인하지 못했을 때 직원이 고른 사유(부분 검증 사유). 좌표 원본은 저장하지 않는다.
@@ -264,6 +287,14 @@ export interface Member { id: string; email: string; name: string; phone?: strin
 export interface Can { staff: boolean; settings: boolean; members: boolean }
 export function canOf(role: Role): Can {
   return { staff: role === "master" || role === "owner" || role === "manager", settings: role === "master" || role === "owner", members: role === "master" };
+}
+
+/**
+ * 서버가 화면으로 내려 주지 않는 기록 종류. 직원·게스트에게는 직원 명부(kind="staff")를 아예 보내지 않는다.
+ * 근로계약서 조건·서명·급여명세서 교부 기록·급여 정보가 모두 직원 명부에 들어 있어, 목록·타인 급여 열람이 원천 차단된다.
+ */
+export function hiddenKindsFor(role: Role): Kind[] {
+  return canOf(role).staff ? [] : ["staff"];
 }
 
 /** 알림함 한 줄. 직원 입력·가입 신청 등을 매니저 이상이 확인한다(서버에서만 만든다). */

@@ -23,7 +23,7 @@ export function buildSeed(today: string): AnyRecord[] {
   const out: AnyRecord[] = [];
   for (const s of STORES) {
     const id = s.id;
-    out.push({ ...defaultSettings(id), dailyTarget: Math.round(BASE[id] * 1.05 / 10000) * 10000, monthlyTarget: undefined, feeRates: { 배민: 13, 쿠팡이츠: 14, 요기요: 12.5 } });
+    out.push({ ...defaultSettings(id), dailyTarget: Math.round(BASE[id] * 1.05 / 10000) * 10000, monthlyTarget: undefined, feeRates: { 배민: 13, 쿠팡이츠: 14, 요기요: 12.5 }, ...(id === "black" ? { ceo: "최운호", bizNo: "000-00-00000", address: "서울 강남구 신사동 예시로 1" } : {}) });
     out.push({ id: `fx-${id}-1`, kind: "fixed", storeId: id, name: "임대료", category: "임대료", monthly: Math.round(BASE[id] * 2.6) });
     out.push({ id: `fx-${id}-2`, kind: "fixed", storeId: id, name: "관리비·공과금", category: "관리비", monthly: Math.round(BASE[id] * 0.7) });
     for (let n = 34; n >= 0; n--) {
@@ -89,8 +89,8 @@ export function buildSeed(today: string): AnyRecord[] {
     out.push({ id: `ci-ct-${k}-${today}`, kind: "checkItem", storeId, date: today, title: `[${phase}] ${title}`, done: k === 0, photoRequired, priority, templateId: `ct-${k}` });
   });
 
-  out.push({ id: "st-1", kind: "staff", storeId: "black", name: "예시 직원 A", role: "홀", wageType: "시급", wage: 11000, active: true, healthCertExpiry: addDays(today, 12), hireDate: addDays(today, -200) });
-  out.push({ id: "st-2", kind: "staff", storeId: "black", name: "예시 매니저 B", role: "매니저", wageType: "월급", wage: 3200000, active: true, hireDate: addDays(today, -500) });
+  out.push({ id: "st-1", kind: "staff", storeId: "black", name: "예시 직원 A", role: "홀", wageType: "시급", wage: 11000, active: true, healthCertExpiry: addDays(today, 12), hireDate: addDays(today, -200), employmentType: "알바", workDays: ["월", "화", "수", "목", "금", "토"], workStart: "17:00", workEnd: "23:00", breakMin: 30, payDay: 10, bankAccount: "예시은행 110-000-000000", memo: "체험용 예시" });
+  out.push({ id: "st-2", kind: "staff", storeId: "black", name: "예시 매니저 B", role: "매니저", wageType: "월급", wage: 3200000, active: true, hireDate: addDays(today, -500), employmentType: "정규직", workDays: ["월", "화", "수", "목", "금"], workStart: "10:00", workEnd: "19:00", breakMin: 60, payDay: 10, mealAllowance: 200000, bankAccount: "예시은행 110-000-000001", memo: "체험용 예시" });
   for (let n = 1; n <= 12; n++) {
     const date = addDays(today, -n);
     if (new Date(date + "T00:00:00Z").getUTCDay() === 1) continue;
