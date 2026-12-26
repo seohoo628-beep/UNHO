@@ -995,3 +995,149 @@
   .th-rp-title { font-size:25px; }
   .th-rp-amt { font-size:28px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   2026-12-26 UX-1 — 홈 「어제 · 이번 주 · 이번 달」 3대 핵심 지표 · 장부 행 수정 · 드릴다운 필터
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* 홈 3대 핵심 지표 — 어제(완결) 메인 카드 + 이번 주 · 이번 달 두 칸 */
+.th-kpcards { display:flex; flex-direction:column; gap:10px; }
+.th-kpsub { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.th-kpcard { display:flex; flex-direction:column; gap:2px; min-width:0; padding:12px 13px 11px; border-radius:16px; background:#fff; border:1px solid #E2E8E5; box-shadow:0 2px 10px rgba(18,40,35,.05); color:#161C1A; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+.th-kpcard:active { transform:scale(.99); }
+.th-kpcard.main { padding:17px 18px 15px; border-color:#0C655E; background:linear-gradient(150deg,#12857B 0%,#0F766E 52%,#0C655E 100%); color:#fff; box-shadow:0 10px 22px rgba(15,118,110,.24); }
+.th-kpcard-top { display:flex; align-items:center; gap:6px; }
+.th-kpcard-lbl { font-size:13px; font-weight:700; letter-spacing:-.02em; }
+.th-kpcard.main .th-kpcard-lbl { font-size:15.5px; }
+.th-kpcard-badge { padding:1px 7px; border-radius:99px; background:rgba(255,255,255,.22); color:#fff; font-size:10.5px; font-weight:700; letter-spacing:0; }
+.th-kpcard-arrow { margin-left:auto; font-size:17px; line-height:1; opacity:.5; }
+.th-kpcard.main .th-kpcard-arrow { font-size:20px; opacity:.8; }
+.th-kpcard-range { font-size:11px; color:#7A8681; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.th-kpcard.main .th-kpcard-range { font-size:12px; color:rgba(255,255,255,.8); }
+.th-kpcard-val { margin-top:3px; font-size:clamp(18px,5.8vw,23px); font-weight:800; letter-spacing:-.045em; line-height:1.14; color:#161C1A; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.th-kpcard.main .th-kpcard-val { font-size:clamp(32px,10.6vw,42px); color:#fff; }
+.th-kpcard-val small { margin-left:1px; font-size:.52em; font-weight:700; letter-spacing:-.02em; }
+.th-kpcard-val.none { font-size:16px; color:#8A958F; letter-spacing:-.02em; }
+.th-kpcard.main .th-kpcard-val.none { font-size:24px; color:rgba(255,255,255,.78); }
+.th-kpcard-row { display:flex; justify-content:space-between; align-items:baseline; gap:6px; margin-top:4px; font-size:11.5px; }
+.th-kpcard.main .th-kpcard-row { font-size:13px; }
+.th-kpcard-row em { flex:none; font-style:normal; color:#66726D; }
+.th-kpcard.main .th-kpcard-row em { color:rgba(255,255,255,.8); }
+.th-kpcard-row b { min-width:0; font-weight:700; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.th-kpcard-row b.pos { color:#0F766E; }
+.th-kpcard-row b.neg { color:#B4433A; }
+.th-kpcard.main .th-kpcard-row b { color:#fff; }
+.th-kpcard.main .th-kpcard-row b.neg { color:#FFD9D3; }
+.th-kpcard-cmp { font-size:10.5px; color:#8A958F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.th-kpcard.main .th-kpcard-cmp { font-size:11.5px; color:rgba(255,255,255,.64); }
+
+/* 이번 달 나간 돈 — 인건비 · 식자재 · 지출 (누르면 분류 필터가 걸린 장부로) */
+.th-kpcosts { margin-top:12px; padding:12px 12px 11px; border-radius:16px; background:#fff; border:1px solid #E2E8E5; box-shadow:0 2px 10px rgba(18,40,35,.04); }
+.th-kpcosts-h { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:0 2px 8px; }
+.th-kpcosts-h span { font-size:12px; font-weight:600; color:#5E6B66; }
+.th-kpcosts-h b { font-size:13.5px; font-weight:800; letter-spacing:-.02em; color:#161C1A; font-variant-numeric:tabular-nums; }
+.th-kpcosts-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.th-kpcosts-grid a { display:flex; flex-direction:column; gap:2px; min-width:0; padding:9px 9px 8px; border-radius:11px; background:#F4F7F6; border:1px solid #E7EDEA; color:#161C1A; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+.th-kpcosts-grid a:active { background:#E2F1ED; }
+.th-kpcosts-grid span { font-size:11.5px; font-weight:600; color:#5E6B66; }
+.th-kpcosts-grid b { font-size:12.5px; font-weight:800; letter-spacing:-.02em; color:#161C1A; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 영업 중인 오늘 실매출 — 작은 보조 표기 */
+.th-kptoday { margin-top:12px; padding:11px 13px 10px; border-radius:14px; background:#F1F5F4; border:1px dashed #CBD8D4; }
+.th-kptoday-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.th-kptoday-lbl { font-size:12.5px; font-weight:600; color:#5E6B66; }
+.th-kptoday-val { font-size:16px; font-weight:800; letter-spacing:-.025em; color:#161C1A; font-variant-numeric:tabular-nums; }
+.th-kptoday-val.none { font-size:13px; font-weight:700; color:#8A958F; }
+.th-kptoday-sub { margin-top:3px; font-size:11.5px; line-height:1.5; color:#6B7772; }
+.th-kptoday-sub b.pos { color:#0F766E; }
+.th-kptoday-date { margin-top:8px; padding:0 2px; font-size:11px; color:#8A958F; }
+
+/* 장부 드릴다운 필터 칩 */
+.th-lqbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0 0 12px; padding:9px 11px; border:1px solid #CBE2DC; border-radius:12px; background:#E8F3F0; color:#12574F; font-size:12px; }
+.th-lqbar > b { font-weight:700; margin-right:2px; }
+.th-lqtip { display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:99px; background:#fff; border:1px solid #CBE2DC; font-weight:600; white-space:nowrap; }
+.th-lqtip button { border:0; background:none; padding:0 0 0 2px; color:#12574F; font-size:15px; line-height:1; cursor:pointer; }
+.th-lqbar .th-btn { margin-left:auto; }
+
+/* 장부 행 수정 · 삭제 버튼 줄 */
+.th-rowacts { display:inline-flex; gap:6px; justify-content:flex-end; }
+.th-mcard .side .acts { display:flex; gap:5px; }
+.th-mcard .side .acts .th-btn { height:28px; padding:0 9px; font-size:12px; }
+.th-txdiff { display:flex; flex-direction:column; gap:3px; margin-top:10px; padding:9px 11px; border-radius:10px; background:var(--soft); font-size:12.5px; }
+.th-txdiff span:first-child { color:var(--sub); text-decoration:line-through; }
+.th-txdiff span:last-child { font-weight:700; }
+
+/* ── 상단 매장 선택: 검색 가능한 드롭다운(데스크톱) · 바텀시트(≤980px) ── */
+.th-storebar { display:flex; align-items:center; min-width:0; }
+.th-storepick-btn { display:inline-flex; align-items:center; gap:6px; height:34px; max-width:100%; padding:0 11px 0 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font-size:13px; font-weight:700; letter-spacing:-.01em; cursor:pointer; }
+.th-storepick-btn:hover { border-color:var(--hover); }
+.th-storepick-btn .lbl { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.th-storepick-btn .caret { flex:none; font-size:10px; color:var(--sub); }
+.th-storepick-btn .th-sdot { margin-right:0; width:9px; height:9px; }
+.th-spdot { display:inline-block; width:9px; height:9px; flex:none; border-radius:99px; background:var(--sc, var(--sub)); }
+.th-spdot.alldot { border-radius:3px; background:conic-gradient(#b8754e 0 25%, #6f8f73 0 50%, #9d8bb0 0 75%, #3b423e 0); }
+.th-onestore { white-space:nowrap; }
+.th-sp { position:fixed; inset:0; z-index:80; }
+.th-sp-back { position:absolute; inset:0; background:transparent; }
+.th-sp-panel { position:fixed; display:flex; flex-direction:column; max-height:min(70vh, 470px); border:1px solid var(--line); border-radius:14px; background:var(--card); box-shadow:0 18px 48px rgba(8,20,17,.28); overflow:hidden; }
+.th-sp.sheet .th-sp-back { background:rgba(8,16,14,.45); }
+.th-sp-panel.sheet { left:0; right:0; bottom:0; max-height:82vh; border-radius:18px 18px 0 0; padding-bottom:env(safe-area-inset-bottom); box-shadow:0 -12px 40px rgba(8,20,17,.3); }
+.th-sp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px 0; }
+.th-sp-head b { font-size:15px; font-weight:800; letter-spacing:-.02em; }
+.th-sp-search { display:flex; align-items:center; gap:8px; margin:10px 12px 8px; padding:0 10px; height:44px; border:1px solid var(--line); border-radius:11px; background:var(--field); }
+.th-sp-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px rgba(15,118,110,.14); }
+.th-sp-search svg { width:17px; height:17px; color:var(--sub); flex:none; }
+.th-sp-search input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:var(--ink); font-size:15px; font-weight:600; }
+.th-sp-search input::placeholder { color:var(--sub); font-weight:500; font-size:13px; }
+.th-sp-search input::-webkit-search-cancel-button { display:none; }
+.th-sp-search .clr { flex:none; width:26px; height:26px; border:0; border-radius:50%; background:var(--soft); color:var(--sub); font-size:15px; line-height:1; cursor:pointer; }
+.th-splist { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 8px 8px; -webkit-overflow-scrolling:touch; }
+.th-spitem { display:flex; align-items:center; gap:9px; width:100%; min-height:52px; padding:8px 9px; border:0; border-radius:10px; background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
+.th-spitem:hover, .th-spitem.active { background:var(--soft); }
+.th-spitem.on { background:var(--good-bg, var(--soft)); }
+.th-spitem .th-sdot { margin-right:0; width:10px; height:10px; }
+.th-spitem .th-spdot { width:10px; height:10px; }
+.th-spitem .grow { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.th-spitem b { font-size:14.5px; font-weight:700; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.th-spitem small { font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.th-spitem .th-spcheck { flex:none; width:22px; height:22px; display:grid; place-items:center; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; font-weight:800; }
+.th-spitem.pin { position:sticky; top:0; z-index:1; background:var(--card); border-bottom:1px solid var(--hair); border-radius:0; margin:0 -8px; padding-left:17px; padding-right:17px; }
+.th-spitem.pin:hover, .th-spitem.pin.active { background:var(--soft); }
+.th-spitem.pin.on { background:var(--good-bg, var(--soft)); }
+.th-spempty { padding:22px 12px; text-align:center; font-size:13px; color:var(--sub); line-height:1.6; }
+.th-spfoot { padding:8px 14px 10px; border-top:1px solid var(--hair); font-size:11.5px; color:var(--sub); }
+@media (max-width: 980px) {
+  .th-storebar { flex:0 1 auto; min-width:0; }
+  .th-storepick-btn { height:32px; font-size:12.5px; padding:0 9px 0 9px; gap:5px; }
+  .th-storepick-btn .lbl { max-width:34vw; }
+  .th-sp-head { padding:12px 16px 0; }
+  .th-sp-search { margin:10px 14px 8px; }
+  .th-spitem { min-height:54px; }
+}
+
+/* 모바일 홈 「월별 매출 추이」 12개월 막대 값이 카드 밖으로 넘쳐 페이지가 가로로 밀리던 문제 — 막대는 카드 안에서만 스크롤한다. */
+@media (max-width: 980px) {
+  .th-grid.c2, .th-grid.c3 { grid-template-columns:minmax(0,1fr); }
+  .th-grid > .th-card { min-width:0; }
+  .th-card .th-mbars { overflow-x:auto; overflow-y:hidden; scrollbar-width:none; -ms-overflow-style:none; }
+  .th-card .th-mbars::-webkit-scrollbar { display:none; }
+  .th-card .th-mbars .col { flex:1 0 auto; min-width:22px; }
+}
+
+/* 장부 드릴다운 모드: 필터 바 → 장부 목록 → 요약 KPI 순서 */
+.th-ldwrap { display:flex; flex-direction:column; }
+.th-ldwrap > * { margin-top:0; }
+.th-ldwrap > * + * { margin-top:16px; }
+.th-ldwrap.dd > #th-ledger-list { order:1; }
+.th-ldwrap.dd > .th-grid { order:2; }
+
+/* 홈 「빨간펜 진단서」 버튼 — 은은한 빨간 포인트(붉은 점 + 빨간 글자 + 연한 빨간 테두리, 이모지·배지 없이) */
+.th .th-rp-trigger { color:#C8322B; border-color:#EBC3BD; background:#FFF8F6; font-weight:700; }
+.th .th-rp-trigger:hover { border-color:#C8322B; background:#FDF1EE; }
+.th .th-rp-trigger .th-rp-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#C8322B; box-shadow:0 0 0 3px rgba(200,50,43,.14); flex:none; }
+/* 어두운 화면(데스크톱)에서만 진한 빨강 위주로 바꾼다. 모바일은 어둡게 설정해도 밝은 팔레트라 위 기본값을 쓴다. */
+@media (min-width: 981px) {
+  .th[data-theme="dark"] .th-rp-trigger, .th[data-theme="dark"] .th .th-rp-trigger { color:#FF9A91; border-color:#7A3530; background:rgba(200,50,43,.16); }
+  .th[data-theme="dark"] .th .th-rp-trigger:hover { border-color:#FF9A91; background:rgba(200,50,43,.24); }
+  .th[data-theme="dark"] .th .th-rp-trigger .th-rp-dot { background:#FF7A70; box-shadow:0 0 0 3px rgba(255,122,112,.18); }
+}

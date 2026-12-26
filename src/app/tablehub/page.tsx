@@ -18,6 +18,7 @@ import { completion } from "@th/lib/checklist";
 import { cashOff, missingCloses } from "@th/lib/close";
 import { daySplit, targetPace } from "@th/lib/insight";
 import { dateLabelKo, hasStoreData, sameWeekdayLastWeek, wowPct } from "@th/lib/homeSnapshot";
+import { buildHomeKpi } from "@th/lib/homeKpi";
 import type { Attendance, CashCount, CheckItem, FixedCost, Ingredient, PosMonth, Reservation, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
 const PERIODS: Period[] = ["월", "주", "일", "년"];
@@ -114,9 +115,15 @@ export default function Dashboard() {
   const noLoc = th.storeIds.filter((s) => th.settings(s).lat == null);
   const noTel = th.storeIds.filter((s) => !th.settings(s).ownerPhones?.trim());
 
-  // 홈 상단 3숫자 요약(모바일) — 오늘 실매출 · 진짜 남은 돈(추정) · 전주 대비 %. 숫자는 장부(tx)에서만 계산한다.
+  // 홈 최상단 「어제 · 이번 주 · 이번 달」 3대 핵심 지표(모바일) — 각 카드에 매출 · 진짜 남은 돈(추정) · 전주/전월 대비 %.
+  // 숫자는 장부(tx)·인건비 추정에서 계산하고, 이번 달은 POS 월별종합이 있으면 POS 실매출을 쓴다(이중 합산 없음).
   const todaySum = daily[6];
   const lastWeekSum = summarize({ ...sumInput, fixed: [], from: sameWeekdayLastWeek(th.today), to: sameWeekdayLastWeek(th.today), storeIds: th.storeIds });
+  const kpi = buildHomeKpi({
+    today: th.today,
+    summaryOf: (f, t) => summarize({ ...sumInput, from: f, to: t, storeIds: th.storeIds, laborByStore: laborOf(th.storeIds, f, t) }),
+    posMonthNetOf: (month) => { const r = posPeriodTotals(posRecords, th.storeIds, "월", `${month}-01`); return r ? r.net : null; },
+  });
   const snapshot = {
     dateLabel: dateLabelKo(th.today),
     todaySales: todaySum.sales,
@@ -125,6 +132,7 @@ export default function Dashboard() {
     lastWeekSales: lastWeekSum.sales,
     wowDiff: wowPct(todaySum.sales, lastWeekSum.sales),
     hasAnyData: hasStoreData(txs, posRecords, th.storeIds),
+    kpi,
   };
   const setup = th.mode === "live" && th.can.settings ? [
     noLoc.length ? { text: `매장 위치 미등록 ${noLoc.length}곳`, sub: `${noLoc.map((s) => names[s]).join(", ")} · 등록해야 직원이 출퇴근을 기록할 수 있습니다`, href: "/tablehub/settings?tab=loc", cta: "위치 등록" } : null,

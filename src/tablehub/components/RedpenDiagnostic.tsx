@@ -211,12 +211,13 @@ export function RedpenDiagnosticModal({ initStore, initMonth, onClose }: { initS
   );
 }
 
-/** 빨간펜 진단서 열기 버튼. 누르면 보고 있는 매장(기본값)·지난달 기준으로 진단서를 띄운다. */
+/** 빨간펜 진단서 열기 버튼. 누르면 보고 있는 매장(기본값)·지난달 기준으로 진단서를 띄운다.
+ *  다른 회색 버튼 사이에서 한눈에 보이도록 은은한 빨간 포인트(붉은 점 + 빨간 글자 + 연한 빨간 테두리, 이모지·배지 없이)를 준다. */
 export function RedpenDiagnosticTrigger({ label = "빨간펜 진단서", className = "th-btn", initMonth }: { label?: string; className?: string; initMonth?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} data-nocapture="" onClick={() => setOpen(true)}>{label}</button>
+      <button type="button" className={`${className} th-rp-trigger`} data-nocapture="" onClick={() => setOpen(true)}><i className="th-rp-dot" aria-hidden="true" />{label}</button>
       {open && <RedpenDiagnosticModal initMonth={initMonth} onClose={() => setOpen(false)} />}
     </>
   );

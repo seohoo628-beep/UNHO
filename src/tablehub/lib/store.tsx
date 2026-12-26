@@ -1,11 +1,12 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { canOf, type AnyRecord, type Can, type Kind, type Mode, type Role, type StoreId, type StoreSettings } from "./types";
+import { canOf, type AnyRecord, type Can, type Kind, type Mode, type Role, type StoreId, type StoreSettings, type Tx } from "./types";
 import { INVITE_STORE_KEY, STORE_IDS, mergeSettings, resolveStoreParam } from "./stores";
 import { buildSeed } from "./seed";
 import { todayKst } from "./finance";
-import { thBootstrap, thImport, thRemove, thSave, thUndoBatch } from "../server/actions";
+import { thBootstrap, thImport, thRemove, thSave, thUndoBatch, thUpdateTx } from "../server/actions";
+import type { TxEditInput } from "./txEdit";
 
 type Scope = StoreId | "all";
 interface Ctx {
@@ -18,6 +19,8 @@ interface Ctx {
   today: string;
   settings: (s: StoreId) => StoreSettings;
   save: (r: AnyRecord | AnyRecord[]) => Promise<boolean>;
+  /** 장부(tx) 한 건 수정. 서버가 권한을 다시 보고 감사 로그(kind=audit)에 수정 전·후를 남긴다. */
+  updateTx: (id: string, input: TxEditInput) => Promise<boolean>;
   remove: (id: string | string[]) => Promise<boolean>;
   importRows: (batch: AnyRecord, rows: AnyRecord[]) => Promise<{ saved: number; skipped: number } | null>;
   undoBatch: (batchId: string) => Promise<boolean>;
@@ -94,6 +97,23 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [meta.mode, merge, toast]);
 
+  const updateTx = useCallback(async (id: string, input: TxEditInput) => {
+    if (meta.mode === "live") {
+      const res = await thUpdateTx(id, input);
+      if (!res.ok) { toast(res.error, true); return false; }
+      merge([res.data]);
+      return true;
+    }
+    const prev = records.find((r) => r.id === id && r.kind === "tx") as Tx | undefined;
+    if (!prev) { toast("수정할 거래를 찾지 못했습니다.", true); return false; }
+    const type = input.type;
+    const next: Tx = { ...prev, date: input.date, type, amount: Math.round(input.amount), vendor: input.vendor?.trim() || undefined, memo: input.memo?.trim() || undefined };
+    if (type === "매출") { next.channel = input.channel ?? prev.channel ?? "홀"; next.category = /배민|쿠팡|요기|땡겨/.test(next.channel) ? "배달 매출" : "매장 매출"; }
+    else { next.channel = undefined; next.category = input.category?.trim() || prev.category || "기타"; }
+    merge([next]);
+    return true;
+  }, [meta.mode, merge, records, toast]);
+
   const remove = useCallback(async (id: string | string[]) => {
     const ids = Array.isArray(id) ? id : [id];
     if (meta.mode === "live") {
@@ -135,7 +155,7 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
   const of = useCallback(<T extends AnyRecord>(kind: T["kind"]) => ((byKind.get(kind) ?? []) as T[]).filter((r) => storeIds.includes(r.storeId)), [byKind, storeIds]);
   const settings = useCallback((s: StoreId) => mergeSettings(s, (byKind.get("settings") ?? []).find((r) => r.storeId === s) as StoreSettings | undefined), [byKind]);
 
-  const value: Ctx = { ...meta, can, records, of, all, scope, setScope, storeIds, today, settings, save, remove, importRows, undoBatch, merge, toast };
+  const value: Ctx = { ...meta, can, records, of, all, scope, setScope, storeIds, today, settings, save, updateTx, remove, importRows, undoBatch, merge, toast };
   return (
     <C.Provider value={value}>
       {children}

@@ -5,7 +5,7 @@ import { getAppUserOrNull } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
-import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff } from "../lib/types";
+import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
 import { canOf } from "../lib/types";
 import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, storeName } from "../lib/stores";
@@ -15,6 +15,7 @@ import { todayKst, addDays } from "../lib/finance";
 import { normalizeSalesReceipt, type SalesReceiptRead } from "../lib/receiptSales";
 import { normalizePhotoIngredients, normalizePhotoReservations, normalizePhotoShifts, type PhotoKind } from "../lib/photoInput";
 import { dedupKeyChunks } from "../lib/importer";
+import { applyTxEdit, validateTxEdit, type TxEditInput } from "../lib/txEdit";
 import { AUDIT_KIND, TX_DELETE_DENIED, canDeleteRecord, isChanged, summarizeRecord, toAuditRow, type AuditAction, type AuditEntry, type AuditLogItem } from "../lib/audit";
 import { buildMorningReport } from "./jobs";
 import { fromRow, loadAll, loadKinds, toRow, type Row } from "./db";
@@ -109,9 +110,10 @@ async function writeAudit(entries: AuditEntry[]) {
     if (error) throw new Error(error.message);
   }
 }
-/** 누가·언제·어느 매장·어느 기록을 수정/삭제했고, 그 전 내용이 무엇이었는지. */
-function auditEntryOf(w: Who, action: AuditAction, target: AnyRecord): AuditEntry {
-  return { who: w.name, whoId: w.memberId ?? null, whoRole: w.role, when: new Date().toISOString(), storeId: target.storeId, targetId: target.id, targetKind: target.kind, action, prevSummary: summarizeRecord(target) };
+/** 누가·언제·어느 매장·어느 기록을 수정/삭제했고, 그 전 내용과(수정이면) 바뀐 뒤 내용이 무엇인지. */
+function auditEntryOf(w: Who, action: AuditAction, target: AnyRecord, next?: AnyRecord): AuditEntry {
+  const nextSummary = action === "update" && next ? summarizeRecord(next) : undefined;
+  return { who: w.name, whoId: w.memberId ?? null, whoRole: w.role, when: new Date().toISOString(), storeId: target.storeId, targetId: target.id, targetKind: target.kind, action, prevSummary: summarizeRecord(target), ...(nextSummary ? { nextSummary } : {}) };
 }
 
 export async function thSave(records: AnyRecord[]): Promise<Res<number>> {
@@ -124,9 +126,9 @@ export async function thSave(records: AnyRecord[]): Promise<Res<number>> {
       const { error } = await svc.from("th_records").upsert(records.slice(i, i + 500).map((r) => toRow(r, w.name)), { onConflict: "id" });
       if (error) throw new Error(error.message);
     }
-    // 기존 기록을 실제로 바꾼 저장만 감사 로그에 남긴다(새 기록·내용이 같은 재저장은 남기지 않는다).
+    // 기존 기록을 실제로 바꾼 저장만 감사 로그에 남긴다(새 기록·내용이 같은 재저장은 남기지 않는다). 수정 전·후 요약을 함께 남긴다.
     const changed = records.filter((r) => { const prev = existing.get(r.id); return !!prev && isChanged(prev, r); });
-    await writeAudit(changed.map((r) => auditEntryOf(w, "update", existing.get(r.id)!))).catch(() => undefined);
+    await writeAudit(changed.map((r) => auditEntryOf(w, "update", existing.get(r.id)!, r))).catch(() => undefined);
     if (w.role !== "master") await noticeForSave(records, w.name);
     return { ok: true, data: records.length };
   } catch (e) { return fail(e); }
@@ -149,6 +151,34 @@ export async function thRemove(ids: string[]): Promise<Res<number>> {
     if (error) throw new Error(error.message);
     await writeAudit(prev.map((r) => auditEntryOf(w, "delete", r))).catch(() => undefined);
     return { ok: true, data: ids.length };
+  } catch (e) { return fail(e); }
+}
+
+/**
+ * 장부(tx) 한 건 수정 — 장부 화면의 「수정」 모달에서 부른다.
+ * 기존 권한 검사(매장 배정·needKind)는 그대로 두고, 직원(staff)도 금액 수정은 할 수 있다(삭제는 thRemove 가 막는다).
+ * 바뀐 내용이 있을 때만 저장하고, 수정 전·후 요약을 감사 로그(th_records kind="audit")에 남긴다.
+ */
+export async function thUpdateTx(id: string, input: TxEditInput): Promise<Res<Tx>> {
+  try {
+    const w = await requireLive();
+    if (!id) throw new Error("수정할 거래를 찾지 못했습니다.");
+    const invalid = validateTxEdit(input);
+    if (invalid) throw new Error(invalid);
+    const svc = createSupabaseServiceClient();
+    const { data: row, error: readErr } = await svc.from("th_records").select("*").eq("id", String(id)).maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    if (!row || row.kind !== "tx") throw new Error("수정할 거래를 찾지 못했습니다. 이미 삭제된 기록일 수 있습니다.");
+    needStore(w, row.store_id);
+    needKind(w, "tx");
+    const prev = fromRow(row as Row) as Tx;
+    const next = applyTxEdit(prev, input);
+    if (!isChanged(prev, next)) return { ok: true, data: prev };
+    const r = toRow(next, w.name);
+    const { error } = await svc.from("th_records").update({ data: r.data, rec_date: r.rec_date, updated_at: r.updated_at }).eq("id", next.id).eq("kind", "tx");
+    if (error) throw new Error(error.message);
+    await writeAudit([auditEntryOf(w, "update", prev, next)]).catch(() => undefined);
+    return { ok: true, data: next };
   } catch (e) { return fail(e); }
 }
 
@@ -223,6 +253,7 @@ export async function thAuditLog(limit = 100): Promise<Res<AuditLogItem[]>> {
       targetKind: r.data.targetKind ?? "",
       action: r.data.action === "delete" ? "delete" : "update",
       prevSummary: r.data.prevSummary ?? "",
+      ...(r.data.nextSummary ? { nextSummary: r.data.nextSummary } : {}),
     }));
     return { ok: true, data: items };
   } catch (e) { return fail(e); }
