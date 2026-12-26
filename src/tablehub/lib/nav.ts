@@ -1,8 +1,10 @@
 import { canOf, type Can, type Role } from "./types";
+import { hqBoardAccess } from "./hqBoard";
 
-export interface NavItem { href: string; label: string; group: string; short?: string; need?: keyof Can }
+export interface NavItem { href: string; label: string; group: string; short?: string; need?: keyof Can; /** 프랜차이즈 본사·다점포 대표(마스터 포함) 전용 화면 */ hq?: boolean }
 export const NAV: NavItem[] = [
   { href: "/tablehub", label: "통합 대시보드", short: "대시보드", group: "WORKSPACE" },
+  { href: "/tablehub/hq", label: "전 매장 신호등·랭킹", short: "본사 보드", group: "WORKSPACE", hq: true },
   { href: "/tablehub/ledger", label: "돈 들어온 것·나간 것", short: "장부", group: "WORKSPACE" },
   { href: "/tablehub/pnl", label: "손익·고정비", short: "손익", group: "WORKSPACE" },
   { href: "/tablehub/analysis", label: "매출 분석", short: "분석", group: "WORKSPACE" },
@@ -27,6 +29,13 @@ export const NAV: NavItem[] = [
 /** 플랫폼 대표(테이블허브 role "master" = 플랫폼 로그인 role "owner")인지. 기존 권한표(canOf)의 마스터 기준을 그대로 쓴다. */
 export function isTablehubMaster(role: Role | string | null | undefined): boolean {
   return canOf((role || "guest") as Role).members;
+}
+
+/** 메뉴 한 줄을 이 계정에 보여 줄지. 권한(need)과 본사 보드(hq: master·매장 2곳 이상 대표만)를 함께 본다. */
+export function navAllowed(n: NavItem, role: Role | string | null | undefined, stores: readonly string[] | null | undefined, can: Can): boolean {
+  if (n.need && !can[n.need]) return false;
+  if (n.hq && !hqBoardAccess(role, stores).allowed) return false;
+  return true;
 }
 
 /**

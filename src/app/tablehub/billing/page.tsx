@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { currentPublicConfig } from "@/tablehub/server/billingService";
 import { isNativeApp, NATIVE_HEADER } from "@/tablehub/lib/billing/nativeGuard";
 import { BillingClient } from "@/tablehub/components/BillingClient";
+import "./trial-report.css";
 
 // 테이블허브 구독·결제 화면. 요청마다 환경변수(테스트 모드 가드)와 네이티브 헤더를 읽어 내려 준다.
 export const dynamic = "force-dynamic";

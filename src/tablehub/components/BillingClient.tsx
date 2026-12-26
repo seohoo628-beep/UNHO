@@ -8,6 +8,8 @@ import Link from "next/link";
 import { useTh } from "../lib/store";
 import { PageHead, Modal } from "./ui";
 import { PlanCard } from "./PlanCard";
+import { TrialReportCard } from "./TrialReportCard";
+import { buildTrialReport } from "../lib/billing/trialReport";
 import { PLANS, formatKstDate, formatKstDateLong, formatKrw, MONTHLY_PRICE_KRW, priceLabelOf } from "../lib/billing/plans";
 import { statusCopy } from "../lib/billing/status";
 import { billingUiPolicy, isNativeInBrowser } from "../lib/billing/nativeGuard";
@@ -147,6 +149,17 @@ export function BillingClient({ config, nativeFromRequest }: { config: PublicBil
 
   const copy = useMemo(() => (view ? statusCopy(subFromView(view), new Date().toISOString(), { native }) : null), [view, native]);
 
+  // 30일 무료 체험 성과 리포트: 실제 기록(th.records)에서 센 건수만 보여 준다. 체험 종료·D-5 이내면 강조 + 구독 CTA.
+  const trialReport = useMemo(() => {
+    if (!live || !view) return null;
+    if (view.phase !== "trial" && view.phase !== "trial_expired") return null;
+    return buildTrialReport({
+      records: th.records, stores: th.stores, today: th.today,
+      trialStartedAt: view.trialStartedAt, trialEndsAt: view.trialEndsAt,
+      nowIso: new Date().toISOString(), ended: view.phase === "trial_expired",
+    });
+  }, [live, view, th.records, th.stores, th.today]);
+
   async function startCheckout() {
     if (!view || busy) return;
     setBusy("checkout"); setFlash(null);
@@ -248,6 +261,16 @@ export function BillingClient({ config, nativeFromRequest }: { config: PublicBil
 
       {live && view && copy && (
         <>
+          {/* 30일 무료 체험 성과 리포트 — 상단 전환 카드(체험 중에만). D-5 이내·종료 시 강조 + 「월 19,900원 구독 계속하기」 */}
+          {trialReport && (
+            <TrialReportCard
+              report={trialReport}
+              native={native}
+              onContinue={() => void startCheckout()}
+              continueDisabled={!view.checkout.available || !view.canManage || busy === "checkout"}
+            />
+          )}
+
           {/* 상태 카드 */}
           <section className={`th-card th-billhero tone-${copy.tone}`} aria-label="구독 상태">
             <div className="th-billhero-top">

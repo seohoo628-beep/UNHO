@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV as ALL_NAV } from "../lib/nav";
+import { NAV as ALL_NAV, navAllowed } from "../lib/nav";
 import { STORES, invitePath, storeTabs } from "../lib/stores";
 import { useTh } from "../lib/store";
 import { ROLE_LABEL, type CheckItem } from "../lib/types";
@@ -49,7 +49,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const th = useTh();
   const on = (href: string) => (href === "/tablehub" ? path === href : path.startsWith(href));
   const todo = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today && !c.done).length;
-  const NAV = ALL_NAV.filter((n) => !n.need || th.can[n.need]);
+  const NAV = ALL_NAV.filter((n) => navAllowed(n, th.role, th.stores, th.can));
   const groups = [...new Set(NAV.map((n) => n.group))];
   // 매장별 초대 링크로 들어온 체험(로그인 전) 화면은 그 매장 하나만 쓴다.
   const invite = th.mode === "demo" && th.stores.length === 1 ? th.stores[0] : null;
@@ -60,7 +60,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // 구독·결제(/tablehub/billing)는 로그인 전에도 요금제·법무 안내를 볼 수 있어야 해서(공개 상품 페이지) 막지 않는다.
   const onStores = path.startsWith("/tablehub/stores");
   const onBilling = path.startsWith("/tablehub/billing");
-  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin && !onStores && !onBilling;
+  // 본사 보드(/tablehub/hq)도 로그인 전에는 자체 안내 카드를 보여 준다(중립 카드로 가리지 않는다).
+  const onHq = path.startsWith("/tablehub/hq");
+  const neutral = th.ready && th.mode === "demo" && th.stores.length === 0 && !onJoin && !onStores && !onBilling && !onHq;
   // 상단 매장 바: 마스터(플랫폼 대표)만 전체 매장 + 4개 매장 전환. 그 외 계정은 배정된 매장만 보인다.
   const tabs = storeTabs(th.role, th.stores);
   const myStores = STORES.filter((s) => tabs.stores.includes(s.id));

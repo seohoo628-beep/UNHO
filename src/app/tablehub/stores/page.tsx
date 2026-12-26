@@ -108,6 +108,7 @@ export default function StoresPage() {
               <b>1. 전 지점 비교·통합 대시보드</b>
               <p>지점이 2곳 이상 모이면 매출·손익·순익을 나란히 비교하고, 통합 리포트에서 지점별 흐름을 한 화면에 봅니다.</p>
               <div className="th-actions">
+                <Link className="th-btn sm pri" href="/tablehub/hq">전 매장 신호등·랭킹</Link>
                 <Link className="th-btn sm" href="/tablehub/report">통합 리포트 보기</Link>
                 <Link className="th-btn sm" href="/tablehub/pnl">지점 손익 비교</Link>
               </div>
