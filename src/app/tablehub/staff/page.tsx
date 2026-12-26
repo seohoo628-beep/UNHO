@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Modal, PageHead, Seg, StoreSelect, download, useDefaultStore } from "@th/components/ui";
 import { WonInput } from "@th/components/WonInput";
@@ -46,13 +47,14 @@ export default function StaffPage() {
   return (
     <>
       <PageHead eyebrow="PEOPLE ARE THE HEART OF YOUR BUSINESS" title="직원·급여" lead="근태 기록이 급여 참고 계산으로 이어집니다. 실제 지급과 신고는 대표가 확인 후 진행합니다.">
+        <Link href="/tablehub/staff/contracts" className="th-btn sm">근로계약서·급여명세서</Link>
         <button className="th-btn pri" onClick={() => setEdit("new")}>직원 등록</button>
       </PageHead>
       {tab === "직원 명부" && <button className="th-fab" onClick={() => setEdit("new")} aria-label="직원 등록">+ 직원</button>}
       {alerts.length > 0 && <div className="th-banner bad">서류 만료 임박: {alerts.map((a) => `${a.name} ${a.doc} ${a.daysLeft < 0 ? `${-a.daysLeft}일 지남` : `${a.daysLeft}일 남음`}`).join(" · ")}</div>}
       <div className="th-card">
         <div className="th-cardhead"><Seg value={tab} options={["직원 명부", "급여 참고 계산"] as const} onChange={setTab} />
-          {tab === "급여 참고 계산" && <div className="th-actions"><input className="th-input" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 150 }} /><button className="th-btn sm" onClick={exportCsv}>CSV 내보내기</button></div>}
+          {tab === "급여 참고 계산" && <div className="th-actions"><input className="th-input" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 150 }} /><Link href="/tablehub/staff/contracts" className="th-btn sm">급여명세서 발행</Link><button className="th-btn sm" onClick={exportCsv}>CSV 내보내기</button></div>}
         </div>
         {tab === "직원 명부" && (staff.length === 0 ? <Empty>함께하는 직원을 등록해 주세요</Empty> : (
           <><div className="th-mcards">{staff.map((s) => { const below = s.wageType === "시급" && s.wage < th.settings(s.storeId).minWage; const tt = resolveTaxType(s); return (

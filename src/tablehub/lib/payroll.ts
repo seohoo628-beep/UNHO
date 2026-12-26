@@ -79,6 +79,38 @@ export const RATES_2026 = {
   industrialAccident: 0.0086,
 } as const;
 
+export type FourInsRates = typeof RATES_2026;
+
+// ── 연도별 요율표 ──────────────────────────────────────────────
+// 급여 귀속월(YYYY-MM)의 연도로 그 달에 적용할 요율을 고른다.
+// 2026년: 4대보험 요율 확정(위 RATES_2026) · 인적용역 원천징수 3.3%.
+// 2027년: 인적용역 원천징수 2.2%(소득세법 제129조, 2027-01-01 시행, 지급일 기준).
+//          4대보험 요율은 2026-12-26 기준 고시 전이라 2026년 요율을 참고값으로 계속 쓴다(확정 아님 표시).
+export interface YearRates {
+  year: number;
+  fourIns: FourInsRates;
+  fourInsConfirmed: boolean; // 그 해 4대보험 요율이 확정 고시되었는지
+  note: string;
+}
+export const RATES_BY_YEAR: Readonly<Record<string, Omit<YearRates, "year">>> = {
+  "2026": { fourIns: RATES_2026, fourInsConfirmed: true, note: "2026년 4대보험 법정 요율" },
+  "2027": { fourIns: RATES_2026, fourInsConfirmed: false, note: "2027년 4대보험 요율 고시 전 — 2026년 요율로 참고 계산" },
+};
+
+/** 급여 귀속월의 연도에 맞는 4대보험 요율표. 표에 없는 해는 가장 최근 연도 요율을 참고값으로 쓴다. */
+export function fourInsRatesFor(month: string): YearRates {
+  const y = /^\d{4}/.test(String(month ?? "")) ? String(month).slice(0, 4) : "2026";
+  const hit = RATES_BY_YEAR[y];
+  if (hit) return { year: Number(y), ...hit };
+  return { year: Number(y), fourIns: RATES_2026, fourInsConfirmed: false, note: `${y}년 4대보험 요율 미등록 — 2026년 요율로 참고 계산` };
+}
+
+/** 급여명세서·세무 엑셀에 표시할 그 달의 적용 요율 안내(원천징수율 + 4대보험 요율 확정 여부). */
+export function payrollYearInfo(month: string): { year: number; withholding: WithholdingRate; fourInsConfirmed: boolean; note: string } {
+  const y = fourInsRatesFor(month);
+  return { year: y.year, withholding: withholdingRateFor(month), fourInsConfirmed: y.fourInsConfirmed, note: `${y.note} · 인적용역 원천징수 ${withholdingRateFor(month).label}(${withholdingRateFor(month).note})` };
+}
+
 // ── 인적용역(사업소득) 원천징수율 — 연도별 ────────────────────────
 // 2026년까지 소득세 3% + 지방소득세 0.3% = 3.3%. 2027-01-01부터 소득세 2% + 지방소득세 0.2% = 2.2%로 내려간다.
 // 화면·급여 계산은 월(YYYY-MM)을 넣어 그 달에 적용되는 요율을 고른다(3.3% 하드코딩 금지).
@@ -166,17 +198,19 @@ export function calcTaxAndInsurance(taxType: TaxType, gross: number, month: stri
     return { ...res, employee: income + local, net: g - income - local, withholdingIncomeTax: income, withholdingLocalTax: local };
   }
   // 4대보험 — 4대사회보험 정보연계센터 2026년 모의계산과 같은 10원 미만 절사.
+  // 연도별 요율표(fourInsRatesFor)에서 귀속월의 연도를 골라 쓴다. 2027년 요율은 고시 전이라 2026년 값을 참고로 쓴다.
+  const rates = fourInsRatesFor(month).fourIns;
   const base = pensionBase(g, month);
-  const pension = floor10(base * RATES_2026.pension.employee);
-  const employerPension = floor10(base * RATES_2026.pension.employer);
-  const healthRaw = floor10(g * RATES_2026.health.total * 0.5);
-  const health = Math.min(Math.max(healthRaw, RATES_2026.health.minEmployee), RATES_2026.health.maxEmployee);
+  const pension = floor10(base * rates.pension.employee);
+  const employerPension = floor10(base * rates.pension.employer);
+  const healthRaw = floor10(g * rates.health.total * 0.5);
+  const health = Math.min(Math.max(healthRaw, rates.health.minEmployee), rates.health.maxEmployee);
   const employerHealth = health;
-  const longTermCare = floor10(health * RATES_2026.longTermCare.ratio);
+  const longTermCare = floor10(health * rates.longTermCare.ratio);
   const employerLongTermCare = longTermCare;
-  const employment = floor10(g * RATES_2026.employment.employee);
-  const employerEmployment = floor10(g * RATES_2026.employment.employerUnemployment) + floor10(g * RATES_2026.employment.employerStability);
-  const industrialAccident = floor10(g * RATES_2026.industrialAccident);
+  const employment = floor10(g * rates.employment.employee);
+  const employerEmployment = floor10(g * rates.employment.employerUnemployment) + floor10(g * rates.employment.employerStability);
+  const industrialAccident = floor10(g * rates.industrialAccident);
   const employee = pension + health + longTermCare + employment;
   const employer = employerPension + employerHealth + employerLongTermCare + employerEmployment + industrialAccident;
   return { ...res, employee, employer, net: g - employee, totalCost: g + employer, pension, health, longTermCare, employment, employerPension, employerHealth, employerLongTermCare, employerEmployment, industrialAccident };

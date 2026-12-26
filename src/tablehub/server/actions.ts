@@ -6,7 +6,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { getAnthropic, getAnthropicKey, createMessageWithFallback, friendlyAiError } from "@/lib/anthropic";
 import { sendSmsCore, smsConfig } from "@/lib/sms";
 import type { AnyRecord, Attendance, Kind, Member, Notice, NoticeSms, MemberRole, Mode, Reservation, Role, StoreId, StoreSettings, Staff, Tx } from "../lib/types";
-import { canOf } from "../lib/types";
+import { canOf, hiddenKindsFor } from "../lib/types";
 import { emailTypo } from "../lib/validate";
 import { RESV_TEMPLATE, STORE_IDS, defaultSettings, isCustomStoreId, storeDefFromSettings, storeName } from "../lib/stores";
 import { distanceM, makeQrToken, verifyQrToken } from "../lib/geo";
@@ -64,7 +64,8 @@ export async function thBootstrap(): Promise<Bootstrap> {
   try { ai = !!(await getAnthropicKey()); } catch { /* 키 없음 */ }
   try { const c = await smsConfig(); sms = !!(c.key && c.secret && c.from); } catch { /* 설정 없음 */ }
   try {
-    const records = (await loadAll(canOf(w.role).staff ? [] : ["staff"])).filter((r) => w.stores.includes(r.storeId));
+    // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)를 내려 보내지 않는다.
+    const records = (await loadAll(hiddenKindsFor(w.role))).filter((r) => w.stores.includes(r.storeId));
     let pending = 0;
     if (w.role === "master") {
       const { count } = await createSupabaseServiceClient().from("th_records").select("id", { count: "exact", head: true }).eq("kind", "member").eq("data->>status", "pending");
