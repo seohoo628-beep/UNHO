@@ -154,6 +154,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/api/tablehub/pos") || // 테이블허브 POS 수신 별칭 경로 — 라우트가 Bearer 토큰으로 직접 인증
     path.startsWith("/api/tablehub/billing") || // 테이블허브 구독·결제 API — 라우트가 세션·CRON_SECRET·웹훅 서명으로 직접 인증
     path.startsWith("/api/tablehub/account") || // 테이블허브 계정 탈퇴 요청 API — 라우트가 세션으로 직접 인증
+    path.startsWith("/api/miniapp") || // 미니앱(마케팅보드) 연동 API — 라우트가 x-api-key 로 직접 인증
     path === "/terms" || path === "/privacy" || path === "/refund" || // 스토어 심사·결제 필수 법무 페이지(공개)
     path.startsWith("/commerce-interview") || // 커머스 마케팅 플랜(정적 계산기): 로그인 없이 공개 접근
     // 플랜 저장소는 라우트 핸들러가 직접 세션·역할을 확인하고 JSON 401 을 돌려준다.
