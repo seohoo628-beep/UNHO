@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAppUser } from "@/lib/auth";
 import { setSetting } from "@/lib/settings";
 import { smsConfig, smsProxyUrl, solapiRequest } from "@/lib/sms";
+import { sanitizeProxyError } from "@/lib/proxyFetch";
 
 type Result = { ok: boolean; message?: string };
 
@@ -72,6 +73,6 @@ export async function checkSmsEgress(): Promise<Result> {
     if (!/^[\d.]+$/.test(ip)) return { ok: false, message: "고정 IP 를 확인하지 못했습니다." };
     return { ok: true, message: `고정 IP 경로 사용 중: ${ip} — 이 값을 솔라피 「허용 IP 관리 → IP 직접 입력」에 등록하세요. 서비스가 IP 를 두 개 주면 둘 다 등록합니다.` };
   } catch (e: any) {
-    return { ok: false, message: `고정 IP 경로 오류: ${e?.message || String(e)}` };
+    return { ok: false, message: `고정 IP 경로 오류: ${sanitizeProxyError(e?.message || String(e), proxy)}` };
   }
 }
