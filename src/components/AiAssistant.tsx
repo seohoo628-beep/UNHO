@@ -147,8 +147,8 @@ export default function AiAssistant() {
     <>
       {!open && (
         <button onClick={() => setOpen(true)} aria-label="AI 어시스턴트 열기"
-          style={{ position: "fixed", right: 16, bottom: "calc(env(safe-area-inset-bottom, 0px) + 74px)", zIndex: 120, width: 54, height: 54, borderRadius: "50%", border: "none", cursor: "pointer", background: "linear-gradient(135deg, #7c5cff, #d946ef)", color: "#fff", fontSize: 24, boxShadow: "0 6px 20px rgba(124,92,255,0.45)" }}>
-          🤖
+          style={{ position: "fixed", right: 16, bottom: "calc(env(safe-area-inset-bottom, 0px) + 74px)", zIndex: 120, width: 54, height: 54, borderRadius: "50%", border: "none", cursor: "pointer", display: "grid", placeItems: "center", background: pathname === "/hub" ? "#1d1b18" : "linear-gradient(135deg, #7c5cff, #d946ef)", color: "#fff", boxShadow: pathname === "/hub" ? "0 6px 18px rgba(29,27,24,0.22)" : "0 6px 20px rgba(124,92,255,0.45)" }}>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a6.5 6.5 0 0 1-6.5 6.5H9l-4 2.5V15a6.5 6.5 0 0 1 6.5-6.5h2A6.5 6.5 0 0 1 20 11.5Z" /><path d="M9 11h6M9 14h4" /></svg>
         </button>
       )}
 

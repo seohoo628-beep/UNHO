@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { FOLDER_GROUPS, ARCHIVE_GROUP, type FolderGroup } from "@/lib/folders";
 import { setUserPrefs } from "@/app/(app)/hub/actions";
+import { stripLeadingEmoji } from "@/lib/textClean";
 
 // 메뉴는 카테고리별로 묶어 표시한다. 폴더 카탈로그는 @/lib/folders 공유(홈 런처와 동일).
 type Group = FolderGroup;
@@ -224,7 +225,7 @@ export default function Nav({
               style={{ ...groupTitleStyle, display: "flex", alignItems: "center", gap: 6, background: "transparent", border: "none", cursor: "pointer", width: "100%", textAlign: "left" }}
             >
               <span style={{ display: "inline-block", transition: "transform .15s", transform: open ? "rotate(90deg)" : "none", fontSize: 9 }}>▸</span>
-              <span style={{ flex: 1 }}>{title}</span>
+              <span style={{ flex: 1 }}>{stripLeadingEmoji(title)}</span>
               {!open && hiddenBadge > 0 && <span className="count">{hiddenBadge}</span>}
             </button>
             {open &&
@@ -247,7 +248,7 @@ export default function Nav({
                     onClick={editing ? (e) => e.preventDefault() : undefined}
                     style={editing ? { cursor: "grab", opacity: isDragging ? 0.4 : 1, outline: isDragging ? "1px dashed var(--accent)" : undefined } : undefined}
                   >
-                    <span>{editing ? "⠿ " : ""}{it.label}</span>
+                    <span>{editing ? "⠿ " : ""}{stripLeadingEmoji(it.label)}</span>
                     {!editing && badgeNum > 0 && <span className="count">{badgeNum}</span>}
                     {editing && (
                       <span style={{ display: "inline-flex", gap: 3, flexShrink: 0 }}>

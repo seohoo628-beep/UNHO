@@ -2779,7 +2779,9 @@ table.tbl tbody tr:hover td {
 .theme-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  white-space: nowrap;
+  flex: none;
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
