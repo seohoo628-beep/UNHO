@@ -73,7 +73,7 @@ test("홈 KPI: 채널은 연동됐지만 마지막 실행이 실패하면 '동�
   assert.equal(ss.lastSyncAt, "2026-12-26T21:50:00Z");
 });
 
-test("지연 정리: 30일 초과는 보관함 건수로만, 최근 30일~이번 주 7일은 급한 순 Top 3", () => {
+test("지연 정리: 30일 초과는 보관함 건수로만, Top 3는 오늘·이번 주 마감을 먼저 보여 준다", () => {
   const it = (id: string, due: string, text = id) => ({ id, text, due, kind: "업무투두", href: "/todos" });
   const items = [
     it("old", addDays(TODAY, -31)),
@@ -90,8 +90,12 @@ test("지연 정리: 30일 초과는 보관함 건수로만, 최근 30일~이번
   assert.equal(p.activeTotal, 5);
   assert.equal(p.recentOverdue, 2);
   assert.equal(p.dueSoon, 3);
-  assert.deepEqual(p.top.map((x) => x.id), ["edge-30", "late-3", "today"]);
+  assert.deepEqual(p.top.map((x) => x.id), ["today", "d2", "d7"]);
   assert.ok(!p.top.some((x) => x.id === "old" || x.id === "old2" || x.id === "d8"));
+
+  // 이번 주 마감이 3건보다 적으면 최근 지연을 최신 순으로 채운다.
+  const p2 = partitionDueItems([it("late-20", addDays(TODAY, -20)), it("late-2", addDays(TODAY, -2)), it("late-9", addDays(TODAY, -9))], TODAY);
+  assert.deepEqual(p2.top.map((x) => x.id), ["late-2", "late-9", "late-20"]);
 });
 
 test("지연 정리: 빈 목록·잘못된 날짜는 조용히 건너뛴다", () => {

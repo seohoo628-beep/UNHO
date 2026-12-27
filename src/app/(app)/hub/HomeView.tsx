@@ -122,7 +122,12 @@ export default function HomeView(p: HomeViewProps) {
     ? `최근 동기화 ${syncAt ?? "—"}`
     : channel.connectedCount > 0 ? "연동됨 · 첫 동기화 대기" : "채널 API 미연동";
   const won = (n: number) => formatWon(n) ?? "—";
-  const topText = due.activeTotal > 0 ? ` Top ${Math.min(3, due.activeTotal)} / ${due.activeTotal}건` : "";
+  const topCount = due.top.length;
+  const topText = topCount === 0
+    ? ""
+    : due.dueSoon >= topCount
+      ? (due.dueSoon === topCount ? ` 이번 주 마감 ${due.dueSoon}건` : ` 이번 주 마감 ${due.dueSoon}건 중 Top ${topCount}`)
+      : ` 이번 주 마감 ${due.dueSoon}건 · 최근 지연 Top ${topCount - due.dueSoon}`;
 
   return (
     <div className="uh">
@@ -140,7 +145,7 @@ export default function HomeView(p: HomeViewProps) {
           <p>
             {dateKo(today)}
             {" · "}승인 대기 {pendingApprovals}건
-            {" · "}{due.activeTotal > 0 ? `오늘·이번 주 처리 ${due.activeTotal}건` : "오늘·이번 주 마감 없음"}
+            {" · "}{due.dueSoon > 0 ? `이번 주 마감 ${due.dueSoon}건` : "이번 주 마감 없음"}
           </p>
         </div>
         <div className="uh-actions">
@@ -231,7 +236,7 @@ export default function HomeView(p: HomeViewProps) {
           <div className="uh-card-head">
             <div>
               <h2 className="uh-h2">오늘 처리할 일</h2>
-              <p className="uh-sub">오늘·이번 주 핵심{topText}</p>
+              <p className="uh-sub">{topText.trim() || "오늘·이번 주 마감"}</p>
             </div>
           </div>
 
@@ -260,7 +265,7 @@ export default function HomeView(p: HomeViewProps) {
           <div className="uh-approval-row">
             <div>
               <b>승인 대기 {pendingApprovals}건</b>
-              <span>콘텐츠 검토 후 승인·반려 · 최근 30일 지연 {due.recentOverdue}건 · 이번 주 마감 {due.dueSoon}건</span>
+              <span>콘텐츠 검토 후 승인·반려 · 이번 주 마감 {due.dueSoon}건</span>
             </div>
             <Link href="/approvals" className="uh-link">승인 처리 ›</Link>
           </div>
@@ -272,7 +277,7 @@ export default function HomeView(p: HomeViewProps) {
               <small>30일 이상 지남 · 홈에서 접음</small>
             </summary>
             <div className="uh-archive-body">
-              <p>30일 넘게 지난 지연 항목 {due.archivedCount}건은 홈 기본 화면에서 접어 두었습니다. 정리할 항목은 업무투두에서 확인하세요.</p>
+              <p>30일 넘게 지난 지연 항목 {due.archivedCount}건은 홈 기본 화면에서 접어 두었습니다. 그 밖의 지연·예정 항목도 업무투두에서 확인하세요.</p>
               <Link href="/todos" className="uh-link">업무투두 열기 ›</Link>
             </div>
           </details>

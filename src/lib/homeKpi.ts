@@ -202,11 +202,14 @@ export function partitionDueItems(
     if (it.due > windowTo) continue;
     active.push(it);
   }
-  active.sort((a, b) => a.due.localeCompare(b.due) || String(a.text).localeCompare(String(b.text), "ko"));
+  // Top N 은 "오늘·이번 주"(오늘부터 7일 이내)를 먼저, 자리가 남으면 최근 지연을 최신 순으로 채운다.
+  // 30일 가까이 된 지연만 잔뜩 보여 주지 않게 하기 위함이다.
+  const soon = active.filter((i) => i.due >= today).sort((a, b) => a.due.localeCompare(b.due) || String(a.text).localeCompare(String(b.text), "ko"));
+  const late = active.filter((i) => i.due < today).sort((a, b) => b.due.localeCompare(a.due) || String(a.text).localeCompare(String(b.text), "ko"));
   return {
-    top: active.slice(0, Math.max(0, topN)),
-    recentOverdue: active.filter((i) => i.due < today).length,
-    dueSoon: active.filter((i) => i.due >= today).length,
+    top: [...soon, ...late].slice(0, Math.max(0, topN)),
+    recentOverdue: late.length,
+    dueSoon: soon.length,
     activeTotal: active.length,
     archivedCount,
   };
