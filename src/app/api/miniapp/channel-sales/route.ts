@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-import { getSetting } from "@/lib/settings";
+import { getSettingDetail } from "@/lib/settings";
 import { kstDate, lastDays } from "@/lib/channelSales";
 import {
   MINIAPP_CHANNEL_SALES_KEY_SETTING,
@@ -22,15 +22,18 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   let expected = (process.env.MINIAPP_CHANNEL_SALES_KEY ?? "").trim();
+  const diag: Record<string, unknown> = { envSet: !!expected };
   if (!expected) {
     try {
-      expected = ((await getSetting(MINIAPP_CHANNEL_SALES_KEY_SETTING)) ?? "").trim();
-    } catch {
-      return NextResponse.json({ ok: false, error: "설정을 읽지 못했습니다" }, { status: 500 });
+      const det = await getSettingDetail(MINIAPP_CHANNEL_SALES_KEY_SETTING);
+      expected = (det.value ?? "").trim();
+      diag.setting = det.error ? `err:${det.error}` : det.value ? `row:${det.value.length}` : "no-row";
+    } catch (e) {
+      diag.setting = `throw:${(e instanceof Error ? e.message : "?").slice(0, 120)}`;
     }
   }
   if (!expected) {
-    return NextResponse.json({ ok: false, error: "미니앱 연동 키가 아직 발급되지 않았습니다" }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "미니앱 연동 키가 아직 발급되지 않았습니다", diag }, { status: 503 });
   }
   const given = (req.headers.get("x-api-key") ?? "").trim();
   if (!verifyMiniappKey(given, expected)) {
