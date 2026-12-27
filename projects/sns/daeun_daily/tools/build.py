@@ -8,7 +8,9 @@ epNN/ep.json 예:
   "end": ["굽는 건 대운목장", "마무리는 구도로통닭", "밀가루 NO 튀김 NO"],
   "music": "music.mp3",
   "out": "대운목장_EP03_통닭_15초.mp4",
-  "first_instant": true                               # 선택: 첫 자막 0.0초부터 페이드 없이
+  "first_instant": true,                              # 선택: 첫 자막 0.0초부터 페이드 없이
+  "cut_sync": true,                                   # 선택: 자막을 컷 전환 프레임(0/5/10초)에 페이드 없이 시작·끝
+  "end_top": true                                     # 선택: 엔딩 박스를 화면 위쪽으로(가운데 음식이 보이게)
 }
 결과: 1080x1920 30fps, 자막(컷마다 한 줄), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
 """
@@ -27,7 +29,7 @@ def ass_time(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
-def write_ass(path, caps, end, total, first_instant=False):
+def write_ass(path, caps, end, total, first_instant=False, cut_sync=False, end_top=False):
     head = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -49,13 +51,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         fad = "{\\fad(150,150)}"
         if i == 0 and first_instant:  # 첫 자막 0.0초부터 페이드 없이(훅을 첫 프레임에)
             st, fad = 0.0, "{\\fad(0,150)}"
+        if cut_sync:  # 컷 전환과 같은 프레임에 시작·끝, 페이드 없음(EP18 반려)
+            st, en, fad = i * seg, min((i + 1) * seg, total - 1.5), ""
         if en > st:
             lines.append(f"Dialogue: 0,{ass_time(st)},{ass_time(en)},Cap,,0,0,0,,{fad}{c}")
     st = total - 1.5
     main = "\\N".join(end[:2])
-    lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{{\\fad(200,0)}}{main}")
+    pos_end = pos_key = ""
+    if end_top:  # 엔딩 박스를 위쪽으로: 가운데 음식 몸통을 가리지 않게
+        pos_end, pos_key = "{\\an8\\pos(540,170)}", "{\\an8\\pos(540,450)}"
+    lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{{\\fad(200,0)}}{pos_end}{main}")
     if len(end) > 2:
-        lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},Key,,0,0,0,,{{\\fad(200,0)}}{end[2]}")
+        lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},Key,,0,0,0,,{{\\fad(200,0)}}{pos_key}{end[2]}")
     open(path, "w", encoding="utf-8").write(head + "\n".join(lines) + "\n")
 
 
@@ -65,7 +72,8 @@ def main():
     clips = [os.path.join(ep, c) for c in cfg["clips"]]
     total = 5.0 * len(clips)
     ass = os.path.join(ep, "subs.ass")
-    write_ass(ass, cfg["captions"], cfg["end"], total, cfg.get("first_instant", False))
+    write_ass(ass, cfg["captions"], cfg["end"], total, cfg.get("first_instant", False),
+              cfg.get("cut_sync", False), cfg.get("end_top", False))
     inputs = sum([["-i", c] for c in clips], [])
     vf = []
     for i in range(len(clips)):
