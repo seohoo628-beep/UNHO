@@ -212,6 +212,14 @@ a.uh-kpi:hover { border-color: #cdbfae; }
 .tabbar-home a, .tabbar-home button { color: #7a7164 !important; }
 .tabbar-home a.on, .tabbar-home button.on { color: #8a6a3b !important; }
 .tabbar-home a .tabbadge { background: #a23b32 !important; color: #fff !important; }
+/* 상단 알림 배지: 라이트 상단바에서도 또렷하고 버튼 밖으로 튀지 않게 */
+.topbar-home .notif-badge { background: #a23b32 !important; color: #fff !important; box-shadow: 0 0 0 2px #f6f3ee; line-height: 1; }
+/* 하단 탭 「더보기」 시트(전체 메뉴)도 라이트 화면에서는 크림 톤으로 */
+.card.tabbar-sheet-light { background: #fffdfa !important; color: #1d1b18 !important; border-color: #e6e0d6 !important; }
+.tabbar-sheet-light .card { background: #fbf9f4 !important; color: #1d1b18 !important; border-color: #e6e0d6 !important; box-shadow: none !important; }
+.tabbar-sheet-light .muted { color: #6f6a62 !important; }
+.tabbar-sheet-light .btn.sm { background: #fffdfa !important; color: #1d1b18 !important; border-color: #e6e0d6 !important; }
+.tabbar-sheet-light .btn { background: #fffdfa; color: #1d1b18; border-color: #e6e0d6; }
 
 @media (max-width: 960px) {
   .uh-grid2 { grid-template-columns: 1fr; }

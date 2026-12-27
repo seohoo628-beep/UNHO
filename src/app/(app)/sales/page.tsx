@@ -5,7 +5,11 @@ import { seoulToday } from "@/lib/time";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSetting } from "@/lib/settings";
 import { MDT_CATALOG_KEY, MDT_LINES_KEY, MDT_UNITS_KEY, EMPTY_CATALOG, parseCatalogs, productCosts, type MdtCatalog, allLines, parseUnits, unitOf, parseCustomLines, settingsIdOf, toLine, type MdtAccount, type MdtLine, type MdtLot, type MdtSale, type MdtSettings, type MdtShipment } from "@/lib/mudangtea";
+import { addDays } from "@/lib/channelSales";
+import { summarizeChannelMonth, type ChannelMonth } from "@/lib/channelMonth";
 import MudangteaClient from "./MudangteaClient";
+import "../hub/hub.css";
+import "../light.css";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +23,22 @@ export default async function Page() {
   if (!canViewFinance(user)) redirect("/hub");
 
   const supabase = createSupabaseServerClient();
-  const [st, acc, lots, sales, ships] = await Promise.all([
+  const today = seoulToday();
+  // 온라인 채널 매출(channel_sales_daily) — /channel-sales 와 같은 테이블의 실제 수집분.
+  const channelFrom = [today.slice(0, 8) + "01", addDays(today, -1)].sort()[0];
+  const [st, acc, lots, sales, ships, chRows, chLogs] = await Promise.all([
     supabase.from("mdt_settings").select("*"),
     supabase.from("mdt_accounts").select("*").order("created_at"),
     supabase.from("mdt_lots").select("*").order("expiry"),
     supabase.from("mdt_sales").select("*").order("sale_date", { ascending: false }),
     supabase.from("mdt_shipments").select("*").order("ship_date", { ascending: false }),
+    supabase.from("channel_sales_daily").select("channel, sale_date, orders, revenue").gte("sale_date", channelFrom).order("sale_date", { ascending: false }).limit(1000),
+    supabase.from("channel_sync_log").select("channel, ran_at, ok, message").order("ran_at", { ascending: false }).limit(20),
   ]);
   const dbReady = ![st, acc, lots, sales, ships].some((r) => r.error);
+  const channel: ChannelMonth | null = chRows.error
+    ? null
+    : summarizeChannelMonth((chRows.data ?? []) as never[], (chLogs.error ? [] : (chLogs.data ?? [])) as never[], today);
 
   const toSettings = (r: Record<string, unknown> | undefined): MdtSettings | null =>
     r
@@ -69,10 +81,12 @@ export default async function Page() {
   ) as Record<MdtLine, MdtSettings | null>;
 
   return (
+    <div className="lt">
     <MudangteaClient
       dbReady={dbReady}
-      today={seoulToday()}
+      today={today}
       isOwner={user.role === "owner"}
+      channel={channel}
       lines={lines}
       customLines={customLines}
       units={units}
@@ -84,5 +98,6 @@ export default async function Page() {
       sales={saleRows}
       shipments={shipRows}
     />
+    </div>
   );
 }

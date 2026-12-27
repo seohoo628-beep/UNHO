@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FOLDER_GROUPS, ARCHIVE_GROUP } from "@/lib/folders";
 import { bottomTabColumns, visibleBottomTabs } from "@/lib/bottomTabs";
-import { isLightChromeRoute } from "@/lib/lightChrome";
+import { isLightChromeRoute, hidesFabOnMobile } from "@/lib/lightChrome";
 
 // 하단 탭 아이콘 — 이모지 대신 테이블허브와 같은 24px 라인 SVG(1.8px). 라우팅·라벨은 그대로다.
 const iconSvg = (children: React.ReactNode) => (
@@ -34,6 +34,8 @@ export default function BottomTabs({ pendingCount, isOwner, isCeo = false, isFin
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const onHome = isLightChromeRoute(pathname);
+  // 모바일에서 우하단 AI 플로팅 버튼을 숨기는 화면(CEO 투두·상황판·영업현황)은 「더보기」 안에서 AI 어시스턴트를 연다.
+  const aiInMore = hidesFabOnMobile(pathname);
   const tabs = visibleBottomTabs({ isOwner, isCeo, isFinance, isGuest });
 
   // 시트에 노출할 전체 폴더(역할 필터는 홈과 동일 규칙).
@@ -75,13 +77,27 @@ export default function BottomTabs({ pendingCount, isOwner, isCeo = false, isFin
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="card"
+            className={`card${onHome ? " tabbar-sheet-light" : ""}`}
             style={{ width: "100%", maxHeight: "78vh", overflowY: "auto", borderRadius: "18px 18px 0 0", padding: "16px 16px 88px" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div style={{ fontWeight: 800, fontSize: 16 }}>전체 메뉴</div>
               <button className="btn sm" onClick={() => setMoreOpen(false)}>닫기</button>
             </div>
+            {aiInMore && (
+              <button
+                type="button"
+                className="btn"
+                style={{ width: "100%", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                onClick={() => {
+                  setMoreOpen(false);
+                  window.dispatchEvent(new Event("unho:ai-open"));
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a6.5 6.5 0 0 1-6.5 6.5H9l-4 2.5V15a6.5 6.5 0 0 1 6.5-6.5h2A6.5 6.5 0 0 1 20 11.5Z" /><path d="M9 11h6M9 14h4" /></svg>
+                AI 어시스턴트
+              </button>
+            )}
             {groups.map((g) => (
               <details key={g.title} open={g.title !== ARCHIVE_GROUP} style={{ marginBottom: 14 }}>
                 <summary className="muted" style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, cursor: "pointer", listStyle: g.title === ARCHIVE_GROUP ? undefined : "none" }}>{g.title}{g.title === ARCHIVE_GROUP ? ` (${g.items.length})` : ""}</summary>
