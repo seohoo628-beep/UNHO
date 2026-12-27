@@ -630,7 +630,7 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, lineHeight: 1.5, textDecoration: "line-through", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{i.text}</div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-                      {i.brand && <span className="badge" style={{ fontSize: 11, background: "#eef2ff", color: "#3730a3" }}>{i.brand}</span>}
+                      {i.brand && <span className="badge accent" style={{ fontSize: 11 }}>{i.brand}</span>}
                       {i.cat && <span className="badge" style={{ fontSize: 11 }}>{i.cat}</span>}
                       <span className={`badge ${PRI_TONE[i.pri] !== "muted" ? PRI_TONE[i.pri] : ""}`} style={{ fontSize: 11 }}>{i.pri}</span>
                     </div>

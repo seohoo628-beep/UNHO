@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isLightChromeRoute } from "@/lib/lightChrome";
 
 // 서비스워커 등록 + '앱 설치' 버튼(안드로이드/데스크톱 Chrome). 이미 설치돼 있으면 숨김.
 // /uno·/fnb·/dining 은 각자 자체 PWA(별도 매니페스트·SW 스코프·설치 버튼)를 쓴다.
@@ -57,16 +58,17 @@ export default function PWAInstall() {
     setShow(false);
   };
 
-  const onHome = pathname === "/hub";
+  // 라이트 화면(홈·채널 매출·CEO 투두·상황판·영업현황)에서는 같은 잉크색 버튼으로 통일하고 모바일에서는 하단 탭·플로팅 버튼을 가리지 않게 위로 올린다.
+  const light = isLightChromeRoute(pathname ?? "");
   return (
-    <div className={onHome ? "pwa-install pwa-install-home" : "pwa-install"} style={{ position: "fixed", right: 14, bottom: 14, zIndex: 200, display: "flex", gap: 8 }}>
+    <div className={light ? "pwa-install pwa-install-home" : "pwa-install"} style={{ position: "fixed", right: 14, bottom: 14, zIndex: 200, display: "flex", gap: 8 }}>
       <button
         onClick={install}
         style={{
           padding: "10px 14px",
           borderRadius: 999,
           border: "none",
-          background: onHome ? "#1d1b18" : "var(--accent, #6366f1)",
+          background: light ? "#1d1b18" : "var(--accent, #6366f1)",
           color: "#fff",
           fontSize: 14,
           fontWeight: 700,

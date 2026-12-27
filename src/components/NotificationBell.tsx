@@ -210,6 +210,7 @@ export default function NotificationBell() {
         </svg>
         {unread > 0 && (
           <span
+            className="notif-badge"
             style={{
               position: "absolute",
               top: -5,

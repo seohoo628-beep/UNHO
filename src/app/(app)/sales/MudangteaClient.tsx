@@ -1,8 +1,10 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DbSetupNotice } from "@/components/DbSetupNotice";
+import type { ChannelMonth } from "@/lib/channelMonth";
 import {
   MDT_STAGES, MDT_CHANNELS, MDT_SHIP_KINDS, MDT_OPEN_STAGES, MDT_LIVE_STAGES, MDT_LINE_DESC, MDT_DEFAULT_LINE, type MdtLine,
   bundleCalc, EMPTY_CATALOG, type MdtCatalog,
@@ -113,7 +115,50 @@ interface Props {
   dbReady: boolean; today: string; isOwner: boolean; settings: MdtSettings | null;
   accounts: MdtAccount[]; lots: MdtLot[]; sales: MdtSale[]; shipments: MdtShipment[];
 }
-interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; units: Record<MdtLine, string>; catalogs: Record<MdtLine, MdtCatalog>; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean }
+interface PageProps extends Omit<Props, "settings"> { lines: MdtLine[]; customLines: MdtLine[]; units: Record<MdtLine, string>; catalogs: Record<MdtLine, MdtCatalog>; settingsByLine: Record<MdtLine, MdtSettings | null>; linesReady: boolean; channel: ChannelMonth | null }
+
+const syncAt = (iso: string | null) => {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+};
+
+/** 영업현황 상단: 자동 연동된 온라인 채널 매출(channel_sales_daily 실수집분만). */
+function ChannelStrip({ channel }: { channel: ChannelMonth | null }) {
+  if (!channel) return null;
+  const ch = channel;
+  const active = ch.channels.filter((c) => c.hasRows).map((c) => c.label);
+  return (
+    <section className="lt-ch-card" aria-label="온라인 채널 매출">
+      <div className="lt-ch-head">
+        <div>
+          <div className="lt-eyebrow">자동 연동 · 온라인 채널 매출</div>
+          <h2>이번 달 온라인 매출</h2>
+        </div>
+        <Link href="/channel-sales" className="lt-link">채널 매출 연동 ›</Link>
+      </div>
+      <div className="lt-ch-kpis">
+        <div className="lt-ch-kpi">
+          <div className="lt-ch-lbl">이번 달 합계</div>
+          <div className={`lt-ch-val${ch.monthRevenue != null ? " accent" : " none"}`}>{ch.monthRevenue != null ? won(ch.monthRevenue) : "미집계"}</div>
+          <div className="lt-ch-sub">{ch.monthOrders != null ? `주문 ${ch.monthOrders}건 · 결제 금액(VAT 포함)` : "이번 달 수집분 없음"}</div>
+        </div>
+        {ch.channels.map((c) => (
+          <div key={c.channel} className="lt-ch-kpi">
+            <div className="lt-ch-lbl">{c.label}</div>
+            <div className={`lt-ch-val${c.hasRows ? "" : " none"}`}>{c.hasRows ? won(c.monthRevenue) : "미집계"}</div>
+            <div className="lt-ch-sub">{c.hasRows ? `이번 달 ${c.monthOrders}건` : "수집된 행 없음"}</div>
+          </div>
+        ))}
+      </div>
+      <p className="lt-ch-foot">
+        {[active.length ? `${active.join("·")} 실수집분` : null, ch.yesterdayRevenue != null ? `어제(${ch.yesterday.slice(5).replace("-", "/")}) ${won(ch.yesterdayRevenue)}` : null, ch.lastSyncAt ? `마지막 동기화 ${syncAt(ch.lastSyncAt)}` : null].filter(Boolean).join(" · ")}
+        {" · "}channel_sales_daily 기준(취소·반품 제외, VAT 포함). 수집되지 않은 채널은 0원이 아니라 “미집계”로 둡니다.
+      </p>
+    </section>
+  );
+}
 
 export default function MudangteaClient(p: PageProps) {
   const router = useRouter();
@@ -127,10 +172,19 @@ export default function MudangteaClient(p: PageProps) {
       if (!r.ok) setLineErr(r.error ?? "저장하지 못했습니다.");
       else { setLineErr(""); after?.(); router.refresh(); }
     });
+  const head = (
+    <header className="lt-top">
+      <div>
+        <div className="lt-eyebrow">판매·유통 · 운호컴퍼니</div>
+        <h1>영업현황</h1>
+        <p>판매처 제안, 판매, 재고, 배송비를 구분별로 봅니다. 구분은 직접 추가할 수 있습니다.</p>
+      </div>
+    </header>
+  );
   if (!p.dbReady) {
     return (
       <div>
-        <div className="page-head"><h1 style={{ margin: 0 }}>📊 영업현황</h1></div>
+        {head}
         <DbSetupNotice title="영업현황" sql={SETUP_SQL} />
       </div>
     );
@@ -151,12 +205,8 @@ export default function MudangteaClient(p: PageProps) {
   const cur = pick(line);
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 style={{ margin: 0 }}>📊 영업현황</h1>
-          <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>판매처 제안, 판매, 재고, 배송비를 구분별로 봅니다. 구분은 직접 추가할 수 있습니다.</p>
-        </div>
-      </div>
+      {head}
+      <ChannelStrip channel={p.channel} />
       <div role="tablist" aria-label="구분" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
         {p.lines.map((l) => {
           const d = pick(l);
@@ -164,9 +214,11 @@ export default function MudangteaClient(p: PageProps) {
           const live = d.accounts.filter((a) => MDT_LIVE_STAGES.includes(a.stage)).length;
           const opened = d.accounts.filter((a) => MDT_OPEN_STAGES.includes(a.stage)).length;
           const on = l === line;
+          // 판매 기록이 한 건도 없으면 0원이 아니라 "기록 전" (기록은 있는데 이번 달만 없으면 0원).
+          const noSales = d.sales.length === 0;
           return (
             <button key={l} role="tab" aria-selected={on} onClick={() => setLine(l)} className="card"
-              style={{ textAlign: "left", cursor: "pointer", padding: "12px 14px", minWidth: 0, font: "inherit", color: "inherit", border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "var(--accent-bg, var(--card))" : "var(--card)" }}>
+              style={{ textAlign: "left", cursor: "pointer", padding: "12px 14px", minWidth: 0, font: "inherit", color: "inherit", border: `2px solid ${on ? "var(--accent)" : "var(--line)"}`, background: on ? "var(--accent-bg)" : "var(--surface)" }}>
               <div style={{ fontWeight: 700, fontSize: 15, display: "flex", justifyContent: "space-between", gap: 6 }}>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l}</span>
                 {p.customLines.includes(l) && d.accounts.length + d.lots.length + d.shipments.length === 0 && (
@@ -174,8 +226,8 @@ export default function MudangteaClient(p: PageProps) {
                     onClick={(e) => { e.stopPropagation(); if (confirm(`'${l}' 구분을 지울까요?`)) lineAct(removeMdtLine(l), () => setLine(MDT_DEFAULT_LINE)); }}>✕</span>
                 )}
               </div>
-              <div style={{ fontWeight: 700, fontSize: 17, margin: "4px 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{short(month.revenue)}원</div>
-              <div className="muted" style={{ fontSize: 11.5 }}>이번 달 매출 · 판매 중 {live} · 제안 {opened}</div>
+              <div className={`lt-line-val${noSales ? " none" : ""}`} style={{ fontWeight: 700, fontSize: 17, margin: "4px 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{noSales ? "기록 전" : `${short(month.revenue)}원`}</div>
+              <div className="muted" style={{ fontSize: 11.5 }}>{noSales ? "판매 기록 없음" : month.revenue > 0 ? "이번 달 매출" : "이번 달 판매 없음"} · 판매 중 {live} · 제안 {opened}</div>
             </button>
           );
         })}
@@ -297,6 +349,9 @@ function Overview({ today, settings, accounts, lots, sales, shipments, ym, other
   const allOther = otherShip(() => true);
   const month = totals(sales.filter((s) => s.saleDate.startsWith(ym)), settings);
   const monthOther = otherShip((x) => x.shipDate.startsWith(ym));
+  // 판매 기록이 한 건도 없으면 0원이 아니라 "기록 전"으로 표시한다.
+  const noSales = sales.length === 0;
+  const monthNone = noSales ? "기록 전" : month.revenue > 0 ? won(month.revenue) : "0원";
   const stock = lots.reduce((a, l) => a + lotStock(l, sales), 0);
   const live = accounts.filter((a) => MDT_LIVE_STAGES.includes(a.stage)).length;
   const opened = accounts.filter((a) => MDT_OPEN_STAGES.includes(a.stage)).length;
@@ -305,9 +360,9 @@ function Overview({ today, settings, accounts, lots, sales, shipments, ym, other
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-        <Stat label="누적 매출" value={won(all.revenue)} sub={`${qty(all.boxes)}박스 판매`} accent />
-        <Stat label="누적 이익" value={won(all.profit - allOther)} sub={`원가 ${won(all.cost)} · 배송비 ${won(all.ship + allOther)}`} />
-        <Stat label="이번 달 매출" value={won(month.revenue)} sub={`이익 ${won(month.profit - monthOther)}`} />
+        <Stat label="누적 매출" value={noSales ? "기록 전" : won(all.revenue)} sub={noSales ? "판매 기록 0건" : `${qty(all.boxes)}박스 판매`} accent={!noSales} />
+        <Stat label="누적 이익" value={noSales ? "기록 전" : won(all.profit - allOther)} sub={noSales ? "원가 기준은 설정 탭에서" : `원가 ${won(all.cost)} · 배송비 ${won(all.ship + allOther)}`} />
+        <Stat label="이번 달 매출" value={monthNone} sub={noSales ? "판매 기록을 추가하면 집계됩니다" : month.revenue > 0 ? `이익 ${won(month.profit - monthOther)}` : "이번 달 판매 없음"} />
         <Stat label="입점·판매 중" value={`${live}곳`} sub={`제안 진행 ${opened}곳`} />
         <Stat label="현재 재고" value={`${qty(stock)}박스`} sub={`${lots.length}개 로트`} />
       </div>
