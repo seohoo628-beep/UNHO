@@ -1,6 +1,6 @@
 import { getSetting, setSetting } from "@/lib/settings";
 import { kstDate, okJson, type Fetcher, type OrderLine } from "@/lib/channelSales";
-import { readKeys } from "./config";
+import { CHANNEL_KEYS, readKey, readKeys } from "./config";
 
 /**
  * 카페24 Admin API(자사몰) — 결제일 기준 주문 목록을 읽는다.
@@ -21,10 +21,17 @@ async function saveTokens(j: Record<string, unknown>) {
   await setSetting("cafe24_access_expires", new Date(Date.now() + 110 * 60000).toISOString());
 }
 
+/** 어느 키가 비어 있는지 화면 메시지에 그대로 보여 주기 위한 짧은 메모(값은 담지 않는다). */
+async function cafe24KeyNote(): Promise<string> {
+  const defs = CHANNEL_KEYS.cafe24 as readonly { env: string; key: string; label: string }[];
+  const have = await Promise.all(defs.map(async (d) => !!(await readKey(d))));
+  return defs.map((d, i) => `${d.label} ${have[i] ? "있음" : "없음"}`).join(" · ");
+}
+
 /** 승인 코드 → 토큰 저장. /api/cafe24/callback 에서 부른다. */
 export async function exchangeCafe24Code(code: string, redirectUri: string): Promise<void> {
   const k = await readKeys("cafe24");
-  if (!k) throw new Error("카페24 키 미설정");
+  if (!k) throw new Error(`카페24 키 미설정 (${await cafe24KeyNote()})`);
   const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri });
   const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/oauth/token`, { method: "POST", headers: { Authorization: basic(k.cafe24_client_id, k.cafe24_client_secret), "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" }), "카페24 토큰 발급");
   await saveTokens(j);
