@@ -1139,6 +1139,25 @@
 .th-ldwrap.dd > #th-ledger-list { order:1; }
 .th-ldwrap.dd > .th-grid { order:2; }
 
+/* 장부 「돈 들어온 것·나간 것」 기간 탐색기 — ‹ 2026년 12월 ▾ › · 월/년 목록에서 바로 선택 · 일/주는 날짜 선택 */
+.th-pnav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0 0 14px; }
+.th .th-pnav-arrow { width:36px; height:36px; flex:none; display:inline-flex; align-items:center; justify-content:center; padding:0; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); cursor:pointer; }
+.th .th-pnav-arrow:hover:not(:disabled) { border-color:var(--hover); background:var(--soft); }
+.th .th-pnav-arrow:disabled { opacity:.35; cursor:not-allowed; }
+.th .th-pnav-arrow svg { width:18px; height:18px; display:block; }
+.th-pnav-pick { position:relative; display:inline-flex; flex:none; }
+.th-pnav-pick::after { content:""; position:absolute; right:13px; top:50%; margin-top:-2px; border-left:4.5px solid transparent; border-right:4.5px solid transparent; border-top:5.5px solid var(--sub); pointer-events:none; }
+.th .th-pnav-sel { width:auto; height:36px; min-width:146px; padding:0 34px 0 14px; border:1px solid var(--line); border-radius:10px; background:var(--soft); color:var(--ink); font-size:14px; font-weight:650; letter-spacing:-.01em; font-variant-numeric:tabular-nums; cursor:pointer; -webkit-appearance:none; appearance:none; }
+.th .th-pnav-sel:hover { border-color:var(--hover); }
+.th .th-pnav-sel:focus-visible { outline:2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset:1px; border-color:var(--accent); }
+.th .th-pnav input.th-pnav-date { width:150px; min-width:0; padding:0 10px; -webkit-appearance:auto; appearance:auto; }
+.th .th-pnav-now { height:36px; padding:0 12px; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--accent); font-size:13px; font-weight:650; cursor:pointer; white-space:nowrap; }
+.th .th-pnav-now:hover { background:var(--soft); }
+@media (max-width:640px) {
+  .th .th-pnav-sel { min-width:140px; }
+  .th .th-pnav input.th-pnav-date { width:144px; }
+}
+
 /* 홈 「빨간펜 진단서」 버튼 — 은은한 빨간 포인트(붉은 점 + 빨간 글자 + 연한 빨간 테두리, 이모지·배지 없이) */
 .th .th-rp-trigger { color:#C8322B; border-color:#EBC3BD; background:#FFF8F6; font-weight:700; }
 .th .th-rp-trigger:hover { border-color:#C8322B; background:#FDF1EE; }

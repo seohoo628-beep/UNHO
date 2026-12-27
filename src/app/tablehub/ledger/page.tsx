@@ -6,6 +6,7 @@ import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, download, shrinkImage, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
 import { PosMonthStrip } from "@th/components/PosMonthSummaryCard";
+import { PeriodNavigator } from "@th/components/PeriodNavigator";
 import { openPhotoSheet } from "@th/components/PhotoSheet";
 import { showReceiptProfitToast } from "@th/components/ReceiptProfitToast";
 import { WonInput } from "@th/components/WonInput";
@@ -146,6 +147,8 @@ function Ledger() {
             <Seg value={period} options={PERIODS} onChange={pickPeriod} />
           </div>
         </div>
+        {/* 기간 탐색기: ‹ 2026년 12월 ▾ › — 고른 기간이 위 날짜 범위·목록·합계에 그대로 반영된다. */}
+        <PeriodNavigator period={period} anchor={anchor} today={th.today || todayKst()} onChange={setAnchor} />
         {shown.length === 0 ? (
           <Empty>{from} — {to} 기간{category ? ` · ${category}` : ""}에 기록이 없습니다.{category ? <div style={{ marginTop: 8 }}><button type="button" className="th-btn sm" onClick={() => setCategory("")}>분류 필터 해제</button></div> : null}<span> 사업자등록증으로 매장을 확인하고 영수증 1장을 찍으면 바로 시작됩니다.</span><div style={{ marginTop: 10 }} className="th-actions"><button type="button" className="th-btn pri sm" onClick={openPhotoSheet}>사진 촬영</button><a className="th-btn sm" href="/tablehub/stores">사업자등록증으로 매장 확인</a></div></Empty>
         ) : (
