@@ -6,6 +6,7 @@ import Nav from "@/components/Nav";
 import LogoutButton from "@/components/LogoutButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import BottomTabs from "@/components/BottomTabs";
+import BrandSwitcher from "@/components/BrandSwitcher";
 import Toaster from "@/components/Toaster";
 import NotificationBell from "@/components/NotificationBell";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
@@ -35,6 +36,8 @@ export default function AppSidebar({
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  // 홈(/hub)만 테이블허브와 같은 라이트 상단바 + 브랜드 스위처를 쓴다.
+  const onHome = pathname === "/hub";
 
   // 페이지 이동 시 모바일 드로어 닫기.
   useEffect(() => {
@@ -51,8 +54,8 @@ export default function AppSidebar({
 
   return (
     <>
-      {/* 모바일 상단 바 */}
-      <header className="topbar">
+      {/* 모바일 상단 바 — 홈에서는 브랜드 스위처가 「운호컴퍼니」 자리를 대신한다 */}
+      <header className={`topbar${onHome ? " topbar-home" : ""}`}>
         <button
           className="hamburger"
           aria-label="메뉴 열기"
@@ -63,7 +66,7 @@ export default function AppSidebar({
           <span />
           <span />
         </button>
-        <div className="topbar-brand">운호컴퍼니</div>
+        {onHome ? <BrandSwitcher variant="topbar" /> : <div className="topbar-brand">운호컴퍼니</div>}
         <div style={{ marginLeft: "auto" }}>
           <NotificationBell />
         </div>

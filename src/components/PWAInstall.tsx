@@ -57,15 +57,16 @@ export default function PWAInstall() {
     setShow(false);
   };
 
+  const onHome = pathname === "/hub";
   return (
-    <div style={{ position: "fixed", right: 14, bottom: 14, zIndex: 200, display: "flex", gap: 8 }}>
+    <div className={onHome ? "pwa-install pwa-install-home" : "pwa-install"} style={{ position: "fixed", right: 14, bottom: 14, zIndex: 200, display: "flex", gap: 8 }}>
       <button
         onClick={install}
         style={{
           padding: "10px 14px",
           borderRadius: 999,
           border: "none",
-          background: "var(--accent, #6366f1)",
+          background: onHome ? "#1d1b18" : "var(--accent, #6366f1)",
           color: "#fff",
           fontSize: 14,
           fontWeight: 700,
@@ -73,7 +74,7 @@ export default function PWAInstall() {
           cursor: "pointer",
         }}
       >
-        📲 앱 설치
+        앱 설치
       </button>
       <button
         onClick={() => setShow(false)}

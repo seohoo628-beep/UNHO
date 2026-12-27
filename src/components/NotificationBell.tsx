@@ -201,9 +201,13 @@ export default function NotificationBell() {
         className="btn sm"
         onClick={() => setOpen((o) => !o)}
         title="알림"
-        style={{ position: "relative", padding: "5px 9px" }}
+        aria-label={unread > 0 ? `알림 ${unread}건` : "알림"}
+        style={{ position: "relative", padding: "5px 8px" }}
       >
-        🔔
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: "block" }}>
+          <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
+          <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+        </svg>
         {unread > 0 && (
           <span
             style={{
