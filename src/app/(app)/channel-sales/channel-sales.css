@@ -131,9 +131,11 @@
 .cs-tbl { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; }
 .cs-tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-2); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .cs-tbl td { padding: 9px 10px; border-bottom: 1px solid var(--hair); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cs-tbl td.cs-item { white-space: normal; word-break: break-word; }
 .cs-tbl tbody tr:last-child td { border-bottom: 0; }
 .cs-tbl tbody tr:hover td { background: #fbf9f4; }
 .cs-num { text-align: right; }
+.cs-tbl th.cs-num { text-align: right; }
 .cs-strong { font-weight: 650; }
 .cs-muted { color: #b7ad9f; }
 .cs-barcol { width: 120px; min-width: 90px; }
@@ -169,7 +171,12 @@
   .cs-chan-mark { width: 30px; height: 30px; border-radius: 9px; font-size: 11.5px; }
   .cs-chan-name { font-size: 14px; }
   .cs-input { height: 42px; font-size: 16px; }
-  .cs-tbl { min-width: 520px; }
-  .cs-barcol { width: 96px; min-width: 80px; }
+  /* 모바일 표: 합계·주문까지 한 화면에 들어오게 글씨·여백을 줄이고 막대 열은 숨긴다 */
+  .cs-tbl { min-width: 0; font-size: 11.5px; }
+  .cs-tbl th, .cs-tbl td { padding: 8px 4px; }
+  .cs-tbl th { font-size: 10.5px; }
+  .cs-barcol { display: none; }
+  .cs-tbl-items td.cs-item { font-size: 12px; line-height: 1.4; }
+  .cs-tbl-items th.cs-num:last-child, .cs-tbl-items td.cs-num:last-child { padding-left: 12px; }
   .cs-foot { padding-bottom: 8px; }
 }

@@ -21,6 +21,7 @@ test("임시 진단 코드 정리: appSettingsProbe·getSettingDetail 제거, se
   // 진단용 함수가 다른 화면·서버 코드에도 남아 있지 않다
   for (const p of [
     "../src/app/(app)/channel-sales/page.tsx",
+    "../src/app/(app)/channel-sales/ChannelSalesView.tsx",
     "../src/app/(app)/channel-sales/ChannelSalesClient.tsx",
     "../src/app/(app)/channel-sales/actions.ts",
     "../src/app/api/cafe24/callback/route.ts",
@@ -57,6 +58,7 @@ test("라이트 상단바·하단탭 화면: /hub 와 /channel-sales 에서 topb
 
 test("/channel-sales 라이트 톤: 홈·테이블허브와 같은 토큰을 .cs 안에서 쓰고, 기능·입력칸·OAuth 링크·전체 가져오기를 유지한다", () => {
   const page = src("../src/app/(app)/channel-sales/page.tsx");
+  const view = src("../src/app/(app)/channel-sales/ChannelSalesView.tsx");
   const client = src("../src/app/(app)/channel-sales/ChannelSalesClient.tsx");
   const css = src("../src/app/(app)/channel-sales/channel-sales.css");
 
@@ -68,15 +70,16 @@ test("/channel-sales 라이트 톤: 홈·테이블허브와 같은 토큰을 .cs
   assert.ok(css.includes(".main:has(> .cs)"), "사이드바보다 짧아도 본문 열 전체가 라이트 배경");
   assert.ok(css.includes("@media (max-width: 820px)"), "모바일 반응형 규칙");
   // 상단바·하단탭 라이트 규칙(topbar-home·tabbar-home)과 브랜드 스위처(.uh-bs)는 hub.css 를 그대로 쓴다
-  assert.ok(page.includes('import "../hub/hub.css"'));
-  assert.ok(page.includes('import "./channel-sales.css"'));
-  assert.ok(page.includes('<div className="cs">'));
+  assert.ok(view.includes('import "../hub/hub.css"'));
+  assert.ok(view.includes('import "./channel-sales.css"'));
+  assert.ok(view.includes('<div className="cs">'));
+  assert.ok(page.includes("ChannelSalesView"), "page.tsx 는 데이터 로딩만 하고 화면은 ChannelSalesView 로 넘긴다");
 
   // 기존 공통 다크 카드·표 클래스에 묶여 있지 않다
-  assert.ok(!/className="card[ "]/.test(page));
-  assert.ok(!/className="tbl"/.test(page));
+  assert.ok(!/className="card[ "]/.test(view));
+  assert.ok(!/className="tbl"/.test(view));
   assert.ok(!/className="card[ "]/.test(client));
-  assert.ok(page.includes("cs-kpis") && page.includes("cs-tbl"));
+  assert.ok(view.includes("cs-kpis") && view.includes("cs-tbl"));
 
   // 기능 보존: 전체 지금 가져오기 → syncNow("", 3), 채널별 저장·지우기·가져오기, 카페24 OAuth 링크, 키 입력칸
   assert.ok(client.includes("전체 지금 가져오기"));
@@ -88,6 +91,6 @@ test("/channel-sales 라이트 톤: 홈·테이블허브와 같은 토큰을 .cs
   assert.ok(client.includes("syncNow(s.channel, 30)"));
   assert.equal(client.includes("카페24 연결"), true);
   for (const s of ["스마트스토어", "카페24", "쿠팡"]) {
-    assert.ok(page.includes(s) || client.includes(s), `채널 안내 문구 유지: ${s}`);
+    assert.ok(view.includes(s) || client.includes(s), `채널 안내 문구 유지: ${s}`);
   }
 });

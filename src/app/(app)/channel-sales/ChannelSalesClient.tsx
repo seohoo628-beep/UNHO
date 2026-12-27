@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { clearChannelKeys, saveChannelKeys, syncNow } from "./actions";
 
-type Status = {
+export type ChannelCardStatus = {
   channel: string; label: string; configured: boolean; fromEnv: boolean; linked: boolean;
   fields: { key: string; label: string; secret: boolean; saved: boolean }[];
   last: { ran_at: string; ok: boolean; message: string | null } | null;
@@ -42,7 +42,7 @@ export function SyncAllButton() {
   );
 }
 
-export function ChannelCard({ s, isOwner }: { s: Status; isOwner: boolean }) {
+export function ChannelCard({ s, isOwner }: { s: ChannelCardStatus; isOwner: boolean }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
