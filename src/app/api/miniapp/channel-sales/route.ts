@@ -46,17 +46,12 @@ async function readSetting(key: string): Promise<{ value: string | null; error: 
 
 export async function GET(req: Request) {
   let expected = (process.env.MINIAPP_CHANNEL_SALES_KEY ?? "").trim();
-  const diag: Record<string, unknown> = { envSet: !!expected };
   if (!expected) {
     const r = await readSetting(MINIAPP_CHANNEL_SALES_KEY_SETTING);
     expected = (r.value ?? "").trim();
-    diag.setting = r.error ? `err:${r.error}` : r.value ? `row:${r.value.length}` : "no-row";
   }
   if (!expected) {
-    return NextResponse.json(
-      { ok: false, error: "미니앱 연동 키가 아직 발급되지 않았습니다", diag },
-      { status: 503 }
-    );
+    return NextResponse.json({ ok: false, error: "미니앱 연동 키가 아직 발급되지 않았습니다" }, { status: 503 });
   }
   const given = (req.headers.get("x-api-key") ?? "").trim();
   if (!verifyMiniappKey(given, expected)) {
