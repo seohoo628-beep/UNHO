@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FOLDER_GROUPS, ARCHIVE_GROUP } from "@/lib/folders";
 import { bottomTabColumns, visibleBottomTabs } from "@/lib/bottomTabs";
+import { isLightChromeRoute } from "@/lib/lightChrome";
 
 // 하단 탭 아이콘 — 이모지 대신 테이블허브와 같은 24px 라인 SVG(1.8px). 라우팅·라벨은 그대로다.
 const iconSvg = (children: React.ReactNode) => (
@@ -32,7 +33,7 @@ const MORE_ICON = iconSvg(<><path d="M4 7h16M4 12h16M4 17h16" /></>);
 export default function BottomTabs({ pendingCount, isOwner, isCeo = false, isFinance = false, isGuest = false }: { pendingCount: number; isOwner: boolean; isCeo?: boolean; isFinance?: boolean; isGuest?: boolean }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const onHome = pathname === "/hub";
+  const onHome = isLightChromeRoute(pathname);
   const tabs = visibleBottomTabs({ isOwner, isCeo, isFinance, isGuest });
 
   // 시트에 노출할 전체 폴더(역할 필터는 홈과 동일 규칙).

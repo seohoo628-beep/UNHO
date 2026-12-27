@@ -1,6 +1,6 @@
 /**
  * 고정 IP 프록시 경유 fetch 공용 헬퍼.
- * 솔라피(문자)·네이버 커머스API(스마트스토어)처럼 호출 IP 를 미리 등록해야 하는 API 가
+ * 솔라피(문자)·네이버 커머스API(스마트스토어)·쿠팡 OPEN API 처럼 호출 IP 를 미리 등록해야 하는 API 가
  * 같은 프록시(고정 IP)를 타도록 한다. 프록시 주소가 비어 있으면 일반 fetch 그대로 쓴다.
  */
 
@@ -8,6 +8,8 @@
 export const SMS_PROXY_ENV = ["SMS_PROXY_URL", "FIXIE_URL", "QUOTAGUARDSTATIC_URL"] as const;
 /** 스마트스토어용: 전용 변수가 있으면 먼저 쓰고, 없으면 문자용 프록시로 폴백한다. */
 export const NAVER_COMMERCE_PROXY_ENV = ["NAVER_COMMERCE_PROXY_URL", ...SMS_PROXY_ENV] as const;
+/** 쿠팡용: 전용 변수가 있으면 먼저 쓰고, 없으면 스마트스토어 → 문자용 프록시로 폴백한다. */
+export const COUPANG_PROXY_ENV = ["COUPANG_PROXY_URL", ...NAVER_COMMERCE_PROXY_ENV] as const;
 
 /** 환경변수 목록에서 처음으로 비어 있지 않은 프록시 주소. 아무것도 없으면 "". */
 export function proxyUrlFromEnv(names: readonly string[]): string {
