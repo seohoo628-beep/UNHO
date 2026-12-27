@@ -48,7 +48,7 @@ export async function GET(req: Request) {
   try {
     await exchangeCafe24Code(code, `${url.origin}/api/cafe24/callback`);
   } catch (e) {
-    return finish(e instanceof Error ? e.message.slice(0, 600) : "토큰 발급 실패");
+    return finish(e instanceof Error ? e.message.slice(0, 300) : "토큰 발급 실패");
   }
   try {
     await setSetting("cafe24_oauth_state", null);

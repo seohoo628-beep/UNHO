@@ -1,6 +1,6 @@
-import { appSettingsProbe, getSetting, getSettingDetail, setSetting } from "@/lib/settings";
+import { getSetting, setSetting } from "@/lib/settings";
 import { kstDate, okJson, type Fetcher, type OrderLine } from "@/lib/channelSales";
-import { CHANNEL_KEYS, readKeys } from "./config";
+import { CHANNEL_KEYS, readKey, readKeys } from "./config";
 
 /**
  * 카페24 Admin API(자사몰) — 결제일 기준 주문 목록을 읽는다.
@@ -24,14 +24,8 @@ async function saveTokens(j: Record<string, unknown>) {
 /** 어느 키가 비어 있는지 화면 메시지에 그대로 보여 주기 위한 짧은 메모(값은 담지 않는다). */
 async function cafe24KeyNote(): Promise<string> {
   const defs = CHANNEL_KEYS.cafe24 as readonly { env: string; key: string; label: string }[];
-  const rows = await Promise.all(
-    defs.map(async (d) => {
-      const r = await getSettingDetail(d.key);
-      const have = !!(process.env[d.env]?.trim() || (r.value ?? "").trim());
-      return have ? `${d.label} 있음` : `${d.label} 없음${r.error ? ` (읽기 오류: ${r.error})` : ""}`;
-    })
-  );
-  return `${rows.join(" · ")} · ${await appSettingsProbe()}`;
+  const have = await Promise.all(defs.map(async (d) => !!(await readKey(d))));
+  return defs.map((d, i) => `${d.label} ${have[i] ? "있음" : "없음"}`).join(" · ");
 }
 
 /** 승인 코드 → 토큰 저장. /api/cafe24/callback 에서 부른다. */

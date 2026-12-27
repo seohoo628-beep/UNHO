@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { kstDate, okJson, type Fetcher, type OrderLine } from "@/lib/channelSales";
+import { COUPANG_PROXY_ENV, proxyFetch, proxyUrlFromEnv, type ProxyFetchInit } from "@/lib/proxyFetch";
 import { readKeys } from "./config";
 
 /**
@@ -8,9 +9,20 @@ import { readKeys } from "./config";
  * 발주서 조회(v5)는 상태(status)가 필수라 상태마다 한 번씩 부른다. 조회 구간은 최대 31일.
  * 취소·반품이 끝난 주문은 이 목록에 나오지 않는다(매출에서 자연히 빠진다). 로켓배송(쿠팡 매입) 매출은 이 API에 없다.
  * Wing 에서 키를 발급할 때 호출 IP 를 등록해야 한다(미등록이면 403 Not allowed IP). 키는 180일마다 다시 발급한다.
+ * Vercel 서버 IP 는 바뀌므로, 고정 IP 프록시가 설정돼 있으면 호출을 그 경로로 보낸다.
  */
 const HOST = "https://api-gateway.coupang.com";
 const STATUSES = ["ACCEPT", "INSTRUCT", "DEPARTURE", "DELIVERING", "FINAL_DELIVERY", "NONE_TRACKING"];
+
+/** 쿠팡 호출이 나갈 고정 IP 프록시. 전용 COUPANG_PROXY_URL 이 먼저고, 없으면 스마트스토어·문자용 프록시로 폴백한다. */
+export function coupangProxyUrl(): string {
+  return proxyUrlFromEnv(COUPANG_PROXY_ENV);
+}
+
+/** 쿠팡 호출. 프록시가 없으면 직접 fetch, 있으면 고정 IP 프록시 경유. */
+function coupangFetch(url: string, init: ProxyFetchInit, what: string): Promise<Response> {
+  return proxyFetch(url, init, coupangProxyUrl(), { what });
+}
 
 /** v5 는 금액이 { currencyCode, units, nanos } 객체로 온다(예전 판은 숫자). 둘 다 읽는다. */
 export const money = (v: unknown): number => (v && typeof v === "object" ? Number((v as { units?: unknown }).units) || 0 : Number(v) || 0);
@@ -35,10 +47,10 @@ export const coupang: Fetcher = {
         const qs = new URLSearchParams({ createdAtFrom: `${from}+09:00`, createdAtTo: `${to}+09:00`, status, maxPerPage: "50" });
         if (nextToken) qs.set("nextToken", nextToken);
         const query = qs.toString();
-        const j = await okJson(await fetch(`${HOST}${path}?${query}`, {
+        const j = await okJson(await coupangFetch(`${HOST}${path}?${query}`, {
           headers: { Authorization: coupangAuth(k.coupang_access_key, k.coupang_secret_key, "GET", path, query), "content-type": "application/json;charset=UTF-8", "X-Requested-By": k.coupang_vendor_id },
           cache: "no-store",
-        }), `쿠팡 주문 조회(${status})`);
+        }, `쿠팡 주문 조회(${status})`), `쿠팡 주문 조회(${status})`);
         for (const o of (j.data ?? []) as Record<string, unknown>[]) {
           const when = String(o.paidAt ?? o.orderedAt ?? "");
           if (!when) continue;

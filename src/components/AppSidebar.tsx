@@ -10,6 +10,7 @@ import BrandSwitcher from "@/components/BrandSwitcher";
 import Toaster from "@/components/Toaster";
 import NotificationBell from "@/components/NotificationBell";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
+import { isLightChromeRoute } from "@/lib/lightChrome";
 // StartupBriefing(오늘의 브리핑 팝업)은 대표 요청으로 표시하지 않는다(2026-08).
 // 브리핑 내용은 /briefing 페이지에서 그대로 볼 수 있다. 되살리려면 아래 마운트 복원.
 
@@ -36,8 +37,8 @@ export default function AppSidebar({
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  // 홈(/hub)만 테이블허브와 같은 라이트 상단바 + 브랜드 스위처를 쓴다.
-  const onHome = pathname === "/hub";
+  // 홈(/hub)·채널 매출(/channel-sales)은 테이블허브와 같은 라이트 상단바 + 브랜드 스위처를 쓴다.
+  const onHome = isLightChromeRoute(pathname);
 
   // 페이지 이동 시 모바일 드로어 닫기.
   useEffect(() => {
