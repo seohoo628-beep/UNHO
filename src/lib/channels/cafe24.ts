@@ -1,4 +1,4 @@
-import { getSetting, getSettingDetail, setSetting } from "@/lib/settings";
+import { appSettingsProbe, getSetting, getSettingDetail, setSetting } from "@/lib/settings";
 import { kstDate, okJson, type Fetcher, type OrderLine } from "@/lib/channelSales";
 import { CHANNEL_KEYS, readKeys } from "./config";
 
@@ -31,7 +31,7 @@ async function cafe24KeyNote(): Promise<string> {
       return have ? `${d.label} 있음` : `${d.label} 없음${r.error ? ` (읽기 오류: ${r.error})` : ""}`;
     })
   );
-  return rows.join(" · ");
+  return `${rows.join(" · ")} · ${await appSettingsProbe()}`;
 }
 
 /** 승인 코드 → 토큰 저장. /api/cafe24/callback 에서 부른다. */
