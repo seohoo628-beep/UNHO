@@ -10,7 +10,9 @@ epNN/ep.json 예:
   "out": "대운목장_EP03_통닭_15초.mp4",
   "first_instant": true,                              # 선택: 첫 자막 0.0초부터 페이드 없이
   "cut_sync": true,                                   # 선택: 자막을 컷 전환 프레임(0/5/10초)에 페이드 없이 시작·끝
-  "end_top": true                                     # 선택: 엔딩 박스를 화면 위쪽으로(가운데 음식이 보이게)
+  "end_top": true,                                    # 선택: 엔딩 박스를 화면 위쪽으로(가운데 음식이 보이게)
+  "end_bottom": true,                                 # 선택: 엔딩 박스를 화면 아래쪽으로(음식이 위·가운데에 있을 때)
+  "end_split": true                                   # 선택: 엔딩 두 줄은 위, 메시지는 아래로 나눠 가운데 음식을 비움(EP19)
 }
 결과: 1080x1920 30fps, 자막(컷마다 한 줄), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
 """
@@ -29,7 +31,7 @@ def ass_time(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
-def write_ass(path, caps, end, total, first_instant=False, cut_sync=False, end_top=False):
+def write_ass(path, caps, end, total, first_instant=False, cut_sync=False, end_top=False, end_bottom=False, end_split=False):
     head = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -60,9 +62,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     pos_end = pos_key = ""
     if end_top:  # 엔딩 박스를 위쪽으로: 가운데 음식 몸통을 가리지 않게
         pos_end, pos_key = "{\\an8\\pos(540,170)}", "{\\an8\\pos(540,450)}"
-    lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{{\\fad(200,0)}}{pos_end}{main}")
+    if end_bottom:  # 엔딩 박스를 아래쪽으로: 위·가운데 음식을 가리지 않게(EP19)
+        pos_end, pos_key = "{\\an2\\pos(540,1560)}", "{\\an2\\pos(540,1800)}"
+    if end_split:  # 위아래로 나눔: 화면 가운데(통닭 속살)를 통째로 비운다(EP19)
+        pos_end, pos_key = "{\\an8\\pos(540,150)}", "{\\an2\\pos(540,1780)}"
+    efad = "" if cut_sync else "{\\fad(200,0)}"  # cut_sync면 엔딩도 바로 뜬다(마지막 자막과 사이 빈 프레임 없음, EP19)
+    lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{efad}{pos_end}{main}")
     if len(end) > 2:
-        lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},Key,,0,0,0,,{{\\fad(200,0)}}{pos_key}{end[2]}")
+        lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},Key,,0,0,0,,{efad}{pos_key}{end[2]}")
     open(path, "w", encoding="utf-8").write(head + "\n".join(lines) + "\n")
 
 
@@ -73,7 +80,8 @@ def main():
     total = 5.0 * len(clips)
     ass = os.path.join(ep, "subs.ass")
     write_ass(ass, cfg["captions"], cfg["end"], total, cfg.get("first_instant", False),
-              cfg.get("cut_sync", False), cfg.get("end_top", False))
+              cfg.get("cut_sync", False), cfg.get("end_top", False), cfg.get("end_bottom", False),
+              cfg.get("end_split", False))
     inputs = sum([["-i", c] for c in clips], [])
     vf = []
     for i in range(len(clips)):
@@ -85,7 +93,7 @@ def main():
     n = len(clips)
     music = os.path.join(ep, cfg["music"])
     af = (f"[{n}:a]atrim=0:{total},asetpts=PTS-STARTPTS,afade=t=out:st={total - 1.2}:d=1.2,"
-          f"loudnorm=I=-15:TP=-2:LRA=11,alimiter=limit=0.8:level=0[aout]")
+          f"loudnorm=I=-15:TP=-2:LRA=11,alimiter=limit=0.72:level=0[aout]")
     out = os.path.join(ep, cfg["out"])
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", music,
            "-filter_complex", ";".join(vf + [af]), "-map", "[vout]", "-map", "[aout]",
