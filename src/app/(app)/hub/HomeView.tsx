@@ -82,7 +82,6 @@ export type HomeViewProps = {
   isFinance: boolean;
   today: string;
   channel: HomeChannelSummary;
-  pendingApprovals: number;
   counts: Record<string, number>;
   due: DuePartition;
   quickTabs: { href: string; label: string }[];
@@ -115,7 +114,7 @@ export type HomeViewProps = {
 };
 
 export default function HomeView(p: HomeViewProps) {
-  const { userName, isCeo, isFinance, today, channel, pendingApprovals, counts, due, quickTabs, channelLink, groups, menuCount, pref, checklist } = p;
+  const { userName, isCeo, isFinance, today, channel, counts, due, quickTabs, channelLink, groups, menuCount, pref, checklist } = p;
   const nowMonth = Number(today.slice(5, 7));
   const syncAt = shortSync(channel.lastSyncedAt);
   const revenueNote = channel.hasData
@@ -144,13 +143,12 @@ export default function HomeView(p: HomeViewProps) {
           <h1>{isCeo ? `${userName} 대표님` : `${userName}님`}</h1>
           <p>
             {dateKo(today)}
-            {" · "}승인 대기 {pendingApprovals}건
             {" · "}{due.dueSoon > 0 ? `이번 주 마감 ${due.dueSoon}건` : "이번 주 마감 없음"}
           </p>
         </div>
         <div className="uh-actions">
-          <Link href={pendingApprovals ? "/approvals" : "/todos"} className="uh-btn dark">
-            {pendingApprovals ? `승인 ${pendingApprovals}건 처리` : "오늘 할 일 보기"}
+          <Link href="/todos" className="uh-btn dark">
+            오늘 할 일 보기
           </Link>
         </div>
       </header>
@@ -172,12 +170,6 @@ export default function HomeView(p: HomeViewProps) {
           label="신규 주문 (출고 대기)"
           value={channel.todayOrders == null ? null : `${channel.todayOrders.toLocaleString("ko-KR")}건`}
           note="오늘 결제 기준 · 취소 제외"
-        />
-        <KpiCard
-          label="승인 대기"
-          value={`${pendingApprovals.toLocaleString("ko-KR")}건`}
-          note={pendingApprovals ? "검토 후 승인·반려" : "대기 없음"}
-          href="/approvals"
         />
       </section>
 
@@ -262,14 +254,6 @@ export default function HomeView(p: HomeViewProps) {
             </ol>
           )}
 
-          <div className="uh-approval-row">
-            <div>
-              <b>승인 대기 {pendingApprovals}건</b>
-              <span>콘텐츠 검토 후 승인·반려 · 이번 주 마감 {due.dueSoon}건</span>
-            </div>
-            <Link href="/approvals" className="uh-link">승인 처리 ›</Link>
-          </div>
-
           <details className="uh-archive">
             <summary>
               <span>오래된 지연 보관함</span>
@@ -334,7 +318,7 @@ export default function HomeView(p: HomeViewProps) {
           <FolderCards
             groups={groups}
             counts={counts}
-            pendingCount={pendingApprovals}
+            pendingCount={0}
             initialFav={pref.favFolders}
             initialHidden={pref.hiddenFolders}
             initialOrder={pref.folderOrder}

@@ -85,7 +85,6 @@ export default async function Page() {
   ]);
 
   const channel = buildHomeChannelSummary({ rows: channelRows, logs: channelLogs, configured: channelConfigured, today });
-  const pendingApprovals = fc.pending;
   const counts: Record<string, number> = fc.counts;
 
   // ── 마감 항목: 오늘·이번 주 Top 3 / 30일 초과는 보관함 건수만 ─────────────
@@ -242,9 +241,9 @@ export default async function Page() {
   const todayKeys = todayGroups.flatMap((g) => g.items.map((i) => i.key)).filter((k) => !hiddenDailyKeys.includes(k));
   const doneToday = todayKeys.filter((k) => checks[k]).length;
 
+  // 자동기획 콘텐츠 승인은 2026-12-28 대표 지시로 비활성화 → 스마트 항목·진입 링크 제거.
   const smartItems: SmartItem[] = [
     { key: "sm_due", label: "오늘·이번 주 마감 업무 처리", href: "/todos", count: due.activeTotal },
-    { key: "sm_appr", label: "승인 대기 콘텐츠 검토", href: "/approvals", count: pendingApprovals },
     ...(isCeo ? [{ key: "sm_ceo", label: "CEO 미완료 투두 정리", href: "/ceo-todos", count: counts["/ceo-todos"] ?? 0 }] : []),
   ].filter((s) => s.count > 0);
 
@@ -276,7 +275,6 @@ export default async function Page() {
       isFinance={isFinance}
       today={today}
       channel={channel}
-      pendingApprovals={pendingApprovals}
       counts={counts}
       due={due}
       quickTabs={quickTabs}

@@ -1,15 +1,39 @@
+import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import ApprovalCard, { type ApprovalItem } from "@/components/ApprovalCard";
 import RunPlanningButton from "@/components/RunPlanningButton";
 import ApproveAllButton from "@/components/ApproveAllButton";
 import { fmtDateTime } from "@/lib/time";
+import { AUTO_CONTENT_PUBLISH_DISABLED } from "@/lib/featureFlags";
+import "../hub/hub.css";
+import "../light.css";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // 승인 시 서버에서 썸네일 생성
 
 export default async function ApprovalsPage() {
   const user = await requireAppUser();
+
+  // 2026-12-28 대표 지시: 자동기획 콘텐츠 승인(자동발행) 기능 비활성화.
+  // 데이터(ai_outputs 52건 등)는 지우지 않는다. 라우트 직접 접속 시 라이트톤 안내만 보여 준다.
+  if (AUTO_CONTENT_PUBLISH_DISABLED) {
+    return (
+      <div className="lt">
+        <div className="ceo-off" role="status">
+          <div className="ceo-off-badge">운호컴퍼니</div>
+          <h1>사용 중지된 기능입니다</h1>
+          <p>
+            ‘자동기획 콘텐츠 승인’(AI 자동기획·자동발행) 기능은 현재 사용하지 않습니다.
+            <br />
+            기존에 쌓인 승인 대기 자료는 삭제하지 않고 그대로 보관하고 있습니다.
+          </p>
+          <Link href="/hub" className="btn primary ceo-off-btn">홈으로 가기</Link>
+        </div>
+      </div>
+    );
+  }
+
   const supabase = createSupabaseServerClient();
 
   const { data } = await supabase

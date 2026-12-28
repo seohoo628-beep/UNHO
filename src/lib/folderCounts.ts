@@ -14,11 +14,12 @@ export async function getFolderCounts(): Promise<FolderCounts> {
       Promise.resolve(q).then((r) => r.count ?? 0).catch(() => 0);
     const t = (name: string) => svc.from(name).select("id", { count: "exact", head: true });
 
+    // 자동기획 콘텐츠 승인(마케터 승인 대기)은 2026-12-28 대표 지시로 비활성화 → 배지 0.
+    const pending = 0;
     const [
-      pending, execCount, resultCount, todoCount, ceoCount, planCount, meetCount, mlogCount,
+      execCount, resultCount, todoCount, ceoCount, planCount, meetCount, mlogCount,
       leaveCount, recvCount, payCount, crmCount, poCount, invCount, pdevCount, eapprCount,
     ] = await Promise.all([
-      cnt(t("ai_outputs").eq("agent_type", "marketer").in("compliance_status", ["pass", "fail"]).eq("approval_status", "pending")),
       cnt(t("tasks").not("ai_output_id", "is", null).eq("ai_agent_type", "marketer").in("status", ["예정", "진행", "보류"])),
       cnt(t("tasks").eq("ai_agent_type", "marketer").eq("status", "완료")),
       cnt(t("todos").in("status", ["예정", "진행"])),

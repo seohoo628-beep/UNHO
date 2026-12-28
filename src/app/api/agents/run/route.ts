@@ -5,6 +5,7 @@ import {
   runAgentForAllEnabled,
   type AgentType,
 } from "@/lib/agents/run";
+import { AUTO_CONTENT_PUBLISH_DISABLED, AUTO_CONTENT_DISABLED_MESSAGE } from "@/lib/featureFlags";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,10 @@ export async function POST(req: Request) {
   const agent = payload.agentType ?? "marketer";
   if (!AGENTS.includes(agent)) {
     return NextResponse.json({ error: "알 수 없는 에이전트" }, { status: 400 });
+  }
+  // 2026-12-28 대표 지시: 마케터(자동기획 콘텐츠) 자동발행 비활성화. MD·디자이너는 유지.
+  if (agent === "marketer" && AUTO_CONTENT_PUBLISH_DISABLED) {
+    return NextResponse.json({ error: AUTO_CONTENT_DISABLED_MESSAGE }, { status: 410 });
   }
 
   try {

@@ -4,6 +4,7 @@ import { sendKakaoMemo, sendTodoCheckMemo, isKakaoLinked } from "@/lib/notify/ka
 import { buildMorningSummary } from "@/lib/notify/summary";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { fetchPnlRows, extractPnlKpis } from "@/lib/pnl";
+import { AUTO_CONTENT_PUBLISH_DISABLED } from "@/lib/featureFlags";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,9 +20,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  // 대표 요청으로 마케팅 콘텐츠 자동생성 중단(2026-08). 재개하려면 false로.
+  // 대표 요청으로 마케팅 콘텐츠 자동생성 중단(2026-08 → 2026-12-28 자동기획 승인 비활성화와 함께 상시 차단).
   // P&L 스냅샷·아침 카톡 브리핑은 그대로 유지된다.
-  const CONTENT_AUTOGEN_DISABLED = true;
+  const CONTENT_AUTOGEN_DISABLED = AUTO_CONTENT_PUBLISH_DISABLED;
   const results = CONTENT_AUTOGEN_DISABLED ? [] : await runMarketerForAllEnabled();
 
   // P&L 오늘자 스냅샷 저장(시트 읽기 성공 시). 실패해도 cron 은 계속.
