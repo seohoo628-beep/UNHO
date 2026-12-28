@@ -2,7 +2,9 @@
  * 운호컴퍼니 홈 KPI — 순수 계산만 둔다(화면·테스트가 함께 쓴다).
  *
  * 매출·주문은 판매 채널 매출 연동 테이블(channel_sales_daily)에서 온다.
- * 연동되지 않은 채널은 숫자를 만들어 내지 않고 "미연동"으로 둔다.
+ * 직접 API 키가 없어도 운호 ERP 동기화(channel_sales_daily)로 실매출 행·성공 기록이 들어와 있으면
+ * "ERP 연동"으로 표시하고 금액을 보여 준다. 어느 쪽도 없는 채널은 숫자를 만들어 내지 않고
+ * "미연동"(공구는 "기록 전")으로 둔다.
  * 지연 업무는 30일 넘게 지난 항목을 홈 기본 화면에서 빼고 보관함 건수만 센다.
  */
 
@@ -29,12 +31,15 @@ export type HomeSyncLog = {
 export type ChannelConfigured = Record<ChannelKey, boolean>;
 
 export type ChannelState = "connected" | "unlinked" | "error";
+/** 매출 출처 — 직접 채널 API(api) / 운호 ERP 실주문 동기화(erp) / 없음(none). */
+export type ChannelSource = "api" | "erp" | "none";
 
 export type ChannelPerformance = {
   key: HomeChannelKey;
   label: string;
-  /** 연동 여부 — true/false 로 정해진다. 공구는 백엔드 연동 전이라 항상 false. */
+  /** 연동 여부 — 직접 API 키가 있거나, ERP 동기화처럼 실제 매출 행·성공 실행 기록이 있으면 true. */
   linked: boolean;
+  source: ChannelSource;
   state: ChannelState;
   stateLabel: string;
   todayRevenue: number | null;
@@ -119,25 +124,31 @@ export function buildHomeChannelSummary({
   };
 
   const channels: ChannelPerformance[] = HOME_CHANNEL_DEFS.map(({ key, label }) => {
-    if (key === "groupbuy") {
-      return {
-        key, label, linked: false, state: "unlinked", stateLabel: "미연동",
-        todayRevenue: null, monthRevenue: null, monthOrders: null, sharePct: null,
-        lastSyncAt: null, lastMessage: null,
-      };
-    }
-    const linked = !!configured[key];
-    const log = latestLog(key);
+    const apiLinked = isBackendChannel(key) && !!configured[key];
+    const log = isBackendChannel(key) ? latestLog(key) : null;
     const chMonth = monthRows.filter((r) => r.channel === key);
     const chToday = todayRows.filter((r) => r.channel === key);
     const hasRows = chMonth.length > 0 || chToday.length > 0;
+    const logOk = !!log?.ok;
+    // 직접 API 키가 없어도 ERP 동기화로 실제 매출 행·성공 실행 기록이 있으면 연동으로 본다(예: 스마트스토어).
+    // 키도 없고 행도 기록도 없는 채널은 숫자를 지어내지 않고 미연동(공구는 기록 전)으로 둔다.
+    const linked = apiLinked || hasRows || logOk;
+    const source: ChannelSource = apiLinked ? "api" : linked ? "erp" : "none";
     const state: ChannelState = !linked ? "unlinked" : log && !log.ok ? "error" : "connected";
-    const stateLabel = state === "unlinked" ? "미연동" : state === "error" ? "동기화 오류" : "연동됨";
+    const stateLabel =
+      state === "unlinked"
+        ? (key === "groupbuy" ? "기록 전" : "미연동")
+        : state === "error"
+          ? "동기화 오류"
+          : source === "erp"
+            ? "ERP 연동"
+            : "연동됨";
     const chMonthRev = linked && hasRows ? sumRev(chMonth) : null;
     return {
       key,
       label,
       linked,
+      source,
       state,
       stateLabel,
       todayRevenue: linked && hasRows ? sumRev(chToday) : null,
@@ -149,7 +160,7 @@ export function buildHomeChannelSummary({
     };
   });
 
-  const connectedCount = (["smartstore", "cafe24", "coupang"] as ChannelKey[]).filter((k) => configured[k]).length;
+  const connectedCount = channels.filter((c) => c.key !== "groupbuy" && c.linked).length;
   return {
     today,
     todayRevenue,
