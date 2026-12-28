@@ -1,10 +1,10 @@
 "use client";
 
 // 모바일(≤980px) 하단 4탭 + 가운데 원형 「사진 촬영(+)」 버튼, 그리고 나머지 화면으로 가는 「전체 메뉴」 시트.
-// 하단 탭: 홈 · 장부 · [사진 촬영] · 매출분석 · 매장/직원. 나머지 메뉴(손익·예약·식자재·마감 등)는 상단 메뉴 버튼으로 연다.
+// 하단 탭: 홈 · 장부 · [사진 촬영] · 매출분석 · 출퇴근. 매장 등록·관리와 직원·급여를 포함한 나머지 메뉴는 상단 메뉴 버튼(≡)으로 연다.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV, navAllowed } from "../lib/nav";
+import { NAV, mobileTabOn as isOn, navAllowed } from "../lib/nav";
 import { useTh } from "../lib/store";
 import { Modal } from "./ui";
 import { openPhotoSheet } from "./PhotoSheet";
@@ -17,25 +17,20 @@ const ICON = {
   home: svg(<><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9.5V19a1 1 0 0 0 1 1h3.2v-5h3.6v5H17a1 1 0 0 0 1-1V9.5" /></>),
   ledger: svg(<><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></>),
   chart: svg(<><path d="M5 19V9.5M12 19V5M19 19v-6.5" /><path d="M3.5 19.5h17" /></>),
-  store: svg(<><path d="M4 10h16l-1.2-5H5.2Z" /><path d="M5.5 10v9h13v-9" /><path d="M10 19v-5h4v5" /></>),
+  // 출퇴근 — 시계에 체크(clock-check). 모든 권한(직원 포함)이 같은 출퇴근 체크 화면으로 갈 수 있다.
+  punch: svg(<><path d="M12 6v6l4 2" /><path d="M22 12a10 10 0 1 0-11 9.95" /><path d="m22 16-5.5 5.5L14 19" /></>),
   plus: svg(<><path d="M12 5v14M5 12h14" /></>),
 };
 
-const isOn = (path: string, href: string) => (href === "/tablehub" ? path === href : path === href || path.startsWith(`${href}/`));
-
-/** 하단 4탭 + 가운데 사진 촬영 버튼. */
+/** 하단 4탭 + 가운데 사진 촬영 버튼. 우측 끝 탭은 출퇴근(GPS·QR 출퇴근 체크 화면 /tablehub/attendance). */
 export function MobileTabBar() {
   const path = usePathname();
-  const th = useTh();
-  // 매장/직원: 직원 명부·급여 권한이 있으면 직원 화면, 없으면 매장 설정으로 보낸다.
-  const staffHref = th.can.staff ? "/tablehub/staff" : "/tablehub/settings";
-  const staffOn = isOn(path, "/tablehub/staff") || (!th.can.staff && isOn(path, "/tablehub/settings"));
   const tabs = [
     { href: "/tablehub", label: "홈", icon: ICON.home, on: path === "/tablehub" },
     { href: "/tablehub/ledger", label: "장부", icon: ICON.ledger, on: isOn(path, "/tablehub/ledger") },
     null,
     { href: "/tablehub/analysis", label: "매출분석", icon: ICON.chart, on: isOn(path, "/tablehub/analysis") },
-    { href: staffHref, label: "매장/직원", icon: ICON.store, on: staffOn },
+    { href: "/tablehub/attendance", label: "출퇴근", icon: ICON.punch, on: isOn(path, "/tablehub/attendance") },
   ] as const;
   return (
     <nav className="th-tabbar" aria-label="주요 메뉴">

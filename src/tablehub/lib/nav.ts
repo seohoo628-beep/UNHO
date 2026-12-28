@@ -39,6 +39,16 @@ export function navAllowed(n: NavItem, role: Role | string | null | undefined, s
 }
 
 /**
+ * 모바일 하단 탭(홈 · 장부 · [사진 촬영] · 매출분석 · 출퇴근)의 활성 판정.
+ * 2026-12-28 대표 지시로 우측 끝 「매장/직원」 탭을 「출퇴근」(/tablehub/attendance)으로 교체했다.
+ * 매장 등록·관리와 직원·급여는 상단 메뉴(≡)의 전체 메뉴 시트(NAV)에서 그대로 연다.
+ * 홈은 정확히 /tablehub일 때만, 나머지는 자기 경로와 그 하위 경로(예: /tablehub/attendance/qr)까지 활성이다.
+ */
+export function mobileTabOn(path: string, href: string): boolean {
+  return href === "/tablehub" ? path === href : path === href || path.startsWith(`${href}/`);
+}
+
+/**
  * 「운호컴퍼니」 운영 플랫폼 홈(/hub)으로 돌아가는 바로가기.
  * 대표(마스터) 계정에만 보여 준다. 매장 대표·매니저·직원·게스트에서는 null이라 화면과 DOM에 /hub 링크가 생기지 않는다.
  */
