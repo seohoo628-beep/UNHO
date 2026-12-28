@@ -119,7 +119,7 @@ export default function HomeView(p: HomeViewProps) {
   const syncAt = shortSync(channel.lastSyncedAt);
   const revenueNote = channel.hasData
     ? `최근 동기화 ${syncAt ?? "—"}`
-    : channel.connectedCount > 0 ? "연동됨 · 첫 동기화 대기" : "채널 API 미연동";
+    : channel.connectedCount > 0 ? "연동됨 · 첫 동기화 대기" : "연동된 채널 없음";
   const won = (n: number) => formatWon(n) ?? "—";
   const topCount = due.top.length;
   const topText = topCount === 0
@@ -186,7 +186,7 @@ export default function HomeView(p: HomeViewProps) {
           {channel.connectedCount === 0 && (
             <div className="uh-notice">
               <b>아직 연동된 판매 채널이 없습니다.</b>
-              <span>스마트스토어·카페24·쿠팡 API를 연결하면 매출과 주문이 여기에 자동으로 쌓입니다.</span>
+              <span>스마트스토어·카페24·쿠팡 API를 연결하거나 운호 ERP 실주문을 동기화하면 매출과 주문이 여기에 자동으로 쌓입니다.</span>
               {isFinance && <Link className="uh-btn sm dark" href="/channel-sales">채널 연동 설정</Link>}
             </div>
           )}
@@ -211,7 +211,7 @@ export default function HomeView(p: HomeViewProps) {
                   <span>
                     {c.todayRevenue != null
                       ? `오늘 ${won(c.todayRevenue)}`
-                      : c.linked ? "오늘 —" : "미연동"}
+                      : c.linked ? "오늘 —" : c.stateLabel}
                   </span>
                 </div>
               </li>
@@ -219,7 +219,7 @@ export default function HomeView(p: HomeViewProps) {
           </ul>
 
           <p className="uh-card-foot">
-            매일 06:50 자동 동기화 · 결제 금액(취소·반품 제외, VAT 포함) · 주문자 정보는 저장하지 않습니다.
+            ERP 연동 = 운호 ERP 실주문 집계 · 매일 06:50 자동 동기화 · 결제 금액(취소·반품 제외, VAT 포함) · 주문자 정보는 저장하지 않습니다.
           </p>
           {isFinance && <Link href="/channel-sales" className="uh-link">채널 매출 연동 자세히 보기 ›</Link>}
         </section>

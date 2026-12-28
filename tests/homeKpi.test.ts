@@ -52,9 +52,95 @@ test("홈 KPI: 연동된 채널이 없거나 데이터가 없으면 숫자를 0�
     configured: { smartstore: false, cafe24: false, coupang: false },
   });
   assert.deepEqual([none.todayRevenue, none.monthRevenue, none.todayOrders, none.hasData, none.connectedCount], [null, null, null, false, 0]);
-  assert.ok(none.channels.every((c) => c.state === "unlinked" && c.monthRevenue === null && c.stateLabel === "미연동"));
+  assert.ok(none.channels.every((c) => c.state === "unlinked" && c.monthRevenue === null && c.linked === false && c.source === "none"));
+  assert.deepEqual(
+    none.channels.map((c) => [c.key, c.stateLabel]),
+    [["smartstore", "미연동"], ["cafe24", "미연동"], ["coupang", "미연동"], ["groupbuy", "기록 전"]],
+  );
   assert.equal(formatWon(none.todayRevenue), null);
   assert.equal(formatWon(0), "0원");
+});
+
+test("홈 KPI: API 키가 없어도 운호 ERP 동기화 실매출이 있으면 'ERP 연동'으로 금액을 보여 준다", () => {
+  // 2026-12-28 실데이터와 같은 모양: 스마트스토어는 API 키 없이 ERP 동기화 행·성공 로그만 있다.
+  const rows: HomeSaleRow[] = [
+    row("smartstore", "2026-12-27", 32000, 1, "2026-12-28T00:25:48Z"),
+    row("smartstore", "2026-12-26", 65000, 2, "2026-12-28T00:25:48Z"),
+    row("cafe24", "2026-12-27", 32850, 1, "2026-12-28T01:35:06Z"),
+    row("cafe24", "2026-12-28", 0, 0, "2026-12-28T01:35:06Z"),
+  ];
+  const logs: HomeSyncLog[] = [
+    { channel: "smartstore", ran_at: "2026-12-28T00:25:48Z", ok: true, message: "운호 ERP 동기화 · 45일치 · 주문 20건" },
+    { channel: "cafe24", ran_at: "2026-12-28T01:35:06Z", ok: true, message: "3일치 · 주문 1건" },
+  ];
+  const s = buildHomeChannelSummary({
+    rows, logs, today: "2026-12-28",
+    configured: { smartstore: false, cafe24: true, coupang: false },
+  });
+  const byKey = Object.fromEntries(s.channels.map((c) => [c.key, c]));
+
+  // 스마트스토어: 키는 없지만 ERP 동기화분 실매출을 그대로 표시한다.
+  assert.equal(byKey.smartstore.linked, true);
+  assert.equal(byKey.smartstore.source, "erp");
+  assert.equal(byKey.smartstore.state, "connected");
+  assert.equal(byKey.smartstore.stateLabel, "ERP 연동");
+  assert.equal(byKey.smartstore.monthRevenue, 97000);
+  assert.equal(byKey.smartstore.monthOrders, 3);
+  assert.equal(byKey.smartstore.todayRevenue, 0);
+  assert.equal(byKey.smartstore.lastMessage, "운호 ERP 동기화 · 45일치 · 주문 20건");
+
+  // 카페24: 직접 API(OAuth) 연동은 '연동됨'.
+  assert.equal(byKey.cafe24.source, "api");
+  assert.equal(byKey.cafe24.stateLabel, "연동됨");
+  assert.equal(byKey.cafe24.monthRevenue, 32850);
+  assert.equal(byKey.cafe24.todayRevenue, 0);
+
+  // 쿠팡은 데이터가 0건이라 미연동, 공구는 기록 전 — 숫자를 지어내지 않는다.
+  assert.equal(byKey.coupang.linked, false);
+  assert.equal(byKey.coupang.stateLabel, "미연동");
+  assert.equal(byKey.coupang.monthRevenue, null);
+  assert.equal(byKey.coupang.todayRevenue, null);
+  assert.equal(byKey.groupbuy.linked, false);
+  assert.equal(byKey.groupbuy.stateLabel, "기록 전");
+  assert.equal(byKey.groupbuy.monthRevenue, null);
+
+  assert.equal(s.connectedCount, 2);
+  assert.equal(s.monthRevenue, 129850);
+  assert.equal(s.todayRevenue, 0);
+});
+
+test("홈 KPI: ERP 동기화 성공 로그만 있고 매출 행이 없는 채널도 연동으로 본다(금액은 null)", () => {
+  const logs: HomeSyncLog[] = [
+    { channel: "smartstore", ran_at: "2026-12-28T00:25:48Z", ok: true, message: "운호 ERP 동기화 · 45일치 · 주문 0건" },
+  ];
+  const s = buildHomeChannelSummary({
+    rows: [], logs, today: "2026-12-28",
+    configured: { smartstore: false, cafe24: false, coupang: false },
+  });
+  const ss = s.channels.find((c) => c.key === "smartstore")!;
+  assert.equal(ss.linked, true);
+  assert.equal(ss.source, "erp");
+  assert.equal(ss.state, "connected");
+  assert.equal(ss.stateLabel, "ERP 연동");
+  assert.equal(ss.monthRevenue, null);
+  assert.equal(ss.todayRevenue, null);
+  assert.equal(s.connectedCount, 1);
+});
+
+test("홈 KPI: 매출 행이 있어도 마지막 실행이 실패면 '동기화 오류'가 우선한다", () => {
+  const rows: HomeSaleRow[] = [row("cafe24", "2026-12-27", 32850, 1)];
+  const logs: HomeSyncLog[] = [
+    { channel: "cafe24", ran_at: "2026-12-27T21:50:50Z", ok: false, message: "카페24 주문 조회 실패 (400)" },
+    { channel: "cafe24", ran_at: "2026-12-26T21:50:00Z", ok: true, message: "3일치 · 주문 1건" },
+  ];
+  const s = buildHomeChannelSummary({
+    rows, logs, today: "2026-12-28",
+    configured: { smartstore: false, cafe24: true, coupang: false },
+  });
+  const c24 = s.channels.find((c) => c.key === "cafe24")!;
+  assert.equal(c24.state, "error");
+  assert.equal(c24.stateLabel, "동기화 오류");
+  assert.equal(c24.monthRevenue, 32850);
 });
 
 test("홈 KPI: 채널은 연동됐지만 마지막 실행이 실패하면 '동기화 오류'로 표시한다", () => {
