@@ -44,9 +44,9 @@ test("쿠팡 OPEN API: 전용 프록시 env → 스마트스토어 → 문자용
   assert.ok(proxyFetch.includes('COUPANG_PROXY_ENV = ["COUPANG_PROXY_URL", ...NAVER_COMMERCE_PROXY_ENV]'));
 });
 
-test("라이트 상단바·하단탭 화면: /hub·/channel-sales·/ceo-todos·/situation·/sales 에서 topbar-home·tabbar-home 을 쓴다", () => {
-  assert.deepEqual([...LIGHT_CHROME_ROUTES], ["/hub", "/channel-sales", "/ceo-todos", "/situation", "/sales"]);
-  for (const p of ["/hub", "/channel-sales", "/ceo-todos", "/situation", "/sales", "/sales/sub"]) {
+test("라이트 상단바·하단탭 화면: /hub·/channel-sales·/ceo-todos·/situation·/sales·/approvals 에서 topbar-home·tabbar-home 을 쓴다", () => {
+  assert.deepEqual([...LIGHT_CHROME_ROUTES], ["/hub", "/channel-sales", "/ceo-todos", "/situation", "/sales", "/approvals"]);
+  for (const p of ["/hub", "/channel-sales", "/ceo-todos", "/situation", "/sales", "/approvals", "/sales/sub"]) {
     assert.equal(isLightChromeRoute(p), true, p);
   }
   assert.equal(isLightChromeRoute("/hubs"), false);

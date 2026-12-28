@@ -78,7 +78,7 @@
 .uh-link:hover { text-decoration: underline; }
 
 /* ── KPI 카드 ── */
-.uh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.uh-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .uh-kpi { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px; min-width: 0; transition: border-color 0.15s ease; }
 a.uh-kpi:hover { border-color: #cdbfae; }
 .uh-kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }

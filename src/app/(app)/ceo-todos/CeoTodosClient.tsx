@@ -1,16 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { CEO_TODOS, PRI_ORDER, PRI_TONE, CATS, NO_CAT, type CeoTodo, type Pri } from "./data";
 import { uploadAttachment } from "@/lib/uploadAttachment";
 import { upsertCeoTodo, toggleCeoTodo, deleteCeoTodo, importCeoTodos, testSendCeoDigest, reorderCeoTodos, setCeoPinned, setCeoChecklist, proposeCeoReorg, applyCeoReorg, moveCeoTodoToReminder, moveCeoChecklistItemToReminder, type ReorgGroup } from "./actions";
 import RevisionHistoryModal from "@/components/RevisionHistoryModal";
 import FolderHistoryButton from "@/components/FolderHistoryButton";
-import { ChecklistEditor, CardChecklist, ChecklistExpandAllButtons, type ChecklistItem } from "@/components/Checklist";
+import { ChecklistEditor, CardChecklist, type ChecklistItem } from "@/components/Checklist";
 import { setChecklistDnd, type ChecklistDnd } from "@/lib/dndChecklist";
 import { TAG_BRANDS } from "@/lib/brands";
 
 const DATA_KEY = "ceo-todos-v1";
+
+// 마감 배지 계산 — 콤팩트 카드에는 짧은 배지 1개만, 상세 시트에는 날짜까지 보여 준다.
+function dueInfoOf(dueDate?: string): { tone: "owner" | "warn" | ""; label: string; days: number } | null {
+  if (!dueDate) return null;
+  const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+  const t0 = new Date(todayStr + "T00:00:00+09:00").getTime();
+  const d = Math.round((new Date(dueDate + "T00:00:00+09:00").getTime() - t0) / 86400000);
+  if (!Number.isFinite(d)) return null;
+  const tone: "owner" | "warn" | "" = d < 0 ? "owner" : d <= 3 ? "warn" : "";
+  const label = d < 0 ? `${-d}일 지남` : d === 0 ? "오늘 마감" : `D-${d}`;
+  return { tone, label, days: d };
+}
 
 const SYNC_SQL = `create table if not exists public.ceo_todos (
   id text primary key, no int, cat text, text text not null,
@@ -42,6 +54,8 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
   const [filterVal, setFilterVal] = useState<string>("전체");
   const [showDone, setShowDone] = useState(false);
   const [modal, setModal] = useState<CeoTodo | "new" | null>(null);
+  // 카드를 탭하면 열리는 상세 모달/시트 — 체크리스트·링킬·수정·삭제·모든 메뉴 기능이 여기 있다.
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [histTodo, setHistTodo] = useState<CeoTodo | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [reorg, setReorg] = useState<ReorgGroup[] | null>(null);
@@ -282,6 +296,7 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
   // 진행 중(미완료)만 우선순위/분류 그룹에 표시, 완료분은 별도 섹션으로.
   const filtered = matched.filter((i) => !i.done);
   const doneItems = matched.filter((i) => i.done);
+  const detail = detailId ? items.find((i) => i.id === detailId) ?? null : null;
 
   const total = items.length;
   const done = items.filter((i) => i.done).length;
@@ -351,44 +366,6 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
     applyOrder(arr);
   };
 
-  // 최신 items를 참조(포인터 드래그 종료 시 저장용)
-  const itemsRef = useRef(items);
-  useEffect(() => { itemsRef.current = items; }, [items]);
-
-  // 모바일 손가락 드래그(pointer). 핸들에서 시작, 이동 중 겹치는 같은 그룹 행과 실시간 교체.
-  const touchDragId = useRef<string | null>(null);
-  const onHandlePointerDown = (e: React.PointerEvent, id: string) => {
-    if (e.pointerType === "mouse") return; // PC는 HTML5 드래그 사용
-    touchDragId.current = id;
-    setDragId(id);
-    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
-  };
-  const onHandlePointerMove = (e: React.PointerEvent) => {
-    const src = touchDragId.current;
-    if (!src) return;
-    e.preventDefault();
-    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-    const rowEl = el?.closest("[data-todo-id]") as HTMLElement | null;
-    const overId = rowEl?.getAttribute("data-todo-id");
-    if (!overId || overId === src) return;
-    setItems((prev) => {
-      const arr = [...prev];
-      const from = arr.findIndex((x) => x.id === src);
-      const to = arr.findIndex((x) => x.id === overId);
-      if (from < 0 || to < 0 || dimOf(arr[from]) !== dimOf(arr[to])) return prev;
-      const [m] = arr.splice(from, 1);
-      const at = arr.findIndex((x) => x.id === overId);
-      arr.splice(at, 0, m);
-      return arr;
-    });
-  };
-  const onHandlePointerUp = () => {
-    if (!touchDragId.current) return;
-    touchDragId.current = null;
-    setDragId(null);
-    applyOrder([...itemsRef.current]);
-  };
-
   // 상단 고정 토글.
   const togglePin = (id: string) => {
     const cur = items.find((i) => i.id === id);
@@ -423,7 +400,6 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <button className="btn" onClick={runReorg} disabled={pending || reorgBusy || !dbReady} title="AI가 분류별·의미별로 상위 업무+체크리스트로 재구성(미리보기 후 확정)">{reorgBusy && !reorg ? "정리 중…" : "🧹 자동 정리"}</button>
-          <ChecklistExpandAllButtons />
           {dbReady && <FolderHistoryButton entity="ceo_todos" label="CEO 투두" />}
           <button className="btn" onClick={testSend} disabled={pending || !dbReady} title="당장실행 항목을 지금 seohoo628 지메일로 발송">📧 지금 테스트 발송</button>
           <button className="btn" onClick={() => setModal("new")} style={{ background: "var(--accent)", color: "var(--accent-ink)", borderColor: "var(--accent)" }}>+ 추가</button>
@@ -534,70 +510,46 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
               <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· {rows.length}건</span>
             </button>
             {!isCol && (
-            <div className="todo-cards dense" style={{ padding: 10 }}>
-              {rows.map((i, idx) => (
-                <div
-                  key={i.id}
-                  data-todo-id={i.id}
-                  draggable
-                  onDragStart={() => { setDragId(i.id); setChecklistDnd({ kind: "parent", parentId: i.id }); }}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => onDropRow(i.id)}
-                  onDragEnd={() => { setDragId(null); setChecklistDnd(null); }}
-                  className="card"
-                  style={{ display: "flex", flexDirection: "column", gap: 6, padding: "11px 13px", marginBottom: 8, opacity: dragId === i.id ? 0.4 : i.done ? 0.5 : 1, ...(i.pinned ? { borderLeft: "3px solid var(--accent)", background: "var(--accent-bg)" } : {}) }}
-                >
-                  <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                    <input type="checkbox" checked={!!i.done} onChange={() => toggle(i.id)} style={{ marginTop: 3, flexShrink: 0, width: 18, height: 18, cursor: "pointer" }} />
-                    <div style={{ flex: 1, minWidth: 0, cursor: "pointer" }} onClick={() => setModal(i)} title="눌러서 수정">
-                      <div style={{ fontSize: 14, lineHeight: 1.55, textDecoration: i.done ? "line-through" : "none", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{i.text}</div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-                        {i.brand && <span className="badge accent" style={{ fontSize: 11 }}>{i.brand}</span>}
-                        {i.cat && <span className="badge" style={{ fontSize: 11 }}>{i.cat}</span>}
-                        {groupBy === "cat" && <span className={`badge ${PRI_TONE[i.pri] !== "muted" ? PRI_TONE[i.pri] : ""}`} style={{ fontSize: 11 }}>{i.pri}</span>}
-                        {i.no != null && <span className="muted" style={{ fontSize: 11 }}>No.{i.no}</span>}
-                        {i.checklist && i.checklist.length > 0 && <span className="muted" style={{ fontSize: 11 }}>· {i.checklist.length}개 하위항목</span>}
-                        {i.dueDate && (() => {
-                          const t0 = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" }) + "T00:00:00+09:00").getTime();
-                          const d = Math.round((new Date(i.dueDate + "T00:00:00+09:00").getTime() - t0) / 86400000);
-                          const tone = d < 0 ? "owner" : d <= 3 ? "warn" : "";
-                          const label = d < 0 ? `마감 ${-d}일 지남` : d === 0 ? "오늘 마감" : `D-${d}`;
-                          return <span className={`badge ${tone}`} style={{ fontSize: 11 }}>📅 {label}</span>;
-                        })()}
-                        {i.link && <a href={i.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="badge accent" style={{ fontSize: 11, textDecoration: "none" }}>🔗 링크</a>}
-                        {(i.files && i.files.length ? i.files : i.fileUrl ? [{ url: i.fileUrl, name: i.fileName ?? "파일" }] : []).map((f, fi, arr) => (
-                          <a key={fi} href={f.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="badge accent" style={{ fontSize: 11, textDecoration: "none" }} title={f.name}>📎 {arr.length > 1 ? fi + 1 : "파일"}</a>
-                        ))}
-                      </div>
-                      <div onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
-                        <CardChecklist items={i.checklist ?? []} onSave={(next) => saveCeoChecklist(i.id, next)} onPromote={(item) => promoteChecklistItem(i, item)} parentId={i.id} onExternalDrop={(d) => handleChecklistDrop(i.id, d)} moveTargets={items.filter((x) => x.id !== i.id).map((x) => ({ id: x.id, label: x.text }))} onMoveTo={(item, targetId) => handleChecklistDrop(targetId, { kind: "item", parentId: i.id, itemId: item.id })} onBulkMoveTo={(its, targetId) => bulkMoveCeoItems(i.id, targetId, its)} brands={BRANDS} crossFolder={{ label: "리마인드", onMove: (item) => ceoItemToReminder(i.id, item), onBulkMove: (its) => bulkCeoItemsToReminder(i.id, its) }} busy={pending} />
-                      </div>
+            <div className="ceo-cards">
+              {rows.map((i) => {
+                const due = dueInfoOf(i.dueDate);
+                const badgeText = due ? due.label : i.cat || i.brand || "";
+                const badgeTone = due ? due.tone : "";
+                return (
+                  <div
+                    key={i.id}
+                    data-todo-id={i.id}
+                    data-ceo-card={i.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${i.text} 상세 열기`}
+                    draggable
+                    onDragStart={() => { setDragId(i.id); setChecklistDnd({ kind: "parent", parentId: i.id }); }}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => onDropRow(i.id)}
+                    onDragEnd={() => { setDragId(null); setChecklistDnd(null); }}
+                    onClick={() => setDetailId(i.id)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetailId(i.id); } }}
+                    className="card ceo-card"
+                    style={{ opacity: dragId === i.id ? 0.4 : i.done ? 0.55 : 1, ...(i.pinned ? { borderColor: "var(--accent)", background: "var(--accent-bg)" } : {}) }}
+                  >
+                    <div className="ceo-card-top">
+                      <input
+                        type="checkbox"
+                        checked={!!i.done}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggle(i.id)}
+                        aria-label={`${i.text} 완료`}
+                      />
+                      {i.pinned && <span className="ceo-card-pin" title="상단 고정">📌</span>}
+                    </div>
+                    <div className={`ceo-card-title${i.done ? " done" : ""}`}>{i.text}</div>
+                    <div className="ceo-card-foot">
+                      {badgeText && <span className={`badge ${badgeTone}`}>{badgeText}</span>}
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <span
-                      title="드래그해서 순서 이동"
-                      onPointerDown={(e) => onHandlePointerDown(e, i.id)}
-                      onPointerMove={onHandlePointerMove}
-                      onPointerUp={onHandlePointerUp}
-                      style={{ cursor: "grab", color: "var(--ink-2)", fontSize: 16, marginRight: "auto", userSelect: "none", touchAction: "none", padding: "0 4px" }}
-                    >⠿</span>
-                    <button className="btn" onClick={() => setModal(i)} title="수정" style={{ padding: "3px 9px", fontSize: 12 }}>수정</button>
-                    <details className="card-more">
-                      <summary className="btn" title="더 보기(고정·순서·리마인드·기록·삭제)" aria-label="더 보기">⋯</summary>
-                      <div className="card-more-row">
-                        <button className="btn" onClick={() => togglePin(i.id)} title={i.pinned ? "고정 해제" : "상단 고정"} style={{ padding: "3px 8px", fontSize: 13, ...(i.pinned ? { background: "var(--accent)", color: "var(--accent-ink)", borderColor: "var(--accent)" } : {}) }}>📌</button>
-                        <button className="btn" onClick={() => moveTop(i.id)} disabled={idx === 0 || pending} title="맨 위로" style={{ padding: "3px 8px", fontSize: 12 }}>⤒</button>
-                        <button className="btn" onClick={() => move(i.id, "up")} disabled={idx === 0 || pending} title="위로" style={{ padding: "3px 8px", fontSize: 12 }}>↑</button>
-                        <button className="btn" onClick={() => move(i.id, "down")} disabled={idx === rows.length - 1 || pending} title="아래로" style={{ padding: "3px 8px", fontSize: 12 }}>↓</button>
-                        <button className="btn" onClick={() => moveToReminder(i.id)} title="리마인드 폴더로 이동" style={{ padding: "3px 8px", fontSize: 12 }}>🔔</button>
-                        <button className="btn" onClick={() => setHistTodo(i)} title="버전 기록·복원" style={{ padding: "3px 8px", fontSize: 12 }}>🕘</button>
-                        <button className="btn" onClick={() => { if (confirm("삭제할까요?")) remove(i.id); }} title="삭제" style={{ padding: "3px 8px", fontSize: 12, color: "var(--owner)" }}>✕</button>
-                      </div>
-                    </details>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             )}
           </div>
@@ -641,6 +593,61 @@ function TodoBoard({ dbReady, initial }: { dbReady: boolean; initial: CeoTodo[] 
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* 카드 탭 → 상세 모달/시트: 체크리스트·링크·수정·삭제·모든 메뉴 기능을 그대로 유지 */}
+      {detail && (
+        <div className="ceo-sheet-backdrop" onClick={() => setDetailId(null)}>
+          <div className="card ceo-sheet" role="dialog" aria-modal="true" aria-label="CEO 투두 상세" onClick={(e) => e.stopPropagation()}>
+            <div className="ceo-sheet-head">
+              <input type="checkbox" checked={!!detail.done} onChange={() => toggle(detail.id)} aria-label="완료 여부" />
+              <div className="ceo-sheet-title" style={{ textDecoration: detail.done ? "line-through" : "none" }}>{detail.text}</div>
+              <button type="button" className="btn sm" onClick={() => setDetailId(null)}>닫기</button>
+            </div>
+            <div className="ceo-sheet-badges">
+              {detail.brand && <span className="badge accent" style={{ fontSize: 11 }}>{detail.brand}</span>}
+              {detail.cat && <span className="badge" style={{ fontSize: 11 }}>{detail.cat}</span>}
+              <span className={`badge ${PRI_TONE[detail.pri] !== "muted" ? PRI_TONE[detail.pri] : ""}`} style={{ fontSize: 11 }}>{detail.pri}</span>
+              {detail.no != null && <span className="muted" style={{ fontSize: 11 }}>No.{detail.no}</span>}
+              {detail.dueDate && (() => {
+                const di = dueInfoOf(detail.dueDate);
+                if (!di) return null;
+                return <span className={`badge ${di.tone}`} style={{ fontSize: 11 }}>📅 {detail.dueDate.slice(5)} · {di.label}</span>;
+              })()}
+              {detail.checklist && detail.checklist.length > 0 && <span className="muted" style={{ fontSize: 11 }}>하위항목 {detail.checklist.length}개</span>}
+              {detail.link && <a href={detail.link} target="_blank" rel="noreferrer" className="badge accent" style={{ fontSize: 11, textDecoration: "none" }}>🔗 링크</a>}
+              {(detail.files && detail.files.length ? detail.files : detail.fileUrl ? [{ url: detail.fileUrl, name: detail.fileName ?? "파일" }] : []).map((f, fi, arr) => (
+                <a key={fi} href={f.url} target="_blank" rel="noreferrer" className="badge accent" style={{ fontSize: 11, textDecoration: "none" }} title={f.name}>📎 {arr.length > 1 ? fi + 1 : (f.name || "파일")}</a>
+              ))}
+            </div>
+            <div className="ceo-sheet-actions">
+              <button type="button" className="btn primary" onClick={() => { setModal(detail); setDetailId(null); }} style={{ padding: "4px 10px", fontSize: 12 }}>수정</button>
+              <button type="button" className="btn" onClick={() => togglePin(detail.id)} title={detail.pinned ? "고정 해제" : "상단 고정"} style={{ padding: "4px 9px", fontSize: 12, ...(detail.pinned ? { background: "var(--accent)", color: "var(--accent-ink)", borderColor: "var(--accent)" } : {}) }}>📌 {detail.pinned ? "고정 해제" : "고정"}</button>
+              <button type="button" className="btn" onClick={() => moveTop(detail.id)} disabled={pending} title="맨 위로" style={{ padding: "4px 9px", fontSize: 12 }}>⤒ 맨 위</button>
+              <button type="button" className="btn" onClick={() => move(detail.id, "up")} disabled={pending} title="위로" style={{ padding: "4px 9px", fontSize: 12 }}>↑ 위로</button>
+              <button type="button" className="btn" onClick={() => move(detail.id, "down")} disabled={pending} title="아래로" style={{ padding: "4px 9px", fontSize: 12 }}>↓ 아래로</button>
+              <button type="button" className="btn" onClick={() => moveToReminder(detail.id)} title="리마인드 폴더로 이동" style={{ padding: "4px 9px", fontSize: 12 }}>🔔 리마인드로</button>
+              <button type="button" className="btn" onClick={() => setHistTodo(detail)} title="버전 기록·복원" style={{ padding: "4px 9px", fontSize: 12 }}>🕘 기록</button>
+              <button type="button" className="btn" onClick={() => { if (confirm("삭제할까요?")) { remove(detail.id); setDetailId(null); } }} title="삭제" style={{ padding: "4px 9px", fontSize: 12, color: "var(--owner)" }}>✕ 삭제</button>
+            </div>
+            <div className="ceo-sheet-ck">
+              <CardChecklist
+                defaultOpen
+                items={detail.checklist ?? []}
+                onSave={(next) => saveCeoChecklist(detail.id, next)}
+                onPromote={(item) => promoteChecklistItem(detail, item)}
+                parentId={detail.id}
+                onExternalDrop={(d) => handleChecklistDrop(detail.id, d)}
+                moveTargets={items.filter((x) => x.id !== detail.id).map((x) => ({ id: x.id, label: x.text }))}
+                onMoveTo={(item, targetId) => handleChecklistDrop(targetId, { kind: "item", parentId: detail.id, itemId: item.id })}
+                onBulkMoveTo={(its, targetId) => bulkMoveCeoItems(detail.id, targetId, its)}
+                brands={BRANDS}
+                crossFolder={{ label: "리마인드", onMove: (item) => ceoItemToReminder(detail.id, item), onBulkMove: (its) => bulkCeoItemsToReminder(detail.id, its) }}
+                busy={pending}
+              />
+            </div>
+          </div>
         </div>
       )}
 

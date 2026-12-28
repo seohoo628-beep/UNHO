@@ -143,7 +143,7 @@ export function ChecklistEditor({ value, onChange, onPromote }: { value: Checkli
 // 카드 인라인용: "☑ 체크리스트 N/M" 칩 + 펼치면 항목 체크·추가·삭제(즉시 저장).
 // onPromote가 있으면 각 항목을 "⤴ 상위로" 버튼/드래그로 상위 업무로 올릴 수 있다.
 // parentId+onExternalDrop이 있으면 다른 상위의 체크리스트 항목/상위 자체를 이 체크리스트로 끌어와 넣을 수 있다.
-export function CardChecklist({ items, onSave, busy, onPromote, parentId, onExternalDrop, moveTargets, onMoveTo, onBulkMoveTo, brands, crossFolder }: { items: ChecklistItem[]; onSave: (v: ChecklistItem[]) => void; busy?: boolean; onPromote?: (item: ChecklistItem) => void; parentId?: string; onExternalDrop?: (d: ChecklistDnd) => void; moveTargets?: { id: string; label: string }[]; onMoveTo?: (item: ChecklistItem, targetId: string) => void; onBulkMoveTo?: (items: ChecklistItem[], targetId: string) => void; brands?: string[]; crossFolder?: { label: string; onMove: (item: ChecklistItem) => void; onBulkMove?: (items: ChecklistItem[]) => void } }) {
+export function CardChecklist({ items, onSave, busy, onPromote, parentId, onExternalDrop, moveTargets, onMoveTo, onBulkMoveTo, brands, crossFolder, defaultOpen = false }: { items: ChecklistItem[]; onSave: (v: ChecklistItem[]) => void; busy?: boolean; onPromote?: (item: ChecklistItem) => void; parentId?: string; onExternalDrop?: (d: ChecklistDnd) => void; moveTargets?: { id: string; label: string }[]; onMoveTo?: (item: ChecklistItem, targetId: string) => void; onBulkMoveTo?: (items: ChecklistItem[], targetId: string) => void; brands?: string[]; crossFolder?: { label: string; onMove: (item: ChecklistItem) => void; onBulkMove?: (items: ChecklistItem[]) => void }; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -167,6 +167,7 @@ export function CardChecklist({ items, onSave, busy, onPromote, parentId, onExte
       if (per === "1") setOpen(true);
       else if (per === "0") setOpen(false);
       else if (localStorage.getItem("checklist-open-default") === "1") setOpen(true);
+      else if (defaultOpen) setOpen(true);
     } catch { /* ignore */ }
     const h = (e: Event) => { const o = !!(e as CustomEvent).detail?.open; setOpen(o); persistOpen(o); };
     window.addEventListener("checklist-toggle-all", h);

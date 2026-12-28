@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireAppUser } from "@/lib/auth";
 import { runMarketerForAllEnabled, runMarketerForBrand } from "@/lib/agents/run";
 import { renderBrandThumb, type ThumbAspect } from "@/lib/media/thumb";
+import { AUTO_CONTENT_PUBLISH_DISABLED, AUTO_CONTENT_DISABLED_MESSAGE } from "@/lib/featureFlags";
 
 type Result = { ok: boolean; error?: string };
 
@@ -27,6 +28,7 @@ export async function approveMarketer(
   aiOutputId: string,
   opts: { thumbUrls?: string[]; complete: boolean; reason?: string }
 ): Promise<Result> {
+  if (AUTO_CONTENT_PUBLISH_DISABLED) return { ok: false, error: AUTO_CONTENT_DISABLED_MESSAGE };
   const user = await requireAppUser();
   if (user.role !== "owner") return { ok: false, error: "승인은 대표만 할 수 있습니다." };
   const supabase = createSupabaseServerClient();
@@ -86,6 +88,7 @@ export async function approveAllMarketer(
   aspect: ThumbAspect = "square_hd",
   concept?: string
 ): Promise<{ ok: boolean; approved?: number; thumbFailed?: number; error?: string }> {
+  if (AUTO_CONTENT_PUBLISH_DISABLED) return { ok: false, error: AUTO_CONTENT_DISABLED_MESSAGE };
   const user = await requireAppUser();
   if (user.role !== "owner") return { ok: false, error: "승인은 대표만 할 수 있습니다." };
   const supabase = createSupabaseServerClient();
@@ -133,6 +136,7 @@ export async function runMarketerForBrandNow(
   brandId: string,
   promo?: string
 ): Promise<{ ok: boolean; error?: string; status?: string; brand?: string }> {
+  if (AUTO_CONTENT_PUBLISH_DISABLED) return { ok: false, error: AUTO_CONTENT_DISABLED_MESSAGE };
   const user = await requireAppUser();
   if (user.role !== "owner") return { ok: false, error: "대표만 실행할 수 있습니다." };
   if (!brandId) return { ok: false, error: "브랜드를 선택하세요." };
@@ -154,6 +158,7 @@ export async function runAllMarketerNow(): Promise<{
   errored?: number;
   brands?: number;
 }> {
+  if (AUTO_CONTENT_PUBLISH_DISABLED) return { ok: false, error: AUTO_CONTENT_DISABLED_MESSAGE };
   const user = await requireAppUser();
   if (user.role !== "owner") return { ok: false, error: "대표만 실행할 수 있습니다." };
   try {

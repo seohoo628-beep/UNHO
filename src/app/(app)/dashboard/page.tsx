@@ -25,19 +25,12 @@ export default async function DashboardPage() {
   const weekStart = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
 
   const [
-    { count: pending },
     { count: blocked },
     { data: tasks },
     { data: recent },
     { data: perf },
     { data: leadsDue },
   ] = await Promise.all([
-      supabase
-        .from("ai_outputs")
-        .select("id", { count: "exact", head: true })
-        .eq("agent_type", "marketer")
-        .in("compliance_status", ["pass", "fail"])
-        .eq("approval_status", "pending"),
       supabase
         .from("ai_outputs")
         .select("id", { count: "exact", head: true })
@@ -136,20 +129,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* 최상단: 대표 승인 대기 */}
-      <Link href="/approvals">
-        <div className="card" style={{ borderColor: (pending ?? 0) > 0 ? "var(--owner)" : undefined }}>
-          <div className="stat alert">
-            <div className="lbl">대표 승인 대기</div>
-            <div className="n">{pending ?? 0}</div>
-            <div className="decide">
-              {(pending ?? 0) > 0
-                ? "승인 큐에서 승인 또는 반려를 지금 결정한다."
-                : "지금 승인을 기다리는 산출물이 없다."}
-            </div>
-          </div>
-        </div>
-      </Link>
+      {/* '대표 승인 대기'(/approvals)는 2026-12-28 대표 지시로 자동기획 승인 기능과 함께 뺀다. */}
 
       {/* 완성 콘텐츠(썸네일) — 집행 완료 시 여기로 모인다 */}
       <div className="section-title" style={{ marginTop: 18 }}>완성 콘텐츠 · 썸네일 ({totalThumbs})</div>

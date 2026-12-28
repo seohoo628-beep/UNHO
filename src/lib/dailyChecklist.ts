@@ -57,7 +57,7 @@ export const CEO_CHECKLIST: DailyGroup[] = [
     items: [
       { key: "ceo_todos", label: "CEO 투두 정리", href: "/ceo-todos" },
       { key: "ceo_reminders", label: "리마인드 점검", href: "/reminders" },
-      { key: "ceo_approvals", label: "승인 대기 처리", href: "/approvals" },
+      // '승인 대기 처리'(/approvals)는 2026-12-28 대표 지시로 자동기획 승인 기능과 함께 뺐다.
       { key: "ceo_due", label: "마감 임박·지연 업무 확인", href: "/todos" },
     ],
   },
