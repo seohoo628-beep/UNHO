@@ -47,6 +47,26 @@ async function accessToken(k: Record<string, string>): Promise<string> {
   return String(j.access_token);
 }
 
+/**
+ * 카페24 Admin API 원본 주문 목록 — 운호 ERP 주문 적재 전용(품목·수령인·주문자 embed 포함).
+ * 채널 매출 집계(fetch)와 같은 토큰·같은 주문 필터(마켓 연동 주문 제외는 호출부에서)를 쓴다.
+ * 수령인·연락처·주소가 들어 있으므로 응답은 인증된 호출자에게만 내려보낸다.
+ */
+export async function fetchCafe24OrdersRaw(from: string, to: string): Promise<Record<string, any>[]> {
+  const k = await readKeys("cafe24");
+  if (!k) throw new Error("카페24 키 미설정");
+  const tk = await accessToken(k);
+  const out: Record<string, any>[] = [];
+  for (let offset = 0; offset <= 8000; offset += 100) {
+    const qs = new URLSearchParams({ start_date: from, end_date: to, date_type: "pay_date", limit: "100", offset: String(offset), embed: "items,receivers,buyer" });
+    const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/admin/orders?${qs}`, { headers: { Authorization: `Bearer ${tk}`, "content-type": "application/json", "X-Cafe24-Api-Version": CAFE24_API_VERSION }, cache: "no-store" }), "카페24 주문 조회");
+    const orders = (j.orders ?? []) as Record<string, any>[];
+    out.push(...orders);
+    if (orders.length < 100) break;
+  }
+  return out;
+}
+
 export const cafe24: Fetcher = {
   configured: async () => !!(await readKeys("cafe24")) && !!(await getSetting("cafe24_refresh_token")),
   async fetch(from, to) {
