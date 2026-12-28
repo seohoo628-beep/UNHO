@@ -7,11 +7,32 @@ import { CHANNEL_KEYS, readKey, readKeys } from "./config";
  * 인증은 OAuth: 대표가 /api/cafe24/start 에서 한 번 승인하면 refresh token 을 app_settings 에 두고,
  * access token(약 2시간)이 끝나면 자동으로 다시 받는다. refresh token 은 쓸 때마다 새 값으로 바뀌므로 매번 저장한다.
  */
-export const CAFE24_API_VERSION = "2026-06-01";
+export const CAFE24_API_VERSION = "2026-12-01";
 export const CAFE24_SCOPE = "mall.read_order";
 const MARKET_PLACES = new Set(["shopn", "coupang"]);
 const base = (mall: string) => `https://${mall}.cafe24api.com/api/v2`;
 const basic = (id: string, secret: string) => "Basic " + Buffer.from(`${id}:${secret}`).toString("base64");
+
+/**
+ * 카페24 Admin API GET. X-Cafe24-Api-Version 을 붙여 호출하되, 카페24가 그 버전을 더 이상 받지 않으면
+ * (400 "... version you requested is not available") 헤더 없이 한 번 더 부른다 — 헤더가 없으면 개발자센터에
+ * 설정된 앱 기본 버전으로 동작한다. 2026-12-28 실측: 2026-06-01 이 거부되고 앱 기본값이 2026-12-01 이었다.
+ */
+export async function cafe24AdminGet(url: string, token: string, what: string): Promise<any> {
+  const baseHeaders = { Authorization: `Bearer ${token}`, "content-type": "application/json" };
+  const res = await fetch(url, { headers: { ...baseHeaders, "X-Cafe24-Api-Version": CAFE24_API_VERSION }, cache: "no-store" });
+  const text = await res.text();
+  if (!res.ok && res.status === 400 && /version.*not available/i.test(text)) {
+    const retry = await fetch(url, { headers: baseHeaders, cache: "no-store" });
+    return okJson(retry, what);
+  }
+  if (!res.ok) throw new Error(`${what} 실패 (${res.status}) ${text.slice(0, 300)}`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${what}: JSON이 아닌 응답 ${text.slice(0, 120)}`);
+  }
+}
 
 async function saveTokens(j: Record<string, unknown>) {
   if (!j.access_token || !j.refresh_token) throw new Error("카페24 토큰 응답에 access_token·refresh_token 이 없습니다.");
@@ -59,7 +80,7 @@ export async function fetchCafe24OrdersRaw(from: string, to: string): Promise<Re
   const out: Record<string, any>[] = [];
   for (let offset = 0; offset <= 8000; offset += 100) {
     const qs = new URLSearchParams({ start_date: from, end_date: to, date_type: "pay_date", limit: "100", offset: String(offset), embed: "items,receivers,buyer" });
-    const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/admin/orders?${qs}`, { headers: { Authorization: `Bearer ${tk}`, "content-type": "application/json", "X-Cafe24-Api-Version": CAFE24_API_VERSION }, cache: "no-store" }), "카페24 주문 조회");
+    const j = await cafe24AdminGet(`${base(k.cafe24_mall_id)}/admin/orders?${qs}`, tk, "카페24 주문 조회");
     const orders = (j.orders ?? []) as Record<string, any>[];
     out.push(...orders);
     if (orders.length < 100) break;
@@ -76,7 +97,7 @@ export const cafe24: Fetcher = {
     const lines: OrderLine[] = [];
     for (let offset = 0; offset <= 8000; offset += 100) {
       const qs = new URLSearchParams({ start_date: from, end_date: to, date_type: "pay_date", limit: "100", offset: String(offset), embed: "items" });
-      const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/admin/orders?${qs}`, { headers: { Authorization: `Bearer ${tk}`, "content-type": "application/json", "X-Cafe24-Api-Version": CAFE24_API_VERSION }, cache: "no-store" }), "카페24 주문 조회");
+      const j = await cafe24AdminGet(`${base(k.cafe24_mall_id)}/admin/orders?${qs}`, tk, "카페24 주문 조회");
       const orders = (j.orders ?? []) as Record<string, any>[];
       for (const o of orders) {
         const when = String(o.payment_date ?? o.order_date ?? "");
