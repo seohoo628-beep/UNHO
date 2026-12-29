@@ -13,7 +13,8 @@ epNN/ep.json 예:
   "end_top": true,                                    # 선택: 엔딩 박스를 화면 위쪽으로(가운데 음식이 보이게)
   "end_bottom": true,                                 # 선택: 엔딩 박스를 화면 아래쪽으로(음식이 위·가운데에 있을 때)
   "end_split": true,                                  # 선택: 엔딩 두 줄은 위, 메시지는 아래로 나눠 가운데 음식을 비움(EP19)
-  "end_split_y": 60                                   # 선택: end_split 위 상자의 y(기본 150). 위쪽 음식이 덜 가리게 끝으로 붙일 때(EP20)
+  "end_split_y": 150,                                 # 선택: end_split 위 상자의 y(기본 150). 상단 UI 때문에 100 아래로는 올리지 않는다(EP20 반려)
+  "end_key_y": 1600                                   # 선택: end_split 아래 메시지 상자의 y(기본 1780). 릴스 하단 UI를 피해 1550~1620으로(EP20 반려)
 }
 결과: 1080x1920 30fps, 자막(컷마다 한 줄), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
 """
@@ -32,7 +33,7 @@ def ass_time(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
-def write_ass(path, caps, end, total, first_instant=False, cut_sync=False, end_top=False, end_bottom=False, end_split=False, end_split_y=150):
+def write_ass(path, caps, end, total, first_instant=False, cut_sync=False, end_top=False, end_bottom=False, end_split=False, end_split_y=150, end_key_y=1780):
     head = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -66,7 +67,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if end_bottom:  # 엔딩 박스를 아래쪽으로: 위·가운데 음식을 가리지 않게(EP19)
         pos_end, pos_key = "{\\an2\\pos(540,1560)}", "{\\an2\\pos(540,1800)}"
     if end_split:  # 위아래로 나눔: 화면 가운데(통닭 속살)를 통째로 비운다(EP19)
-        pos_end, pos_key = f"{{\\an8\\pos(540,{end_split_y})}}", "{\\an2\\pos(540,1780)}"
+        pos_end, pos_key = f"{{\\an8\\pos(540,{end_split_y})}}", f"{{\\an2\\pos(540,{end_key_y})}}"
     efad = "" if cut_sync else "{\\fad(200,0)}"  # cut_sync면 엔딩도 바로 뜬다(마지막 자막과 사이 빈 프레임 없음, EP19)
     lines.append(f"Dialogue: 1,{ass_time(st)},{ass_time(total)},End,,0,0,0,,{efad}{pos_end}{main}")
     if len(end) > 2:
@@ -82,7 +83,7 @@ def main():
     ass = os.path.join(ep, "subs.ass")
     write_ass(ass, cfg["captions"], cfg["end"], total, cfg.get("first_instant", False),
               cfg.get("cut_sync", False), cfg.get("end_top", False), cfg.get("end_bottom", False),
-              cfg.get("end_split", False), cfg.get("end_split_y", 150))
+              cfg.get("end_split", False), cfg.get("end_split_y", 150), cfg.get("end_key_y", 1780))
     inputs = sum([["-i", c] for c in clips], [])
     vf = []
     for i in range(len(clips)):
