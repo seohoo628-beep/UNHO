@@ -15,6 +15,8 @@ const nextConfig = {
       { source: "/gudoro", destination: "/gudoro/index.html" },
       // 최운호 대표 디지털 명함(정적, public/card).
       { source: "/card", destination: "/card/index.html" },
+      // 최운호 대표 공식 프로필(정적, public/ceo) — 검색엔진 색인 대상 공개 페이지.
+      { source: "/ceo", destination: "/ceo/index.html" },
     ];
   },
   // 디지털 명함의 연락처(.vcf)는 파일로 강제 다운로드하지 않고 브라우저·OS 연락처 앱에서 inline으로 바로 열리게 한다.
@@ -33,6 +35,25 @@ const nextConfig = {
       },
       {
         source: "/card/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      // 공식 프로필 페이지도 명함과 같은 엣지 캐시 정책(1일 고정, 7일 백그라운드 재검증).
+      {
+        source: "/ceo",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/ceo/:path*",
         headers: [
           {
             key: "Cache-Control",
