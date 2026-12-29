@@ -309,7 +309,7 @@ test("권한: staff·guest 는 알림톡 설정 조회·변경 불가(매니저 
     assert.ok(hiddenKindsFor(r).includes("alimtalk"), `${r} 에게 alimtalk 설정을 내려보내지 않는다`);
     assert.ok(hiddenKindsFor(r).includes("staff"));
   }
-  assert.deepEqual(hiddenKindsFor("manager"), []);
+  assert.deepEqual(hiddenKindsFor("manager"), ["tx", "fixed", "batch", "template", "vendor", "cashcount", "posmonth", "poshourly"]); // 매니저에게도 장부 기록은 내려가지 않는다(2026-12-29  장부 대표 권한 전용)
   assert.deepEqual(hiddenKindsFor("owner"), []);
 
   // 테넌트 규칙(tenant.ts): 직원은 알림톡 설정을 쓰지 못하고, 부트스트랩 목록에서도 빠진다
@@ -330,6 +330,9 @@ test("권한: staff·guest 는 알림톡 설정 조회·변경 불가(매니저 
   assert.ok(actions.includes('if (kind === "alimtalk" && !can.staff) throw new Error(NEED_MSG.staff);'));
   assert.ok(actions.includes("export async function thAlimtalkDryRun"));
   assert.ok(actions.includes("requireLive(\"staff\")"));
+  // 알림톡 dry-run 미리보기는 어제 매출(장부)을 읽으므로 대표 권한만(2026-12-29)
+  const dry = actions.slice(actions.indexOf("export async function thAlimtalkDryRun"), actions.indexOf("// ── 예약 접수 문자"));
+  assert.ok(dry.includes("requireLive(\"ledger\")"));
   assert.ok(actions.includes("dryRunForced: true"), "dry-run 미리보기는 강제 dry-run 이라 절대 외부로 보내지 않는다");
 
   const panel = src("../src/tablehub/components/AlimtalkPanel.tsx");

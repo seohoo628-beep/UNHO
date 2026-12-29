@@ -166,6 +166,13 @@ function AlimtalkClient() {
         </div>
       </div>
 
+      {/* 미리보기에는 어제 매출·남은 돈(장부)이 들어가므로 대표 권한만 보여 준다(2026-12-29 장부 대표 권한 전용). */}
+      {!th.can.ledger ? (
+        <div className="th-card">
+          <h2>카톡 알림톡 미리보기</h2>
+          <p className="th-muted" style={{ marginTop: 8 }}>매출·남은 돈이 들어가는 알림톡 미리보기와 발송 페이로드는 대표 권한만 볼 수 있습니다.</p>
+        </div>
+      ) : (
       <div className="th-card">
         <div className="th-cardhead">
           <div>
@@ -201,6 +208,7 @@ function AlimtalkClient() {
           </div>
         )}
       </div>
+      )}
 
       <div className="th-card">
         <h2>발송·심사 안내</h2>

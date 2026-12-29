@@ -165,12 +165,12 @@ import { canOf } from "../src/tablehub/lib/types";
 import { coordsFromMapUrl, distanceM as distM } from "../src/tablehub/lib/distance";
 import { checkPassword, hashPassword, makeSession, memberIdOf, readSession } from "../src/tablehub/server/authCore";
 
-test("권한: 직원은 직원관리·설정 불가, 매니저는 직원관리까지, 대표는 설정까지, 승인은 마스터만", () => {
-  assert.deepEqual(canOf("staff"), { staff: false, settings: false, members: false });
-  assert.deepEqual(canOf("manager"), { staff: true, settings: false, members: false });
-  assert.deepEqual(canOf("owner"), { staff: true, settings: true, members: false });
-  assert.deepEqual(canOf("master"), { staff: true, settings: true, members: true });
-  assert.deepEqual(canOf("guest"), { staff: false, settings: false, members: false });
+test("권한: 직원은 직원관리·설정 불가, 매니저는 직원관리까지, 대표는 설정·장부까지, 승인은 마스터만", () => {
+  assert.deepEqual(canOf("staff"), { staff: false, settings: false, members: false, ledger: false });
+  assert.deepEqual(canOf("manager"), { staff: true, settings: false, members: false, ledger: false });
+  assert.deepEqual(canOf("owner"), { staff: true, settings: true, members: false, ledger: true });
+  assert.deepEqual(canOf("master"), { staff: true, settings: true, members: true, ledger: true });
+  assert.deepEqual(canOf("guest"), { staff: false, settings: false, members: false, ledger: false });
 });
 
 test("비밀번호: 해시는 원문을 담지 않고 맞는 비밀번호만 통과", () => {

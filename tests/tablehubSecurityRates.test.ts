@@ -8,16 +8,16 @@ import { calcTaxAndInsurance, taxTypeLabel, withholdingLabel, withholdingRateFor
 import { canDeleteRecord, isChanged, stableStringify, summarizeRecord, toAuditRow, TX_DELETE_DENIED } from "../src/tablehub/lib/audit";
 import type { Tx } from "../src/tablehub/lib/types";
 
-test("직원(staff)은 장부(tx) 삭제 불가, 매니저·대표·마스터만 삭제 가능", () => {
+test("장부(tx) 삭제는 대표(owner·master)만 — 매니저·직원·게스트는 삭제 불가(2026-12-29 장부 대표 권한 전용)", () => {
   assert.equal(canDeleteRecord("staff", "tx"), false);
-  assert.equal(canDeleteRecord("manager", "tx"), true);
+  assert.equal(canDeleteRecord("manager", "tx"), false);
   assert.equal(canDeleteRecord("owner", "tx"), true);
   assert.equal(canDeleteRecord("master", "tx"), true);
   assert.equal(canDeleteRecord("guest", "tx"), false);
   // 장부 밖 기록(예약·체크리스트 등)은 기존 권한 판단(needKind)만 본다.
   assert.equal(canDeleteRecord("staff", "reservation"), true);
   assert.equal(canDeleteRecord("staff", "checkItem"), true);
-  assert.ok(TX_DELETE_DENIED.includes("직원"));
+  assert.ok(TX_DELETE_DENIED.includes("대표"));
 });
 
 test("감사 로그: 이전 기록 요약과 변경 판별", () => {

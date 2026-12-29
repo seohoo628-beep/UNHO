@@ -38,10 +38,13 @@ export default function Settings() {
       {tab === "매장 위치" && mine.map((s) => <LocationCard key={s.id} init={th.settings(s.id)} name={s.name} mark={s.mark} locked={locked} />)}
       {tab === "포스 연동" && <PosPanel locked={locked} />}
       {tab === "카톡 알림톡" && <AlimtalkPanel />}
+      {/* 저장된 가져오기 양식은 장부·매출 파일 가져오기 전용 — 대표 권한만 본다. */}
+      {th.can.ledger && (
       <div className="th-card">
         <div className="th-cardhead"><h2>저장된 가져오기 양식</h2><span className="th-muted th-small">같은 머리글의 파일은 자동으로 인식합니다</span></div>
         {templates.length === 0 ? <Empty>파일을 한 번 가져오면 양식이 저장됩니다</Empty> : <div className="th-list">{templates.map((t) => <div className="th-row" key={t.id}><div className="grow">{t.name}<div className="th-muted th-small">{Object.keys(t.mapping).length}개 열 연결</div></div><button className="th-btn sm ghost danger" onClick={() => th.remove(t.id)}>삭제</button></div>)}</div>}
       </div>
+      )}
       <div className="th-card">
         <h2>정기 알림</h2>
         <p className="th-muted" style={{ margin: "8px 0 0" }}>예약을 등록하면 고객에게 접수 문자, 대표 번호로 접수 알림을 바로 보냅니다(매장별로 끌 수 있음). 매일 08:00에 전날 실적(매장별 매출, 목표 달성률, 확인 필요 항목, 오늘 예약)을 아침 리포트 수신 번호로 문자로 보냅니다. 같은 시각에 내일 예약 고객에게 확인 문자를 보냅니다(매장별로 켠 경우). 수신 번호가 없거나 문자 설정이 없으면 보내지 않습니다.</p>

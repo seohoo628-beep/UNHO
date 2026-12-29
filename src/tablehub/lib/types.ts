@@ -350,18 +350,30 @@ export const ROLE_LABEL: Record<Role, string> = { master: "마스터", owner: "�
 export type MemberStatus = "pending" | "approved" | "rejected";
 /** 가입 계정(화면용). 비밀번호 정보는 서버 밖으로 나가지 않는다. */
 export interface Member { id: string; email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; createdAt?: string; decidedAt?: string; google?: boolean }
-export interface Can { staff: boolean; settings: boolean; members: boolean }
+export interface Can { staff: boolean; settings: boolean; members: boolean; ledger: boolean }
 export function canOf(role: Role): Can {
-  return { staff: role === "master" || role === "owner" || role === "manager", settings: role === "master" || role === "owner", members: role === "master" };
+  const leader = role === "master" || role === "owner";
+  // ledger(장부 열람·수정)는 대표(master·owner)만 — 매니저·직원·게스트는 장부 기록을 한 줄도 받지 못한다.
+  return { staff: role === "master" || role === "owner" || role === "manager", settings: leader, members: role === "master", ledger: leader };
 }
+
+/**
+ * 장부(회계) 기록 종류 — 대표(master·owner) 권한만 조회·수정·열람한다(2026-12-29 대표 지시 "테이블허브 장부는 대표 권한만 볼 수 있게").
+ * 거래(tx: 매출·매입·지출) · 고정비 · 장부 가져오기 이력/양식 · 거래처 · 현금 시재 · POS 매출 집계(posmonth·poshourly).
+ */
+export const LEDGER_KINDS: readonly Kind[] = ["tx", "fixed", "batch", "template", "vendor", "cashcount", "posmonth", "poshourly"];
 
 /**
  * 서버가 화면으로 내려 주지 않는 기록 종류. 직원·게스트에게는 직원 명부(kind="staff")를 아예 보내지 않는다.
  * 근로계약서 조건·서명·급여명세서 교부 기록·급여 정보가 모두 직원 명부에 들어 있어, 목록·타인 급여 열람이 원천 차단된다.
+ * 장부 기록(LEDGER_KINDS)은 대표가 아니면(매니저·직원·게스트) 한 줄도 내려가지 않는다.
  */
 export function hiddenKindsFor(role: Role): Kind[] {
+  const can = canOf(role);
   // 위생 서류(compliance)·메뉴 원가/마진(menucost)·배달 실정산(dlvsettle)·알림톡 설정(alimtalk)도 매니저 이상만 본다.
-  return canOf(role).staff ? [] : ["staff", "compliance", "menucost", "dlvsettle", "alimtalk"];
+  const hidden: Kind[] = can.staff ? [] : ["staff", "compliance", "menucost", "dlvsettle", "alimtalk"];
+  if (!can.ledger) hidden.push(...LEDGER_KINDS);
+  return hidden;
 }
 
 /** 알림함 한 줄. 직원 입력·가입 신청 등을 매니저 이상이 확인한다(서버에서만 만든다). */

@@ -5,9 +5,9 @@ export interface NavItem { href: string; label: string; group: string; short?: s
 export const NAV: NavItem[] = [
   { href: "/tablehub", label: "통합 대시보드", short: "대시보드", group: "WORKSPACE" },
   { href: "/tablehub/hq", label: "전 매장 신호등·랭킹", short: "본사 보드", group: "WORKSPACE", hq: true },
-  { href: "/tablehub/ledger", label: "돈 들어온 것·나간 것", short: "장부", group: "WORKSPACE" },
-  { href: "/tablehub/pnl", label: "손익·고정비", short: "손익", group: "WORKSPACE" },
-  { href: "/tablehub/analysis", label: "매출 분석", short: "분석", group: "WORKSPACE" },
+  { href: "/tablehub/ledger", label: "돈 들어온 것·나간 것", short: "장부", group: "WORKSPACE", need: "ledger" },
+  { href: "/tablehub/pnl", label: "손익·고정비", short: "손익", group: "WORKSPACE", need: "ledger" },
+  { href: "/tablehub/analysis", label: "매출 분석", short: "분석", group: "WORKSPACE", need: "ledger" },
   { href: "/tablehub/delivery", label: "배달 정산", short: "배달정산", group: "WORKSPACE", need: "staff" },
   { href: "/tablehub/reservations", label: "예약·고객", short: "예약", group: "WORKSPACE" },
   { href: "/tablehub/inventory", label: "식자재·원가", short: "식자재", group: "WORKSPACE" },

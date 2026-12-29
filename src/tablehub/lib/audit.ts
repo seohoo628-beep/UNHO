@@ -34,16 +34,17 @@ const num = (n: number) => {
 };
 
 /**
- * 직원(staff)은 장부(tx) 기록을 삭제할 수 없다. 매니저·대표·마스터만 삭제할 수 있다.
+ * 장부(tx) 기록은 대표(owner·master)만 삭제할 수 있다(2026-12-29 장부 대표 권한 전용).
+ * 매니저·직원·게스트는 needKind 단계(kindWriteError)에서도 막히고, 여기서도 한 번 더 막는다.
  * 그 밖의 기록 종류는 기존대로 needKind 권한만 본다.
  */
 export function canDeleteRecord(role: Role, kind: string): boolean {
-  if (kind === "tx") return canOf(role).staff;
+  if (kind === "tx") return canOf(role).ledger;
   return true;
 }
 
 /** 삭제가 막혔을 때 보여 줄 사유. */
-export const TX_DELETE_DENIED = "직원 계정은 기존 장부(매출·지출) 기록을 삭제할 수 없습니다. 금액을 고쳐 저장하거나 매니저에게 삭제를 요청해 주세요.";
+export const TX_DELETE_DENIED = "장부(매출·지출) 기록 삭제는 대표 권한만 할 수 있습니다.";
 
 /** 이전 기록을 한 줄로 요약한다(감사 로그 prevSummary). 길면 200자에서 자른다. */
 export function summarizeRecord(r: AnyRecord): string {

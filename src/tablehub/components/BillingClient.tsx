@@ -150,15 +150,16 @@ export function BillingClient({ config, nativeFromRequest }: { config: PublicBil
   const copy = useMemo(() => (view ? statusCopy(subFromView(view), new Date().toISOString(), { native }) : null), [view, native]);
 
   // 30일 무료 체험 성과 리포트: 실제 기록(th.records)에서 센 건수만 보여 준다. 체험 종료·D-5 이내면 강조 + 구독 CTA.
+  // 장부·매출 기록이 들어가므로 대표 권한(owner·master)에게만 보여 준다(2026-12-29 장부 대표 권한 전용).
   const trialReport = useMemo(() => {
-    if (!live || !view) return null;
+    if (!live || !view || !th.can.ledger) return null;
     if (view.phase !== "trial" && view.phase !== "trial_expired") return null;
     return buildTrialReport({
       records: th.records, stores: th.stores, today: th.today,
       trialStartedAt: view.trialStartedAt, trialEndsAt: view.trialEndsAt,
       nowIso: new Date().toISOString(), ended: view.phase === "trial_expired",
     });
-  }, [live, view, th.records, th.stores, th.today]);
+  }, [live, view, th.records, th.stores, th.today, th.can.ledger]);
 
   async function startCheckout() {
     if (!view || busy) return;

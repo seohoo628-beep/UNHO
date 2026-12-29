@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, PageHead, StoreSelect, download, useDefaultStore } from "@th/components/ui";
 import { WonInput } from "@th/components/WonInput";
+import { LedgerOnly } from "@th/components/LedgerOnly";
 import { STORES, storeName } from "@th/lib/stores";
 import { daysInMonth, pnlRows, storeCompare, summarize } from "@th/lib/finance";
 import { estimateLaborWithLedger } from "@th/lib/payroll";
@@ -12,7 +13,9 @@ import { toCsv } from "@th/lib/importer";
 import { optRateText, rateText, wonText } from "@th/lib/kpiLabels";
 import type { Attendance, FixedCost, Shift, Staff, StoreId, Tx } from "@th/lib/types";
 
-export default function Pnl() {
+export default function PnlPage() { return <LedgerOnly><Pnl /></LedgerOnly>; }
+
+function Pnl() {
   const th = useTh();
   const [month, setMonth] = useState(th.today.slice(0, 7));
   const from = `${month}-01`;

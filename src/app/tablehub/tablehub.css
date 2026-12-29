@@ -77,6 +77,12 @@
 .th-muted { color:var(--sub); } .th-small { font-size:12px; } .th-strong { font-weight:650; }
 .th-pos { color:var(--good); } .th-neg { color:var(--bad); }
 .th-empty { text-align:center; color:var(--sub); padding:34px 10px; font-size:13px; }
+/* 장부 대표 권한 전용 잠금 안내(2026-12-29) */
+.th-ledger-lock { max-width:520px; margin:24px auto; padding:32px 22px; text-align:center; }
+.th-ledger-lock-ico { font-size:30px; line-height:1; margin-bottom:10px; }
+.th-ledger-lock h2 { margin:0 0 8px; }
+.th-ledger-lock p { margin:0 0 14px; line-height:1.6; }
+.th-ledger-lock p.th-small { margin:12px 0 0; }
 .th-alerts { display:flex; flex-direction:column; gap:6px; }
 .th-alert { display:flex; gap:8px; align-items:flex-start; padding:9px 12px; border-radius:10px; background:var(--warn-bg); color:var(--warn-ink); font-size:13px; }
 .th-bar { height:8px; background:var(--soft); border-radius:99px; overflow:hidden; }
@@ -865,6 +871,8 @@
 
   /* 하단 4탭 + 가운데 원형 사진 촬영(+) 버튼 */
   .th-tabbar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:end; position:fixed; left:0; right:0; bottom:0; z-index:45; padding:6px 8px calc(4px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #E4EAE7; box-shadow:0 -6px 18px rgba(18,40,35,.06); }
+  /* 장부·매출분석 탭이 숨겨진 대표 외 계정: 남은 탭(홈·사진 촬영·출퇴근)을 같은 칸 수로 고르게 편다 */
+  .th-tabbar.th-tabbar-few { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .th-tabitem, .th-tabfabslot { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; min-height:52px; padding:2px 0; color:#8A958F; font-size:11px; font-weight:600; letter-spacing:-.01em; line-height:1.2; white-space:nowrap; }
   .th-tabitem svg { width:24px; height:24px; }
   .th-tabitem.on { color:#0F766E; font-weight:700; }

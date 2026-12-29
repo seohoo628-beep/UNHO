@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTh } from "@th/lib/store";
 import { Empty, PageHead, Seg } from "@th/components/ui";
+import { LedgerOnly } from "@th/components/LedgerOnly";
 import { STORES, storeName } from "@th/lib/stores";
 import { addDays, man } from "@th/lib/finance";
 import { cashOff } from "@th/lib/close";
@@ -23,7 +24,9 @@ const TABS = ANALYSIS_TABS;
 const TAB_OPTIONS = TABS.map((t) => ({ v: t, l: ANALYSIS_TAB_LABEL[t] }));
 type Tab = AnalysisTab;
 
-export default function Analysis() {
+export default function AnalysisPage() { return <LedgerOnly><Analysis /></LedgerOnly>; }
+
+function Analysis() {
   const th = useTh();
   const [range, setRange] = useState<(typeof RANGES)[number]["v"]>("56");
   const to = addDays(th.today, -1), from = addDays(th.today, -Number(range));

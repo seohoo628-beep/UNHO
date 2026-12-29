@@ -8,6 +8,7 @@ import { CaptureShare } from "@th/components/Capture";
 import { ClosingReceiptTrigger } from "@th/components/ClosingReceiptCard";
 import { RedpenDiagnosticTrigger } from "@th/components/RedpenDiagnostic";
 import { RedpenAutoPopup } from "@th/components/RedpenAutoPopup";
+import { LedgerLocked } from "@th/components/LedgerOnly";
 import { ComplianceAlertBanner } from "@th/components/ComplianceAlert";
 import { HomeSnapshot } from "@th/components/HomeSnapshot";
 import { TrialReportBanner } from "@th/components/TrialReportBanner";
@@ -38,6 +39,8 @@ const ICON = {
 
 export default function Dashboard() {
   const th = useTh();
+  // 장부(매출·비용·이익·차트)는 대표 권한(owner·master)만 본다(2026-12-29). 대표가 아니면 장부 숫자를 그리지 않는다.
+  const canLedger = th.can.ledger;
   const [period, setPeriod] = useState<Period>("월");
   // 비영업 출금(대출원리금/이자·계좌간/내부이체·개인/기타출금·법인카드 결제)은 기본으로 영업손익에서 뺀다.
   const [includeNonOp, setIncludeNonOp] = useState(false);
@@ -160,28 +163,28 @@ export default function Dashboard() {
   return (
     <>
       {/* 체험 계정 배너: 무료 체험이 D-5 이내(25일 차~)거나 끝났을 때만 30일 성과 리포트 카드를 강조해 맨 위에 보여 준다. */}
-      <TrialReportBanner />
+      {canLedger && <TrialReportBanner />}
       {/* 조건부 1회 자동 팝업 — 첫 진입·새 달·새 빨간펜 항목이 생겼을 때만. 기존 버튼으로 언제든 다시 열 수 있다. */}
-      <RedpenAutoPopup />
+      {canLedger && <RedpenAutoPopup />}
       {/* 서류 만료(보건증·영업신고증·위생교육) D-30 이하·만료가 있을 때만 맨 위에 compact 배지로 강조 */}
       <ComplianceAlertBanner />
-      <HomeSnapshot {...snapshot} />
+      {canLedger ? <HomeSnapshot {...snapshot} /> : <LedgerLocked showHome={false} note="장부·매출 요약은 대표 권한만 열람할 수 있습니다. 오늘 할 일·예약·체크리스트는 아래에서 그대로 쓸 수 있습니다." />}
       <div className="th-hero">
         <div className="th-eyebrow">YOUR DAILY OPERATIONS, BEAUTIFULLY CONNECTED</div>
         <h1>매장의 오늘을 한눈에.</h1>
         <p>작은 기록이 모여, 더 좋은 매장의 내일을 만듭니다.</p>
         <div className="th-heroline th-actions">
-          <Seg value={period} options={PERIODS} onChange={setPeriod} />
-          <ClosingReceiptTrigger />
-          <RedpenDiagnosticTrigger />
+          {canLedger && <Seg value={period} options={PERIODS} onChange={setPeriod} />}
+          {canLedger && <ClosingReceiptTrigger />}
+          {canLedger && <RedpenDiagnosticTrigger />}
           <CaptureShare name="대시보드" />
-          <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>
+          {canLedger && <Link className="th-btn pri" href="/tablehub/ledger?import=1">매출 가져오기</Link>}
         </div>
-        <div className="th-heroline"><b>{th.storeIds.length === 1 ? storeName(th.storeIds[0]) : th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b><span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span></div>
+        <div className="th-heroline"><b>{th.storeIds.length === 1 ? storeName(th.storeIds[0]) : th.scope === "all" ? "전체 매장" : storeName(th.scope)}</b>{canLedger && <span className="th-meta">{period}간 · {from === to ? from : `${from} — ${to}`} · 기준일 {th.today}</span>}</div>
       </div>
 
       {/* 기록이 하나도 없는 새 매장에는 목표 미달 같은 경고를 띄우지 않는다(위 시작 안내로 충분). */}
-      {snapshot.hasAnyData && items.length > 0 && (
+      {canLedger && snapshot.hasAnyData && items.length > 0 && (
         <div className="th-card" style={{ marginBottom: 16 }}>
           <div className="th-cardhead"><h2>확인이 필요한 항목</h2><span className="th-actions">{badN > 0 && <span className="th-tag bad">긴급 {badN}</span>}<span className="th-tag warn">{items.length}건</span></span></div>
           <div className="th-alerts">
@@ -191,7 +194,7 @@ export default function Dashboard() {
       )}
 
       {/* POS 월별 원본(FirstPOS 월별종합) 요약 — 일 주간일 때도 첫 화면에서 연간·당월 매출이 바로 보이게 확인 항목 바로 아래에 둡니다. */}
-      <PosMonthSummaryCard />
+      {canLedger && <PosMonthSummaryCard />}
 
       {setup.length > 0 && (
         <div className="th-card th-setup" data-nocapture="">
@@ -200,6 +203,7 @@ export default function Dashboard() {
         </div>
       )}
       <div className="th-grid c4">
+        {canLedger && (<>
         <Kpi lead icon={ICON.wallet} label="총 매출"
           badge={posGap ? <span className="th-tag warn" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>일별 POS 미연동</span> : pos ? <span className="th-tag">POS 원본 반영</span> : posPartial ? <span className="th-tag">장부 기준</span> : undefined}
           value={numText(sum.sales)} unit="원"
@@ -211,10 +215,11 @@ export default function Dashboard() {
         <Kpi icon={ICON.trend} label="영업이익(추정)" value={posGap ? "산출 보류" : numText(sum.profit)} unit={posGap ? undefined : "원"} tone={posGap ? undefined : sum.profit >= 0 ? "pos" : "neg"}
           sub={posGap ? <>일별 매출 미입력 · 입력하면 산출합니다</> : <><Delta v={profitDiff} /> · 영업이익률 {rateText(sum.profitRate, sum.sales)}</>}
           spark={pos || posGap ? undefined : daily.map((d) => d.profit)} />
+        </>)}
         <Kpi icon={ICON.calendar} label="오늘의 예약" value={String(resv.length)} unit="건" sub={`예약 인원 ${resv.reduce((a, r) => a + r.party, 0)}명 · 확정 기준`} spark={resvDaily} />
       </div>
 
-      {(raw.fixedSkipped > 0 || raw.nonOpCount > 0) && (
+      {canLedger && (raw.fixedSkipped > 0 || raw.nonOpCount > 0) && (
         <div className="th-card th-small" style={{ marginTop: 16, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
           {raw.fixedSkipped > 0 && (
             <div className="th-muted">고정비 추정 {raw.fixedSkipped.toLocaleString("ko-KR")}원은 장부의 실제 임대료·관리비·공과금 지출과 겹쳐 더하지 않았습니다(이중 합산 방지).</div>
@@ -228,6 +233,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {canLedger && (
       <div className="th-grid c2">
         <div className="th-card">
           <div className="th-cardhead"><div><h2>매출 흐름</h2><div className="th-muted th-small">최근 7일 매출과 지출을 비교해 보세요.</div></div><span className="th-legend"><span><i />매출</span><span><i className="e" />매입·지출</span></span></div>
@@ -244,7 +250,9 @@ export default function Dashboard() {
           ))}
         </div>
       </div>
+      )}
 
+      {canLedger && (
       <div className="th-grid c2">
         <div className="th-card">
           <div className="th-cardhead"><div><h2>월별 매출 추이</h2><div className="th-muted th-small">최근 {monthsShown.length}개월 · 아래 숫자는 전월 대비{monthsShown.some((m) => m.pos) ? " · POS 원본이 있는 달은 POS 실매출" : ""}</div></div><Link className="th-small" href="/tablehub/pnl" style={{ color: "var(--ink)" }}>손익 보기 →</Link></div>
@@ -268,7 +276,9 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      )}
 
+      {canLedger && (<>
       <div className="th-sectitle"><h2>우리 매장<span>{th.storeIds.length}곳 · 기간 매출과 목표 달성</span></h2>{th.can.settings && <Link className="th-small" href="/tablehub/settings">목표 설정 →</Link>}</div>
       <div style={{ marginBottom: 16 }}>
         <div className="th-grid c4">
@@ -304,6 +314,7 @@ export default function Dashboard() {
           })}
         </div>
       </div>
+      </>)}
 
       <Link href="/tablehub/channels" className="th-card th-hub">
         <span className="ico" aria-hidden="true">{ICON.store}</span>

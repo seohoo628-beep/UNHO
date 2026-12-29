@@ -186,8 +186,8 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
   }, [meta.mode, merge, setScope, toast]);
 
   const storeIds = useMemo(() => (scope === "all" || !meta.stores.includes(scope) ? meta.stores : [scope]), [scope, meta.stores]);
-  // 체험 모드는 모든 화면을 볼 수 있게 한다.
-  const can = useMemo<Can>(() => (meta.mode === "demo" ? { staff: true, settings: true, members: false } : canOf(meta.role)), [meta.mode, meta.role]);
+  // 체험 모드는 예시(샘플) 데이터라 모든 화면을 볼 수 있게 한다(실제 장부 아님).
+  const can = useMemo<Can>(() => (meta.mode === "demo" ? { staff: true, settings: true, members: false, ledger: true } : canOf(meta.role)), [meta.mode, meta.role]);
   const byKind = useMemo(() => { const m = new Map<Kind, AnyRecord[]>(); for (const r of records) { const a = m.get(r.kind); if (a) a.push(r); else m.set(r.kind, [r]); } return m; }, [records]);
   const all = useCallback(<T extends AnyRecord>(kind: T["kind"]) => (byKind.get(kind) ?? []) as T[], [byKind]);
   const of = useCallback(<T extends AnyRecord>(kind: T["kind"]) => ((byKind.get(kind) ?? []) as T[]).filter((r) => storeIds.includes(r.storeId)), [byKind, storeIds]);

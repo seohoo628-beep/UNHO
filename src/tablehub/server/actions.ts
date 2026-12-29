@@ -20,7 +20,7 @@ import { normalizePhotoIngredients, normalizePhotoReservations, normalizePhotoSh
 import { dedupKeyChunks } from "../lib/importer";
 import { applyTxEdit, validateTxEdit, type TxEditInput } from "../lib/txEdit";
 import { AUDIT_KIND, TX_DELETE_DENIED, canDeleteRecord, isChanged, summarizeRecord, toAuditRow, type AuditAction, type AuditEntry, type AuditLogItem } from "../lib/audit";
-import { NEED_MSG, SYSTEM_KINDS, kindWriteError, needError, storeAccessError, visibleRecordsFor } from "../lib/tenant";
+import { LEDGER_MSG, NEED_MSG, SYSTEM_KINDS, isLedgerKind, kindWriteError, needError, storeAccessError, visibleRecordsFor, type Need } from "../lib/tenant";
 import type { BranchInvitePreview, BranchInviteRole, BranchInviteView } from "../lib/branchInvite";
 import { acceptBranchInvite, createBranchInvite, listBranchInvites, previewBranchInvite, revokeBranchInvite } from "./branchInvite";
 import { buildMorningReport } from "./jobs";
@@ -34,24 +34,34 @@ import { issuePosKey, posKeyRow, revokePosKey } from "./pos";
 import { cookies } from "next/headers";
 import { SIGNUP_COOKIE, googleReady, readSignupToken } from "./google";
 
-type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
-const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: (e as { message?: string })?.message ?? String(e) });
+type Res<T = unknown> = { ok: true; data: T } | { ok: false; error: string; status?: number };
+/** 권한 거절(403) — 장부는 대표(owner·master)만. 서버 액션 응답에 status:403 을 실어 보낸다. */
+function forbidden(message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status: 403 });
+}
+const fail = (e: unknown): { ok: false; error: string; status?: number } => {
+  const st = (e as { status?: number })?.status;
+  return { ok: false, error: (e as { message?: string })?.message ?? String(e), ...(st ? { status: st } : {}) };
+};
 
 // 화면 저장 창구(thSave)로는 다룰 수 없는 기록 종류는 lib/tenant.ts 의 SYSTEM_KINDS 를 따른다.
 // audit(수정·삭제 감사 로그)는 서버가 직접 남기기만 하고 화면 저장으로는 쓰지 못한다.
-async function requireLive(need?: "staff" | "settings" | "members"): Promise<Who> {
+async function requireLive(need?: Need): Promise<Who> {
   const w = await who();
   if (w.mode !== "live") throw new Error("체험 모드에서는 저장되지 않습니다. 로그인 후 이용해 주세요.");
   const err = needError(w.role, need);
-  if (err) throw new Error(err);
+  // 장부(ledger)는 대표 권한만 — 403 Forbidden 상태를 붙여 돌려보낸다.
+  if (err) throw need === "ledger" ? forbidden(err) : new Error(err);
   return w;
 }
 function needStore(w: Who, storeId: string) {
   const err = storeAccessError(w.stores, storeId);
   if (err) throw new Error(err);
 }
-/** 기록 종류별 쓰기 권한. 급여·근태 수정은 매니저 이상, 매장 설정은 대표 이상. */
+/** 기록 종류별 쓰기 권한. 급여·근태 수정은 매니저 이상, 매장 설정·장부는 대표 이상. */
 function needKind(w: Who, kind: string) {
+  // 장부 기록(거래·고정비·가져오기 이력/양식·거래처·현금 시재·POS 매출 집계)은 대표(owner·master)만 → 403 Forbidden.
+  if (isLedgerKind(kind) && !canOf(w.role).ledger) throw forbidden(LEDGER_MSG);
   const err = kindWriteError(w.role, kind);
   if (err) throw new Error(err);
   // 아래 두 줄은 lib/tenant.ts kindWriteError 와 같은 규칙을 서버 경계에서 한 번 더 확인한다(기존 소스 감사 유지).
@@ -226,11 +236,11 @@ export async function thImport(batch: AnyRecord, records: AnyRecord[]): Promise<
   } catch (e) { return fail(e); }
 }
 
-/** 가져오기 되돌리기: 그 가져오기로 들어온 기록만 지운다. 되돌리기는 장부 삭제라 매니저 이상만 할 수 있다. */
+/** 가져오기 되돌리기: 그 가져오기로 들어온 기록만 지운다. 되돌리기는 장부 삭제라 대표 권한만 할 수 있다(매니저·직원 403). */
 export async function thUndoBatch(batchId: string): Promise<Res<number>> {
   try {
     const w = await requireLive();
-    if (!canOf(w.role).staff) throw new Error("직원 계정은 가져오기 되돌리기(장부 삭제)를 할 수 없습니다. 매니저에게 요청해 주세요.");
+    if (!canOf(w.role).ledger) throw forbidden(LEDGER_MSG);
     const svc = createSupabaseServiceClient();
     const { data: own } = await svc.from("th_records").select("*").eq("id", batchId).eq("kind", "batch").maybeSingle();
     if (!own) throw new Error("가져오기 이력을 찾지 못했습니다.");
@@ -309,10 +319,10 @@ async function askJson<T>(system: string, content: unknown[], maxTokens = 2000):
 }
 
 export interface ReceiptRead { vendor: string; date: string; total: number; supply: number; vat: number; items: { name: string; qty: number; unit: string; unitPrice: number; amount: number }[]; unsure: string[] }
-/** 영수증·거래명세서 사진을 읽는다. 확실하지 않은 칸은 unsure에 필드명을 담는다. */
+/** 영수증·거래명세서 사진을 읽는다(장부 입력용 — 대표 권한만). 확실하지 않은 칸은 unsure에 필드명을 담는다. */
 export async function thReadReceipt(dataUrl: string): Promise<Res<ReceiptRead>> {
   try {
-    await requireLive();
+    await requireLive("ledger");
     const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
     if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
     if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 4MB 이하로 올려 주세요.");
@@ -325,7 +335,7 @@ export async function thReadReceipt(dataUrl: string): Promise<Res<ReceiptRead>> 
       [file,
        { type: "text", text: '형식: {"vendor":"거래처명","date":"YYYY-MM-DD","total":합계,"supply":공급가,"vat":세액,"items":[{"name":"품목","qty":수량,"unit":"단위","unitPrice":단가,"amount":금액}],"unsure":["흐리거나 추정한 필드명"]} 금액은 원 단위 정수.' }]);
     return { ok: true, data: { vendor: data.vendor || "", date: /^\d{4}-\d{2}-\d{2}$/.test(data.date || "") ? data.date : "", total: Number(data.total) || 0, supply: Number(data.supply) || 0, vat: Number(data.vat) || 0, items: Array.isArray(data.items) ? data.items.slice(0, 80) : [], unsure: Array.isArray(data.unsure) ? data.unsure : [] } };
-  } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
+  } catch (e) { const st = (e as { status?: number })?.status; return { ok: false, error: friendlyAiError(e), ...(st ? { status: st } : {}) }; }
 }
 
 // 매출 영수증 사진 프롬프트 — 대운목장&구도로통닭 포스 영수증(실물 사진·카톡 캡처)을 기준으로 적는다.
@@ -336,10 +346,10 @@ const SALES_RECEIPT_SYSTEM = [
 ].join(" ");
 const SALES_RECEIPT_ASK = '형식: {"date":"YYYY-MM-DD","total":0,"card":0,"cash":0,"other":0,"discount":0,"count":1,"vendor":"","unsure":["흐리거나 추정한 필드명"]} 금액은 원 단위 정수.';
 
-/** 매출 영수증·일매출 정산서 사진을 읽는다. 확실하지 않은 칸은 unsure에 필드명을 담는다. */
+/** 매출 영수증·일매출 정산서 사진을 읽는다(장부 입력용 — 대표 권한만). 확실하지 않은 칸은 unsure에 필드명을 담는다. */
 export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesReceiptRead>> {
   try {
-    await requireLive();
+    await requireLive("ledger");
     const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,(.+)$/);
     if (!m) throw new Error("JPG·PNG 사진이나 PDF만 읽을 수 있습니다.");
     if (m[1] === "application/pdf" && m[2].length > 6_000_000) throw new Error("PDF가 너무 큽니다. 4MB 이하로 올려 주세요.");
@@ -349,7 +359,7 @@ export async function thReadSalesReceipt(dataUrl: string): Promise<Res<SalesRece
       : { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
     const data = await askJson<unknown>(SALES_RECEIPT_SYSTEM, [file, { type: "text", text: SALES_RECEIPT_ASK }]);
     return { ok: true, data: normalizeSalesReceipt(data) };
-  } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
+  } catch (e) { const st = (e as { status?: number })?.status; return { ok: false, error: friendlyAiError(e), ...(st ? { status: st } : {}) }; }
 }
 
 // ── 사업자등록증으로 새 매장 등록 ─────────────────────────────────────
@@ -505,15 +515,17 @@ export async function thReadPhoto(kind: PhotoKind, dataUrl: string): Promise<Res
 
 export async function thAiText(task: "resv" | "tx" | "reply" | "content", input: string, ctx: string): Promise<Res<unknown>> {
   try {
-    await requireLive();
+    const w = await requireLive();
     if (!input.trim()) throw new Error("내용을 입력해 주세요.");
     if (input.length > 12000) throw new Error("내용이 너무 깁니다. 나눠서 넣어 주세요.");
     const year = todayKst().slice(0, 4);
+    // 거래(장부) 문자 파싱은 대표 권한만 — 매니저·직원 403 Forbidden.
+    if (task === "tx" && !canOf(w.role).ledger) throw forbidden(LEDGER_MSG);
     if (task === "resv") return { ok: true, data: await askJson("예약 알림 문구에서 예약을 추출해 JSON 배열만 출력한다. 문구에 없는 값은 빈 문자열로 둔다.", [{ type: "text", text: `연도가 없으면 ${year}년. 형식: [{"name":"","phone":"숫자만","date":"YYYY-MM-DD","time":"HH:mm","party":0,"channel":"캐치테이블|네이버|전화|기타","request":"","resvNo":""}]\n\n${input}` }]) };
     if (task === "tx") return { ok: true, data: await askJson("카드 승인·입출금·배달앱 알림 문구에서 거래를 추출해 JSON 배열만 출력한다. 문구에 없는 값은 지어내지 않는다.", [{ type: "text", text: `연도가 없으면 ${year}년. 형식: [{"date":"YYYY-MM-DD","time":"HH:mm","amount":0,"type":"매출|지출","vendor":"","pay":"카드|계좌|현금|기타","memo":""}]\n\n${input}` }]) };
     if (task === "reply") return { ok: true, data: await askJson("식당 리뷰에 사장님 답글 초안을 쓴다. 정중하고 담백하게, 3문장 이내. 사실로 확인되지 않은 보상·약속은 쓰지 않는다. JSON만 출력.", [{ type: "text", text: `매장: ${ctx}\n형식: {"reply":""}\n\n리뷰: ${input}` }], 600) };
     return { ok: true, data: await askJson("식당 SNS 게시글 초안을 쓴다. 과장된 효능·순위 표현과 확인되지 않은 사실은 쓰지 않는다. JSON만 출력.", [{ type: "text", text: `${ctx}\n형식: {"title":"","body":"","hashtags":""}\n\n소재: ${input}` }], 900) };
-  } catch (e) { return { ok: false, error: friendlyAiError(e) }; }
+  } catch (e) { const st = (e as { status?: number })?.status; return { ok: false, error: friendlyAiError(e), ...(st ? { status: st } : {}) }; }
 }
 
 // ── 근태 ───────────────────────────────────────────────────
@@ -659,7 +671,8 @@ export async function thSendReportTest(): Promise<Res<string>> {
  */
 export async function thAlimtalkDryRun(storeId: StoreId): Promise<Res<{ payload: Record<string, unknown>; text: string; variables: Record<string, string>; missing: string[] }>> {
   try {
-    const w = await requireLive("staff");
+    // 미리보기에 어제 매출·남은 돈(장부)이 들어가므로 대표 권한만.
+    const w = await requireLive("ledger");
     needStore(w, storeId);
     const today = todayKst();
     const recs = await loadKinds(["alimtalk", "settings", "tx", "fixed", "staff", "attendance", "shift", "compliance", "posmonth"], addDays(today, -70));

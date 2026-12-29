@@ -22,18 +22,22 @@ const ICON = {
   plus: svg(<><path d="M12 5v14M5 12h14" /></>),
 };
 
-/** 하단 4탭 + 가운데 사진 촬영 버튼. 우측 끝 탭은 출퇴근(GPS·QR 출퇴근 체크 화면 /tablehub/attendance). */
+/** 하단 4탭 + 가운데 사진 촬영 버튼. 우측 끝 탭은 출퇴근(GPS·QR 출퇴근 체크 화면 /tablehub/attendance).
+ * 장부·매출분석 탭은 대표 권한(owner·master)만 보인다(2026-12-29 "테이블허브 장부는 대표 권한만 볼 수 있게").
+ * 대표가 아니면 남는 탭(홈·사진 촬영·출퇴근)만 고르게 펼쳐 보여 준다. */
 export function MobileTabBar() {
   const path = usePathname();
-  const tabs = [
+  const th = useTh();
+  const canLedger = th.can.ledger;
+  const tabs: ({ href: string; label: string; icon: React.ReactNode; on: boolean } | null)[] = [
     { href: "/tablehub", label: "홈", icon: ICON.home, on: path === "/tablehub" },
-    { href: "/tablehub/ledger", label: "장부", icon: ICON.ledger, on: isOn(path, "/tablehub/ledger") },
+    ...(canLedger ? [{ href: "/tablehub/ledger", label: "장부", icon: ICON.ledger, on: isOn(path, "/tablehub/ledger") }] : []),
     null,
-    { href: "/tablehub/analysis", label: "매출분석", icon: ICON.chart, on: isOn(path, "/tablehub/analysis") },
+    ...(canLedger ? [{ href: "/tablehub/analysis", label: "매출분석", icon: ICON.chart, on: isOn(path, "/tablehub/analysis") }] : []),
     { href: "/tablehub/attendance", label: "출퇴근", icon: ICON.punch, on: isOn(path, "/tablehub/attendance") },
-  ] as const;
+  ];
   return (
-    <nav className="th-tabbar" aria-label="주요 메뉴">
+    <nav className={`th-tabbar${tabs.length < 5 ? " th-tabbar-few" : ""}`} aria-label="주요 메뉴">
       {tabs.map((t, i) => (t === null ? (
         <div className="th-tabfabslot" key="shot">
           <button type="button" className="th-tabfab" onClick={openPhotoSheet} aria-label="사진 촬영"><span className="th-tabfab-ico">{ICON.plus}</span></button>
