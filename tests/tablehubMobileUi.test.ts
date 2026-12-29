@@ -67,7 +67,7 @@ test("마감 영수증: 고정비 줄은 「하루 고정 지출」, 톱니·딥
   for (const k of [".th-rcp-slot", ".th-rcp-netbox", ".th-rcp-teeth", "#0F766E"]) assert.ok(css.includes(k), k);
 });
 
-test("소스: 하단 4탭(홈·장부·매출분석·출퇴근) + 가운데 사진 촬영(+) 버튼, 나머지 메뉴는 전체 메뉴 시트", () => {
+test("소스: 하단 4탭(홈·마케팅·매출분석·출퇴근) + 가운데 사진 촬영(+) 버튼, 나머지 메뉴는 전체 메뉴 시트", () => {
   const shell = src("../src/tablehub/components/Shell.tsx");
   assert.ok(shell.includes("<MobileTabBar />"));
   assert.ok(shell.includes("<MobileMenuSheet"));
@@ -75,8 +75,9 @@ test("소스: 하단 4탭(홈·장부·매출분석·출퇴근) + 가운데 사�
   assert.ok(shell.includes("th-mmenubtn"));
   assert.ok(!shell.includes("th-mnav")); // 예전 스크롤 하단 메뉴는 뺐다
   const nav = src("../src/tablehub/components/MobileNav.tsx");
-  for (const k of ['"/tablehub", label: "홈"', '"/tablehub/ledger", label: "장부"', '"/tablehub/analysis", label: "매출분석"', '"/tablehub/attendance", label: "출퇴근"', "사진 촬영", "th-tabfab", "openPhotoSheet"]) assert.ok(nav.includes(k), k);
+  for (const k of ['"/tablehub", label: "홈"', '"/tablehub/marketing/checklist", label: "마케팅"', '"/tablehub/analysis", label: "매출분석"', '"/tablehub/attendance", label: "출퇴근"', "사진 촬영", "th-tabfab", "openPhotoSheet"]) assert.ok(nav.includes(k), k);
   assert.ok(!nav.includes('label: "매장/직원"')); // 2026-12-28 우측 끝 탭을 출퇴근으로 교체
+  assert.ok(!nav.includes('label: "장부"')); // 2026-12-29 하단 「장부」 탭 → 「마케팅」으로 변경(장부는 사이드바·전체 메뉴에 대표 전용으로 남김)
   const photo = src("../src/tablehub/components/PhotoSheet.tsx");
   for (const k of ["/tablehub/ledger?shot=1", "/tablehub/inventory?shot=1", "/tablehub/schedule?shot=1", "/tablehub/reservations?shot=1", "매출 영수증", "거래명세서·식자재", "근무표"]) assert.ok(photo.includes(k), k);
   const css = src("../src/app/tablehub/tablehub.css");

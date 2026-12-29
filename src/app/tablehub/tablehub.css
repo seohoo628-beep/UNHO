@@ -871,8 +871,8 @@
 
   /* 하단 4탭 + 가운데 원형 사진 촬영(+) 버튼 */
   .th-tabbar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:end; position:fixed; left:0; right:0; bottom:0; z-index:45; padding:6px 8px calc(4px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #E4EAE7; box-shadow:0 -6px 18px rgba(18,40,35,.06); }
-  /* 장부·매출분석 탭이 숨겨진 대표 외 계정: 남은 탭(홈·사진 촬영·출퇴근)을 같은 칸 수로 고르게 편다 */
-  .th-tabbar.th-tabbar-few { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  /* 매출분석 탭이 숨겨진 대표 외 계정: 남은 4칸(홈·마케팅·사진 촬영·출퇴근)을 같은 폭으로 고르게 편다 */
+  .th-tabbar.th-tabbar-few { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .th-tabitem, .th-tabfabslot { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; min-height:52px; padding:2px 0; color:#8A958F; font-size:11px; font-weight:600; letter-spacing:-.01em; line-height:1.2; white-space:nowrap; }
   .th-tabitem svg { width:24px; height:24px; }
   .th-tabitem.on { color:#0F766E; font-weight:700; }
