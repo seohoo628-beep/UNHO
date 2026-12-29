@@ -1,4 +1,4 @@
-# 대운목장 & 구도로통닭 신사본점 홈페이지 (https://daeunmokjang.vercel.app/)
+# 대운목장 구도로통닭 신사점 홈페이지 (https://daeunmokjang.vercel.app/)
 # 검색 로봇에는 매장 홈페이지만 열어 두고, 사내 운영 앱 경로는 차단한다.
 User-agent: *
 Allow: /
