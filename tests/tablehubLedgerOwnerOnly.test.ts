@@ -85,15 +85,22 @@ test("메뉴(NAV): 장부·손익·매출 분석은 대표(owner·master)에게�
   }
 });
 
-test("모바일 하단 탭·사이드바·전체 메뉴: 대표가 아니면 장부·매출분석 탭을 그리지 않는다", () => {
+test("모바일 하단 탭·사이드바·전체 메뉴: 하단 「장부」 탭은 「마케팅」으로 바뀌고, 매출분석 탭만 대표 권한으로 남는다", () => {
   const nav = src("../src/tablehub/components/MobileNav.tsx");
+  // 2026-12-29 대표 지시 「하단 장부 마케팅으로 변경」 — 하단 탭에서 장부를 뺐고(사이드바·전체 메뉴의 NAV 에는 대표 전용으로 그대로),
+  // 2번째 탭은 모든 구성원용 마케팅 체크리스트(/tablehub/marketing/checklist)다.
+  assert.ok(!nav.includes('label: "장부"'));
+  assert.ok(!nav.includes('"/tablehub/ledger"'));
+  assert.ok(nav.includes('{ href: "/tablehub/marketing/checklist", label: "마케팅", icon: ICON.mega, on: isOn(path, "/tablehub/marketing") },'));
+  const mktLine = nav.split("\n").find((l) => l.includes('label: "마케팅"'))!;
+  assert.ok(!mktLine.includes("canLedger"), "마케팅 탭은 대표·매니저·직원 모두에게 보인다");
   assert.ok(nav.includes("const canLedger = th.can.ledger;"));
-  assert.ok(nav.includes("...(canLedger ? [{ href: \"/tablehub/ledger\", label: \"장부\""));
   assert.ok(nav.includes("...(canLedger ? [{ href: \"/tablehub/analysis\", label: \"매출분석\""));
-  assert.ok(nav.includes("th-tabbar-few")); // 대표 외: 남은 탭(홈·사진 촬영·출퇴근) 3칸으로 펼침
+  assert.ok(nav.includes("th-tabbar-few")); // 대표 외: 남은 탭(홈·마케팅·사진 촬영·출퇴근) 4칸으로 펼침
   const css = src("../src/app/tablehub/tablehub.css");
   assert.ok(css.includes(".th-tabbar.th-tabbar-few"));
-  // 사이드바·시트 모두 NAV 를 navAllowed 로 걸러 그린다
+  assert.ok(css.includes(".th-tabbar.th-tabbar-few { grid-template-columns:repeat(4,minmax(0,1fr)); }"));
+  // 사이드바·시트 모두 NAV 를 navAllowed 로 걸러 그린다 → 장부(need: ledger)는 대표에게만
   const shell = src("../src/tablehub/components/Shell.tsx");
   assert.ok(shell.includes("const NAV = ALL_NAV.filter((n) => navAllowed(n, th.role, th.stores, th.can));"));
   assert.ok(nav.includes("NAV.filter((n) => navAllowed(n, th.role, th.stores, th.can))"));
