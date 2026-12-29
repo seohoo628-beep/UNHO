@@ -109,6 +109,45 @@ test("홈 KPI: API 키가 없어도 운호 ERP 동기화 실매출이 있으면 
   assert.equal(s.todayRevenue, 0);
 });
 
+test("홈 KPI: 공구 발주서(channel=groupbuy)가 들어오면 공구 칸을 '발주서 반영'으로 금액을 보여 준다", () => {
+  // 2026-12-29 요고(채주부 pick!) 공구 발주서: 12/28 7건 443,600원 · 12/29 6건 268,400원 · 상품 합계 712,000원
+  const rows: HomeSaleRow[] = [
+    row("smartstore", "2026-12-27", 32000, 1, "2026-12-28T00:25:48Z"),
+    row("cafe24", "2026-12-27", 32850, 1, "2026-12-28T01:35:06Z"),
+    row("groupbuy", "2026-12-28", 443600, 7, "2026-12-29T01:00:00Z"),
+    row("groupbuy", "2026-12-29", 268400, 6, "2026-12-29T01:00:00Z"),
+  ];
+  const logs: HomeSyncLog[] = [
+    { channel: "smartstore", ran_at: "2026-12-28T00:25:48Z", ok: true, message: "운호 ERP 동기화 · 45일치 · 주문 20건" },
+    { channel: "cafe24", ran_at: "2026-12-28T01:35:06Z", ok: true, message: "3일치 · 주문 1건" },
+    { channel: "groupbuy", ran_at: "2026-12-29T01:00:00Z", ok: true, message: "공구 발주서 반영 · 2일치 · 주문 13건 · 712,000원" },
+  ];
+  const s = buildHomeChannelSummary({
+    rows, logs, today: "2026-12-29",
+    configured: { smartstore: false, cafe24: true, coupang: false },
+  });
+  const byKey = Object.fromEntries(s.channels.map((c) => [c.key, c]));
+
+  // 공구: ERP·API 가 아니라 발주서 집계이므로 '발주서 반영'으로 표시한다.
+  assert.equal(byKey.groupbuy.linked, true);
+  assert.equal(byKey.groupbuy.source, "invoice");
+  assert.equal(byKey.groupbuy.state, "connected");
+  assert.equal(byKey.groupbuy.stateLabel, "발주서 반영");
+  assert.equal(byKey.groupbuy.monthRevenue, 712000);
+  assert.equal(byKey.groupbuy.monthOrders, 13);
+  assert.equal(byKey.groupbuy.todayRevenue, 268400);
+  assert.equal(byKey.groupbuy.sharePct, 92); // 712,000 / 776,850
+
+  // 이번 달 누적·오늘 합계에도 공구가 포함된다(스마트스토어·카페24 값은 그대로).
+  assert.equal(byKey.smartstore.monthRevenue, 32000);
+  assert.equal(byKey.cafe24.monthRevenue, 32850);
+  assert.equal(s.monthRevenue, 776850);
+  assert.equal(s.monthOrders, 15);
+  assert.equal(s.todayRevenue, 268400);
+  assert.equal(s.todayOrders, 6);
+  assert.equal(s.connectedCount, 2); // API 연동 채널 수에는 공구를 넣지 않는다
+});
+
 test("홈 KPI: ERP 동기화 성공 로그만 있고 매출 행이 없는 채널도 연동으로 본다(금액은 null)", () => {
   const logs: HomeSyncLog[] = [
     { channel: "smartstore", ran_at: "2026-12-28T00:25:48Z", ok: true, message: "운호 ERP 동기화 · 45일치 · 주문 0건" },
