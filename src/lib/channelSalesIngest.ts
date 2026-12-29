@@ -1,17 +1,18 @@
 /**
- * 채널 매출(channel_sales_daily) 쓰기 검증 — 운호 ERP 실적 동기화용.
+ * 채널 매출(channel_sales_daily) 쓰기 검증 — 운호 ERP 실적 · 공구 발주서 동기화용.
  *
  * 스마트스토어·쿠팡은 API 키·호출 IP 문제로 UNHO 가 직접 읽지 못한다.
  * 대신 운호 ERP 구글시트에 3시간마다 쌓이는 실주문을 워크스페이스 스크립트가 하루 단위로 합쳐
  * POST /api/miniapp/channel-sales/sync 로 보내면, 여기서 모양을 검사한 뒤 upsert 한다.
+ * 공구(groupbuy)도 같은 경로로 공구 발주서(.xlsx)를 일자별로 합쳐 보낸다.
  *
  * · 카페24는 UNHO 가 OAuth 로 직접 갱신하므로 이 경로로 받지 않는다(기존 130,500원 보호).
  * · 주문자 정보는 담지 않는다(하루 합계·상위 상품만).
  */
 import { CHANNELS, type Channel } from "./channelSales";
 
-/** 이 경로로 받을 수 있는 채널 — cafe24 는 제외. */
-export const INGEST_CHANNELS = ["smartstore", "coupang"] as const;
+/** 이 경로로 받을 수 있는 채널 — cafe24 는 제외. groupbuy 는 공구 발주서 반영분. */
+export const INGEST_CHANNELS = ["smartstore", "coupang", "groupbuy"] as const;
 export type IngestChannel = (typeof INGEST_CHANNELS)[number];
 
 export const INGEST_MAX_ROWS = 400;

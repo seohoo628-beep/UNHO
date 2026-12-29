@@ -17,8 +17,9 @@ export const fetchCache = "force-no-store";
  * 하루 단위로 합쳐 이 주소로 보낸다.
  *
  * 인증: x-api-key = app_settings.miniapp_channel_sales_key (읽기 API 와 같은 키).
- * 받는 채널: smartstore | coupang 만. cafe24 는 OAuth 동기화가 직접 갱신하므로 거부한다(덮어쓰기 방지).
- * 본문: { source?: "erp", channel, days?, rows: [{ sale_date, orders, qty, revenue, canceled, top_items }] }
+ * 받는 채널: smartstore | coupang | groupbuy 만. cafe24 는 OAuth 동기화가 직접 갱신하므로 거부한다(덮어쓰기 방지).
+ * groupbuy 는 공구 발주서(.xlsx)를 일자별로 합쳐 보낸다(워크스페이스 스크립트 work/gonggu/bin/sync_groupbuy_invoice.py).
+ * 본문: { source?: "erp" | "invoice", channel, days?, rows: [{ sale_date, orders, qty, revenue, canceled, top_items }] }
  * upsert 키: (channel, sale_date). 개인정보 없음.
  */
 async function readSetting(key: string): Promise<{ value: string | null }> {
@@ -91,7 +92,9 @@ export async function POST(req: Request) {
         ok: true,
         days: parsed.days,
         orders: orderSum,
-        message: `운호 ERP 동기화 · ${parsed.days}일치 · 주문 ${orderSum}건`,
+        message: parsed.channel === "groupbuy"
+          ? `공구 발주서 반영 · ${parsed.days}일치 · 주문 ${orderSum}건 · ${revenueSum.toLocaleString("ko-KR")}원`
+          : `운호 ERP 동기화 · ${parsed.days}일치 · 주문 ${orderSum}건`,
       });
     } catch {
       /* 실행 기록 실패는 무시 */

@@ -1,4 +1,4 @@
-import { CHANNELS, CHANNEL_LABEL, type Channel } from "@/lib/channelSales";
+import { CHANNELS, CHANNEL_LABEL } from "@/lib/channelSales";
 import { ChannelCard, SyncAllButton, type ChannelCardStatus } from "./ChannelSalesClient";
 import "../hub/hub.css";
 import "./channel-sales.css";
@@ -7,8 +7,13 @@ import "./channel-sales.css";
 // 같은 화면을 미리보기·테스트에서도 그대로 띄울 수 있게 한다.
 // 홈(/hub)·테이블허브와 같은 라이트 톤(.cs)으로 표시한다.
 
+/** 이 화면이 보여 주는 채널 — 직접 API 3채널 + 공구(공구 발주서 반영분). */
+const VIEW_CHANNELS = [...CHANNELS, "groupbuy"] as const;
+type ViewChannel = (typeof VIEW_CHANNELS)[number];
+const VIEW_LABEL: Record<ViewChannel, string> = { ...CHANNEL_LABEL, groupbuy: "공구" };
+
 export type ChannelSalesRow = {
-  channel: Channel; sale_date: string; orders: number; qty: number; revenue: number; canceled: number;
+  channel: ViewChannel; sale_date: string; orders: number; qty: number; revenue: number; canceled: number;
   top_items: { name: string; qty: number; revenue: number }[];
 };
 
@@ -29,7 +34,7 @@ export default function ChannelSalesView({ today, days, rows, status, isOwner, c
   const sum = (pred: (r: ChannelSalesRow) => boolean) => rows.filter(pred).reduce((a, r) => a + r.revenue, 0);
   const month = today.slice(0, 7);
   const yesterday = days[days.length - 2];
-  const byDay = days.slice().reverse().map((d) => ({ d, cells: CHANNELS.map((c) => rows.find((r) => r.channel === c && r.sale_date === d) ?? null) }));
+  const byDay = days.slice().reverse().map((d) => ({ d, cells: VIEW_CHANNELS.map((c) => rows.find((r) => r.channel === c && r.sale_date === d) ?? null) }));
   const maxDay = Math.max(1, ...byDay.map((x) => x.cells.reduce((a, r) => a + (r?.revenue ?? 0), 0)));
   const items = new Map<string, { qty: number; revenue: number }>();
   for (const r of rows) for (const it of r.top_items ?? []) {
@@ -44,7 +49,7 @@ export default function ChannelSalesView({ today, days, rows, status, isOwner, c
         <div className="cs-top-txt">
           <div className="cs-eyebrow">매출 연동 · 운호컴퍼니</div>
           <h1>채널 매출 연동</h1>
-          <p>스마트스토어 · 카페24 · 쿠팡 주문을 매일 06:50에 가져와 채널별 일 매출로 합칩니다. 금액은 결제 금액(VAT 포함, 취소·반품 제외)이고 주문자 정보는 저장하지 않습니다.</p>
+          <p>스마트스토어 · 카페24 · 쿠팡 주문을 매일 06:50에 가져와 채널별 일 매출로 합칩니다. 공구는 공구 발주서 집계를 반영합니다. 금액은 결제 금액(VAT 포함, 취소·반품 제외)이고 주문자 정보는 저장하지 않습니다.</p>
         </div>
         <div className="cs-actions">
           <SyncAllButton />
@@ -72,9 +77,9 @@ export default function ChannelSalesView({ today, days, rows, status, isOwner, c
           <div className="cs-kpi-val">{won(sum((r) => r.sale_date === yesterday))}원</div>
           <div className="cs-kpi-sub">결제 기준 · 취소 제외</div>
         </div>
-        {CHANNELS.map((c) => (
+        {VIEW_CHANNELS.map((c) => (
           <div key={c} className="cs-kpi">
-            <div className="cs-kpi-lbl">{CHANNEL_LABEL[c]}</div>
+            <div className="cs-kpi-lbl">{VIEW_LABEL[c]}</div>
             <div className="cs-kpi-val">{won(sum((r) => r.channel === c && r.sale_date.startsWith(month)))}원</div>
             <div className="cs-kpi-sub">이번 달</div>
           </div>
@@ -100,7 +105,7 @@ export default function ChannelSalesView({ today, days, rows, status, isOwner, c
               <thead>
                 <tr>
                   <th>날짜</th>
-                  {CHANNELS.map((c) => <th key={c} className="cs-num">{CHANNEL_LABEL[c]}</th>)}
+                  {VIEW_CHANNELS.map((c) => <th key={c} className="cs-num">{VIEW_LABEL[c]}</th>)}
                   <th className="cs-num">합계</th>
                   <th className="cs-num">주문</th>
                   <th className="cs-barcol" aria-label="합계 막대"></th>

@@ -5,7 +5,12 @@
  * 숫자가 없는 채널은 0원으로 만들지 않고 hasRows=false("미집계")로 둔다.
  * 순수 계산만 두어 화면·테스트가 함께 쓴다.
  */
-import { CHANNELS, CHANNEL_LABEL, addDays, type Channel } from "./channelSales";
+import { CHANNELS, CHANNEL_LABEL, addDays } from "./channelSales";
+
+/** 채널 월 요약이 보여 주는 채널 — 직접 API 3채널 + 공구(공구 발주서 반영분). */
+export const SUMMARY_CHANNELS = [...CHANNELS, "groupbuy"] as const;
+export type SummaryChannel = (typeof SUMMARY_CHANNELS)[number];
+export const SUMMARY_CHANNEL_LABEL: Record<SummaryChannel, string> = { ...CHANNEL_LABEL, groupbuy: "공구" };
 
 export type ChannelDailyRow = {
   channel: string;
@@ -23,7 +28,7 @@ export type ChannelSyncLogRow = {
 };
 
 export type ChannelMonthItem = {
-  channel: Channel;
+  channel: SummaryChannel;
   label: string;
   /** 이번 달 합계(원). 그 채널 행이 없으면 0 */
   monthRevenue: number;
@@ -70,7 +75,7 @@ export function summarizeChannelMonth(
   const sumRev = (list: ChannelDailyRow[]) => list.reduce((a, r) => a + num(r.revenue), 0);
   const sumOrd = (list: ChannelDailyRow[]) => list.reduce((a, r) => a + num(r.orders), 0);
 
-  const channels: ChannelMonthItem[] = (CHANNELS as readonly Channel[]).map((ch) => {
+  const channels: ChannelMonthItem[] = (SUMMARY_CHANNELS as readonly SummaryChannel[]).map((ch) => {
     const mine = monthRows.filter((r) => r.channel === ch);
     const y = yRows.filter((r) => r.channel === ch);
     const log =
@@ -79,7 +84,7 @@ export function summarizeChannelMonth(
         .sort((a, b) => String(b.ran_at).localeCompare(String(a.ran_at)))[0] ?? null;
     return {
       channel: ch,
-      label: CHANNEL_LABEL[ch],
+      label: SUMMARY_CHANNEL_LABEL[ch],
       monthRevenue: sumRev(mine),
       monthOrders: sumOrd(mine),
       yesterdayRevenue: y.length ? sumRev(y) : null,

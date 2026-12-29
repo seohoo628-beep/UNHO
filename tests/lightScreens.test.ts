@@ -141,13 +141,14 @@ test("영업현황(mdt_sales): 기록 없음과 0원을 구분하고 payables �
   assert.equal(by.cafe24.hasRows, true);
   assert.equal(by.smartstore.hasRows, false);
   assert.equal(by.coupang.hasRows, false);
+  assert.equal(by.groupbuy.hasRows, false);
 
   const notes = situationNotes(base).join("\n");
   assert.match(notes, /P&L 스냅샷 기준일 09\/18\(미갱신\)/);
   assert.match(notes, /영업이익률 같은 비율은 표시하지 않습니다/);
   assert.match(notes, /미지급: payables 기준 지급예정일이 지난 잔액 6\.8억\(20건 · 지급예정일 최대 2026-09-30\)/);
   assert.match(notes, /channel_sales_daily 실제 수집분\(카페24\(자사몰\)\)/);
-  assert.match(notes, /스마트스토어·쿠팡 미집계/);
+  assert.match(notes, /스마트스토어·쿠팡·공구 미집계/);
   assert.match(notes, /“기록 전”/);
   assert.equal(krw(684350578), "6.8억");
   assert.equal(krw(130500), "13만");
@@ -170,6 +171,27 @@ test("채널 월 요약: 수집 행이 없으면 0원이 아니라 null(미집�
   assert.equal(r.monthRevenue, 9000);
   assert.equal(r.yesterdayRevenue, 5000);
   assert.equal(r.channels.find((c) => c.channel === "cafe24")!.lastOk, false);
+});
+
+test("채널 월 요약: 공구 발주서(groupbuy) 행도 채널 목록과 합계에 함께 잡힌다", () => {
+  const r = summarizeChannelMonth(
+    [
+      { channel: "smartstore", sale_date: "2026-12-28", orders: 1, revenue: 10000 },
+      { channel: "groupbuy", sale_date: "2026-12-28", orders: 7, revenue: 443600 },
+      { channel: "groupbuy", sale_date: "2026-12-29", orders: 6, revenue: 268400 },
+    ],
+    [{ channel: "groupbuy", ran_at: "2026-12-29T01:00:00Z", ok: true, message: "공구 발주서 반영 · 2일치 · 주문 13건 · 712,000원" }],
+    "2026-12-29"
+  );
+  const gb = r.channels.find((c) => c.channel === "groupbuy")!;
+  assert.equal(gb.label, "공구");
+  assert.equal(gb.hasRows, true);
+  assert.equal(gb.monthRevenue, 712000);
+  assert.equal(gb.monthOrders, 13);
+  assert.equal(gb.lastOk, true);
+  assert.equal(r.monthRevenue, 722000);
+  assert.equal(r.monthOrders, 14);
+  assert.deepEqual(r.channels.map((c) => c.channel), ["smartstore", "cafe24", "coupang", "groupbuy"]);
 });
 
 test("영업현황 화면: 온라인 실매출 카드 + 기록 전/미집계 구분, 기능 유지", () => {
