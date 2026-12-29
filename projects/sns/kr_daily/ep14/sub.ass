@@ -1,0 +1,25 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Series,Pretendard SemiBold,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,3,10,0,8,70,70,95,1
+Style: Top,Pretendard,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,1,0,0,0,100,100,0,0,1,4,2,8,60,60,185,1
+Style: Fixed,Pretendard SemiBold,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,1,0,0,0,100,100,0,0,1,4,2,2,60,60,420,1
+Style: Say,Pretendard,66,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,5,1,2,60,60,530,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 2,0:00:00.00,0:00:13.00,Series,,0,0,0,,직장인생존기 #14
+Dialogue: 1,0:00:00.00,0:00:13.00,Top,,0,0,0,,솔직해지는 연습 삼아\N이직 면접을 녹화해 봤다
+Dialogue: 1,0:00:00.00,0:00:13.00,Fixed,,0,0,0,,그리고 이 순간이 찍혔다
+Dialogue: 0,0:00:00.13,0:00:02.50,Say,,0,0,0,,{\fs44\c&HD0D0D0&}(면접관){\r}\N지원자님을 가장 움직이게 하는\N사람은 누구예요?
+Dialogue: 0,0:00:03.33,0:00:04.60,Say,,0,0,0,,저희 팀장님이요.
+Dialogue: 0,0:00:04.64,0:00:05.50,Say,,0,0,0,,진짜 싫거든요.
+Dialogue: 0,0:00:06.36,0:00:07.18,Say,,0,0,0,,저렇게는 안 살아야지,
+Dialogue: 0,0:00:07.20,0:00:08.20,Say,,0,0,0,,하면서 버텨요.
+Dialogue: 0,0:00:08.91,0:00:09.55,Say,,0,0,0,,이해되시죠?
+Dialogue: 0,0:00:09.87,0:00:11.20,Say,,0,0,0,,응. 이해돼.
