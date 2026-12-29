@@ -51,9 +51,14 @@ test("역할 권한 가드: 직원<매니저<대표<마스터, 기능별 요구 
 });
 
 test("기록 종류별 쓰기 권한: 직원은 설정·직원·근무표·근태·시스템 기록을 쓸 수 없다", () => {
-  // 직원이 직접 쓸 수 있는 것: 장부(tx)·예약·식자재·체크리스트 등 일반 업무 기록
-  for (const kind of ["tx", "reservation", "ingredient", "recipe", "stockcount", "checkTemplate", "checkItem", "review", "content", "table", "cashcount"]) {
+  // 직원이 직접 쓸 수 있는 것: 예약·식자재·체크리스트 등 일반 업무 기록
+  for (const kind of ["reservation", "ingredient", "recipe", "stockcount", "checkTemplate", "checkItem", "review", "content", "table"]) {
     assert.equal(kindWriteError("staff", kind), null, `staff 가 ${kind} 를 쓸 수 있어야 합니다`);
+  }
+  // 장부 기록(tx·fixed·batch·template·vendor·cashcount·posmonth·poshourly)은 대표(owner·master)만 — 매니저·직원 모두 차단(2026-12-29).
+  for (const kind of ["tx", "fixed", "batch", "template", "vendor", "cashcount", "posmonth", "poshourly"]) {
+    for (const role of ["staff", "manager", "guest"] as Role[]) assert.equal(kindWriteError(role, kind), "대표 권한만 열람할 수 있습니다.", `${role} ${kind}`);
+    for (const role of ["owner", "master"] as Role[]) assert.equal(kindWriteError(role, kind), null, `${role} ${kind}`);
   }
   // 직원이 못 쓰는 것
   for (const kind of ["settings", "staff", "shift", "attendance"]) assert.ok(kindWriteError("staff", kind), `staff 는 ${kind} 쓰기 차단`);
@@ -92,13 +97,13 @@ test("부트스트랩 필터: 내 매장만 내려가고, 직원은 직원 명�
     rec({ id: "cmp-1", kind: "compliance", storeId: "daewoon", name: "보건증" }),
   ];
   const staffView = visibleRecordsFor({ role: "staff", stores: ["daewoon"], name: "김직원", memberId: "member-a" }, records).map((r) => r.id).sort();
-  assert.deepEqual(staffView, ["att-own", "tx-d1"]); // 다른 매장(tx-b1·att-black)·직원 명부(staff-1)·타 직원 근태(att-other)·매니저 전용(cmp-1)은 0건
+  assert.deepEqual(staffView, ["att-own"]); // 다른 매장(tx-b1·att-black)·직원 명부(staff-1)·타 직원 근태(att-other)·매니저 전용(cmp-1)·장부(tx-d1: 대표 권한 전용)는 0건
 
   const managerView = visibleRecordsFor({ role: "manager", stores: ["daewoon"], name: "박매니저", memberId: "member-m" }, records).map((r) => r.id).sort();
-  assert.deepEqual(managerView, ["att-other", "att-own", "cmp-1", "staff-1", "tx-d1"]);
+  assert.deepEqual(managerView, ["att-other", "att-own", "cmp-1", "staff-1"]); // 매니저에게도 장부(tx-d1)는 내려가지 않는다
 
   const ownerView = visibleRecordsFor({ role: "owner", stores: ["daewoon"], name: "최대표" }, records).map((r) => r.id).sort();
-  assert.deepEqual(ownerView, ["att-other", "att-own", "cmp-1", "staff-1", "tx-d1"]);
+  assert.deepEqual(ownerView, ["att-other", "att-own", "cmp-1", "staff-1", "tx-d1"]); // 대표(owner)는 장부를 본다
 
   // 마스터라도 배정된 매장 밖은 없음(마스터 배정에는 전체 매장이 들어 있음)
   const masterView = visibleRecordsFor({ role: "master", stores: ["daewoon", "black"], name: "최운호" }, records);
@@ -108,9 +113,12 @@ test("부트스트랩 필터: 내 매장만 내려가고, 직원은 직원 명�
   // 게스트(배정 매장 없음)는 한 건도 못 본다
   assert.deepEqual(visibleRecordsFor({ role: "guest", stores: [], name: "게스트" }, records), []);
 
-  // 새 지점 계정: 지점 매장 하나만 배정 → 다른 지점·본사 기록은 0건
-  const branchView = visibleRecordsFor({ role: "manager", stores: ["store-ab12cd34"], name: "이지점", memberId: "member-z" }, [...records, rec(tx("tx-branch", "store-ab12cd34"))]).map((r) => r.id);
-  assert.deepEqual(branchView, ["tx-branch"]);
+  // 새 지점 계정: 지점 매장 하나만 배정 → 다른 지점·본사 기록은 0건(장부 tx 는 매니저에게 내려가지 않는다)
+  const branchRecords = [...records, rec(tx("tx-branch", "store-ab12cd34")), rec({ id: "resv-branch", kind: "reservation", storeId: "store-ab12cd34", date: "2026-12-26", time: "18:00", name: "예약자", party: 2, channel: "전화", status: "확정" })];
+  const branchView = visibleRecordsFor({ role: "manager", stores: ["store-ab12cd34"], name: "이지점", memberId: "member-z" }, branchRecords).map((r) => r.id);
+  assert.deepEqual(branchView, ["resv-branch"]);
+  const branchOwner = visibleRecordsFor({ role: "owner", stores: ["store-ab12cd34"], name: "지점 대표" }, branchRecords).map((r) => r.id);
+  assert.deepEqual(branchOwner.sort(), ["resv-branch", "tx-branch"]);
 });
 
 test("계정 매장 목록 정규화: 기본 4매장 + store-xxxx 만 허용, 중복·모르는 값은 버린다", () => {

@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTh } from "@th/lib/store";
 import { MonthBars, PageHead } from "@th/components/ui";
+import { LedgerOnly } from "@th/components/LedgerOnly";
 import { STORES, storeName } from "@th/lib/stores";
 import { channelMix, daysInMonth, monthlySales, pnlRows, salesSplit, storeCompare, summarize } from "@th/lib/finance";
 import { estimateLaborWithLedger } from "@th/lib/payroll";
@@ -140,4 +141,4 @@ function Report() {
   );
 }
 
-export default function Page() { return <Suspense><Report /></Suspense>; }
+export default function Page() { return <LedgerOnly><Suspense><Report /></Suspense></LedgerOnly>; }

@@ -2,7 +2,7 @@
 // 서버 액션(actions.ts)과 단위 테스트가 같은 규칙을 본다.
 // - 모든 접근은 "승인 때 배정된 매장(stores)" 안으로만 제한한다.
 // - 직원(staff)은 직원 명부·타 직원 근태를 볼 수 없고, 설정·직원 기록을 쓸 수 없다.
-import { canOf, hiddenKindsFor, type AnyRecord, type Attendance, type Role } from "./types";
+import { LEDGER_KINDS, canOf, hiddenKindsFor, type AnyRecord, type Attendance, type Role } from "./types";
 import { isOwnAttendance } from "./attendance";
 
 // 화면 저장(thSave)으로는 다룰 수 없고 전용 함수로만 쓰는 기록 종류.
@@ -10,12 +10,20 @@ import { isOwnAttendance } from "./attendance";
 export const SYSTEM_KINDS = ["member", "photo", "push", "notice", "poskey", "audit", "qrcard", "invite"] as const;
 const SYSTEM_KIND_SET = new Set<string>(SYSTEM_KINDS);
 
-export type Need = "staff" | "settings" | "members";
+export type Need = "staff" | "settings" | "members" | "ledger";
+/** 장부(회계) 열람·수정은 대표(owner·master)만 — 화면·서버가 같은 문구를 쓴다. */
+export const LEDGER_MSG = "대표 권한만 열람할 수 있습니다.";
 export const NEED_MSG: Record<Need, string> = {
   staff: "매니저 이상 권한이 필요합니다.",
   settings: "대표 권한이 필요합니다.",
   members: "마스터(대표) 전용 기능입니다.",
+  ledger: LEDGER_MSG,
 };
+const LEDGER_KIND_SET = new Set<string>(LEDGER_KINDS);
+/** 장부 기록 종류인지(tx·fixed·batch·template·vendor·cashcount·posmonth·poshourly). */
+export function isLedgerKind(kind: string): boolean {
+  return LEDGER_KIND_SET.has(kind);
+}
 export const STORE_MSG = "매장을 선택해 주세요.";
 export const UI_WRITE_DENIED_MSG = "이 기록은 화면에서 직접 바꿀 수 없습니다.";
 export const ATTENDANCE_WRITE_DENIED_MSG = "근태 기록은 출퇴근 버튼으로만 남길 수 있습니다. 수정은 매니저에게 요청해 주세요.";
@@ -24,6 +32,11 @@ export const ATTENDANCE_WRITE_DENIED_MSG = "근태 기록은 출퇴근 버튼으
 export function needError(role: Role, need?: Need): string | null {
   if (!need) return null;
   return canOf(role)[need] ? null : NEED_MSG[need];
+}
+
+/** 장부(회계) 기록을 읽거나 쓸 수 있는 역할인지 — 대표(master·owner)만 true. */
+export function canUseLedger(role: Role | string | null | undefined): boolean {
+  return !!canOf((role || "guest") as Role).ledger;
 }
 
 /** 그 매장이 이 계정에 배정돼 있는지. 배정되지 않았으면 안내 문장, 아니면 null. */
@@ -36,6 +49,8 @@ export function storeAccessError(stores: readonly string[] | null | undefined, s
 export function kindWriteError(role: Role, kind: string): string | null {
   const can = canOf(role);
   if (SYSTEM_KIND_SET.has(kind)) return UI_WRITE_DENIED_MSG;
+  // 장부(거래·고정비·가져오기 이력/양식·거래처·현금 시재·POS 매출 집계)는 대표(owner·master)만 쓸 수 있다.
+  if (LEDGER_KIND_SET.has(kind) && !can.ledger) return LEDGER_MSG;
   if (kind === "settings" && !can.settings) return NEED_MSG.settings;
   if ((kind === "staff" || kind === "shift") && !can.staff) return NEED_MSG.staff;
   // 배달 정산(실입금·수수료)·메뉴 원가/마진·위생 서류는 민감한 재무·인사 정보라 직원(staff)은 쓰지 못한다(매니저 이상).

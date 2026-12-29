@@ -207,8 +207,8 @@ test("월 귀속: 일요일이 그 달에 있는 주가 그 달 주휴수당, �
 });
 
 test("권한 가드: 직원(staff)은 본인 근태만, 고정 QR 발급·재발급과 급여 합산은 매니저 이상", () => {
-  assert.deepEqual(canOf("staff"), { staff: false, settings: false, members: false });
-  assert.deepEqual(canOf("manager"), { staff: true, settings: false, members: false });
+  assert.deepEqual(canOf("staff"), { staff: false, settings: false, members: false, ledger: false });
+  assert.deepEqual(canOf("manager"), { staff: true, settings: false, members: false, ledger: false });
   assert.equal(canOf("owner").staff, true); assert.equal(canOf("master").members, true);
 
   assert.equal(isOwnAttendance({ memberId: "member-a", staffId: "s1", staffName: "김직원" }, { memberId: "member-a", name: "김직원" }), true);

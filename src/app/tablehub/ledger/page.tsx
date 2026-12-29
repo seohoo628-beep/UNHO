@@ -10,6 +10,7 @@ import { PeriodNavigator } from "@th/components/PeriodNavigator";
 import { openPhotoSheet } from "@th/components/PhotoSheet";
 import { showReceiptProfitToast } from "@th/components/ReceiptProfitToast";
 import { WonInput } from "@th/components/WonInput";
+import { LedgerOnly } from "@th/components/LedgerOnly";
 import { STORES, storeName } from "@th/lib/stores";
 import { periodRange, summarize, todayKst, won, type Period } from "@th/lib/finance";
 import { applyTxEdit, TX_EDIT_TYPES, validateTxEdit, type TxEditInput } from "@th/lib/txEdit";
@@ -42,8 +43,8 @@ const noteOf = (t: Tx) => [t.vendor, t.memo, t.discount ? `할인 ${t.discount.t
 
 function Ledger() {
   const th = useTh();
-  // 장부(tx) 삭제는 매니저 이상만. 직원(staff) 계정에는 삭제 버튼을 비활성으로 두고 사유를 알린다(서버 thRemove 도 막는다).
-  const canDeleteTx = th.can.staff;
+  // 장부(tx)는 대표 권한 전용 — 이 화면은 LedgerOnly 가 허용된 계정에서만 그린다.
+  const canDeleteTx = th.can.ledger;
   const qs = useSearchParams();
   const router = useRouter();
   // 홈 카드·인건비·식자재·지출 드릴다운: 주소의 period·date·filter·category 로 기간·필터를 바로 건다.
@@ -163,7 +164,7 @@ function Ledger() {
                 </div>
                 <div className="side"><b className={t.type === "매출" ? "th-pos" : ""}>{t.type === "매출" ? "+" : "−"}{t.amount.toLocaleString("ko-KR")}</b><div className="acts"><button className="th-btn sm ghost" data-edit="1" onClick={() => setEditing(t)}>수정</button>{canDeleteTx
                   ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
-                  : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div></div>
+                  : <button className="th-btn sm ghost" disabled title="장부 기록 삭제는 대표 권한만 할 수 있습니다.">삭제</button>}</div></div>
               </div>
             ))}
           </div>
@@ -182,7 +183,7 @@ function Ledger() {
                     <td className="num th-muted">{t.fee ? `${t.fee.toLocaleString("ko-KR")}${t.feeEstimated ? " 추정" : ""}` : ""}</td>
                     <td className="num"><div className="th-rowacts"><button className="th-btn sm ghost" data-edit="1" onClick={() => setEditing(t)}>수정</button>{canDeleteTx
                       ? <button className="th-btn sm ghost danger" onClick={() => confirm("이 거래를 삭제할까요?") && th.remove(t.id)}>삭제</button>
-                      : <button className="th-btn sm ghost" disabled title="직원 계정은 기존 장부 기록을 삭제할 수 없습니다. 매니저 이상에게 삭제를 요청해 주세요.">삭제</button>}</div></td>
+                      : <button className="th-btn sm ghost" disabled title="장부 기록 삭제는 대표 권한만 할 수 있습니다.">삭제</button>}</div></td>
                   </tr>
                 ))}
               </tbody>
@@ -193,7 +194,7 @@ function Ledger() {
         <p className="th-small th-muted" style={{ marginTop: 10 }}>{pos ? `${pos.label} POS 실매출은 위 「조회 매출」에 반영 · 아래 목록은 일별 장부 기록입니다 · ` : ""}{from} — {to} · {shown.length}건{shown.length > 300 ? " (최근 300건 표시)" : ""} · 금액은 부가세 포함 기준입니다.</p>
         {kpi.nonOpNote && <p className="th-small th-muted" style={{ marginTop: 6 }}>{kpi.nonOpNote}</p>}
         {kpi.posPartialNote && <p className="th-small th-muted" style={{ marginTop: 6 }}>{kpi.posPartialNote}</p>}
-        {!canDeleteTx && <p className="th-small th-muted" style={{ marginTop: 6 }}>직원 계정은 기존 장부 기록을 삭제할 수 없습니다(입력·금액 수정은 가능). 삭제는 매니저·대표에게 요청해 주세요.</p>}
+        {!canDeleteTx && <p className="th-small th-muted" style={{ marginTop: 6 }}>장부 기록 삭제는 대표 권한만 할 수 있습니다.</p>}
       </div>
       </div>
 
@@ -211,7 +212,8 @@ function Ledger() {
   );
 }
 
-export default function Page() { return <Suspense fallback={null}><Ledger /></Suspense>; }
+// 장부(돈 들어온 것·나간 것)는 대표 권한(owner·master) 전용 — 아니면 「대표 권한만 열람할 수 있습니다」만 보여 준다.
+export default function Page() { return <LedgerOnly><Suspense fallback={null}><Ledger /></Suspense></LedgerOnly>; }
 
 function CameraIcon() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.1-1.8h6.4L16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.4" r="3.4" /></svg>;
@@ -758,7 +760,7 @@ function PasteTx({ onClose }: { onClose: () => void }) {
 
 function Batches({ onClose }: { onClose: () => void }) {
   const th = useTh();
-  const canDeleteTx = th.can.staff; // 되돌리기는 장부 삭제 — 매니저 이상만
+  const canDeleteTx = th.can.ledger; // 되돌리기는 장부 삭제 — 대표 권한만
   const list = useMemo(() => th.all<Batch>("batch").slice().sort((a, b) => (b.createdAt ?? b.id).localeCompare(a.createdAt ?? a.id)), [th]);
   return (
     <Modal title="가져오기 이력" onClose={onClose}>
@@ -771,7 +773,7 @@ function Batches({ onClose }: { onClose: () => void }) {
               <td className="num">{b.count}</td><td className="num">{b.skipped}</td><td>{b.createdBy ?? ""}</td>
               <td className="num">{b.undone ? <span className="th-tag">되돌림</span> : canDeleteTx
                 ? <button className="th-btn sm danger" onClick={async () => { if (confirm(`「${b.fileName}」로 들어온 ${b.count}건을 모두 삭제할까요?`) && (await th.undoBatch(b.id))) th.toast("되돌렸습니다."); }}>되돌리기</button>
-                : <button className="th-btn sm" disabled title="직원 계정은 가져오기 되돌리기(장부 삭제)를 할 수 없습니다. 매니저 이상에게 요청해 주세요.">되돌리기</button>}</td>
+                : <button className="th-btn sm" disabled title="가져오기 되돌리기(장부 삭제)는 대표 권한만 할 수 있습니다.">되돌리기</button>}</td>
             </tr>
           ))}</tbody>
         </table></div>

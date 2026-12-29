@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "./ui";
+import { useTh } from "../lib/store";
 
 export const PHOTO_SHEET_EVENT = "th:photo-sheet";
 
@@ -32,13 +33,16 @@ const ICON = [
 ];
 
 export function PhotoSheetModal({ onClose }: { onClose: () => void }) {
+  const th = useTh();
+  // 「매출 영수증」은 장부(/tablehub/ledger) 입력이라 대표 권한만 보인다(2026-12-29 장부 대표 권한 전용).
+  const targets = PHOTO_TARGETS.filter((t) => th.can.ledger || !t.href.startsWith("/tablehub/ledger"));
   return (
     <Modal title="사진 촬영" onClose={onClose}>
       <p className="th-photosheet-lead">무엇을 찍을까요? 영수증·거래명세서·근무표를 찍으면 글자를 읽어 입력 화면에 채워 드립니다.</p>
       <div className="th-photosheet">
-        {PHOTO_TARGETS.map((t, i) => (
+        {targets.map((t, i) => (
           <Link key={t.href} href={t.href} onClick={onClose} className="th-photosheet-item">
-            <span className="th-photosheet-ico" aria-hidden="true">{ICON[i]}</span>
+            <span className="th-photosheet-ico" aria-hidden="true">{ICON[PHOTO_TARGETS.indexOf(t) % ICON.length]}</span>
             <span className="grow"><b>{t.title}</b><span>{t.desc}</span></span>
             <span className="th-photosheet-arrow" aria-hidden="true">›</span>
           </Link>

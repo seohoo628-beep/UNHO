@@ -28,9 +28,13 @@ export default function Closing() {
   const stillIn = th.all<Attendance>("attendance").filter((a) => a.storeId === storeId && a.date === date && a.inAt && !a.outAt);
   const ledger = `/tablehub/ledger?close=${date}&store=${storeId}`;
 
+  // 매출 입력·현금 시재(장부)는 대표 권한만 — 대표가 아니면 체크리스트·퇴근 기록만 마감한다.
+  const canLedger = th.can.ledger;
   const steps = [
-    { key: "sales", title: "매출 입력", done: total > 0, state: total > 0 ? `${won(total)}원${close.total ? ` · 홀 ${won(close.hall)} / 배달 ${won(close.delivery)}` : ` · ${daySales.length}건`}` : "아직 입력하지 않았습니다", href: ledger, cta: total > 0 ? "수정" : "매출 입력" },
-    { key: "cash", title: "현금 시재", done: !!cash, warn: !!cash && cashOff(cash), state: cash ? (cash.diff === 0 ? `센 금액 ${won(cash.counted)}원 · 차액 없음` : `센 금액 ${won(cash.counted)}원 · 차액 ${cash.diff > 0 ? "+" : ""}${won(cash.diff)}원${cash.memo ? ` · ${cash.memo}` : ""}`) : "금고 현금을 세어 적습니다", href: ledger, cta: cash ? "수정" : "시재 입력" },
+    ...(canLedger ? [
+      { key: "sales", title: "매출 입력", done: total > 0, state: total > 0 ? `${won(total)}원${close.total ? ` · 홀 ${won(close.hall)} / 배달 ${won(close.delivery)}` : ` · ${daySales.length}건`}` : "아직 입력하지 않았습니다", href: ledger, cta: total > 0 ? "수정" : "매출 입력" },
+      { key: "cash", title: "현금 시재", done: !!cash, warn: !!cash && cashOff(cash), state: cash ? (cash.diff === 0 ? `센 금액 ${won(cash.counted)}원 · 차액 없음` : `센 금액 ${won(cash.counted)}원 · 차액 ${cash.diff > 0 ? "+" : ""}${won(cash.diff)}원${cash.memo ? ` · ${cash.memo}` : ""}`) : "금고 현금을 세어 적습니다", href: ledger, cta: cash ? "수정" : "시재 입력" },
+    ] : []),
     { key: "check", title: "체크리스트", done: comp.total > 0 && comp.done === comp.total, state: comp.total ? `${comp.done} / ${comp.total} 완료${comp.done < comp.total ? ` · 남은 항목: ${checks.filter((c) => !c.done).slice(0, 3).map((c) => c.title).join(", ")}` : ""}` : "오늘 항목이 없습니다", href: "/tablehub/checklist", cta: "체크리스트", skip: comp.total === 0 },
     { key: "out", title: "퇴근 기록", done: stillIn.length === 0, state: stillIn.length ? `퇴근을 찍지 않은 직원 ${stillIn.length}명: ${stillIn.map((a) => a.staffName).join(", ")}` : "퇴근 미기록 없음", href: "/tablehub/attendance", cta: "근태" },
   ];
@@ -61,6 +65,7 @@ export default function Closing() {
       </div>
       {date === th.today && <p className="th-small th-muted" style={{ marginTop: 12 }}>어제 마감을 못 했으면 날짜를 <button className="th-btn sm ghost" style={{ padding: "0 4px" }} onClick={() => setDate(addDays(th.today, -1))}>어제</button>로 바꿔 확인하세요.</p>}
 
+      {canLedger && (
       <div className="th-card th-rcp-promo">
         <div className="grow">
           <b>오늘 내 주머니에 진짜 남은 돈</b>
@@ -68,7 +73,8 @@ export default function Closing() {
         </div>
         <button type="button" className="th-btn pri" onClick={() => setReceipt(true)}>마감 영수증 카드</button>
       </div>
-      {receipt && <ClosingReceiptModal initStore={storeId} initDate={date} onClose={() => setReceipt(false)} />}
+      )}
+      {canLedger && receipt && <ClosingReceiptModal initStore={storeId} initDate={date} onClose={() => setReceipt(false)} />}
     </>
   );
 }

@@ -374,9 +374,11 @@ test("권한 가드: 직원(staff)·게스트는 계약서·급여명세서 목�
   assert.equal(canOf("master").staff, true);
 
   // 서버 부트스트랩: 직원·게스트에게는 직원 명부(kind="staff" — 급여·계약 조건·서명·급여명세서 교부 기록)를 내려 주지 않는다
-  assert.deepEqual(hiddenKindsFor("staff"), ["staff", "compliance", "menucost", "dlvsettle", "alimtalk"]);
-  assert.deepEqual(hiddenKindsFor("guest"), ["staff", "compliance", "menucost", "dlvsettle", "alimtalk"]);
-  assert.deepEqual(hiddenKindsFor("manager"), []);
+  // 2026-12-29  장부 대표 권한 전용: 장부 기록(LEDGER_KINDS)은 매니저 이상에게도 내려가지 않는다.
+  const LEDGER = ["tx", "fixed", "batch", "template", "vendor", "cashcount", "posmonth", "poshourly"];
+  assert.deepEqual(hiddenKindsFor("staff"), ["staff", "compliance", "menucost", "dlvsettle", "alimtalk", ...LEDGER]);
+  assert.deepEqual(hiddenKindsFor("guest"), ["staff", "compliance", "menucost", "dlvsettle", "alimtalk", ...LEDGER]);
+  assert.deepEqual(hiddenKindsFor("manager"), LEDGER);
   assert.deepEqual(hiddenKindsFor("owner"), []);
   assert.deepEqual(hiddenKindsFor("master"), []);
 
