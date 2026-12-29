@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useTh, uid } from "@th/lib/store";
 import { Empty, Field, Kpi, Modal, PageHead, Seg, StoreSelect, useDefaultStore } from "@th/components/ui";
 import { ImportWizard } from "@th/components/ImportWizard";
@@ -33,6 +34,7 @@ export default function Marketing() {
   return (
     <>
       <PageHead eyebrow="TELL YOUR STORE'S STORY" title="마케팅·리뷰" lead="리뷰를 한곳에 모아 답글 초안을 만들고, 게시글 초안을 준비합니다. 실제 게시는 각 채널에서 합니다.">
+        <Link className="th-btn" href="/tablehub/marketing/checklist">마케팅 체크리스트</Link>
         <button className="th-btn" onClick={() => setModal("import")}>리뷰 파일</button>
         <button className="th-btn" onClick={() => setModal("paste")}>리뷰 붙여넣기</button>
         <button className="th-btn pri" onClick={() => setModal("content")}>콘텐츠 초안</button>

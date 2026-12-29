@@ -24,7 +24,7 @@ export type Kind =
   | "reservation" | "table"
   | "staff" | "shift" | "attendance" | "qrcard"
   | "checkTemplate" | "checkItem"
-  | "content" | "review" | "settings" | "cashcount" | "posmonth" | "poshourly"
+  | "content" | "review" | "mktChannel" | "settings" | "cashcount" | "posmonth" | "poshourly"
   | "compliance" | "menucost" | "dlvsettle" | "invite"
   | "alimtalk";
 
@@ -199,6 +199,26 @@ export interface CheckItem extends Base { kind: "checkItem"; date: string; title
 export interface Content extends Base { kind: "content"; channel: string; title: string; body: string; planDate: string; status: "초안" | "발행 계획" | "발행 완료" }
 export interface Review extends Base { kind: "review"; date: string; channel: string; rating: number; body: string; reply?: string; author?: string }
 
+// ── 마케팅 채널 체크리스트(2026-12-29 대표 지시) ──────────────────────────────
+/** 채널 구분 — 국내 / 글로벌 / SNS·콘텐츠 / 결제·매장오프라인 / 상시 운영·품질 루틴. */
+export type MarketingCategory = "국내" | "글로벌" | "SNS·콘텐츠" | "결제·매장오프라인" | "상시 운영·품질 루틴";
+/** 등록 상태. 완료율은 「등록완료」만 완료로 센다. */
+export type MarketingStatus = "등록완료" | "검토중" | "미등록" | "보류";
+/** 매장별 마케팅 채널 등록 현황 1건. th_records(kind="mktChannel")에 저장한다. */
+export interface MarketingChannel extends Base {
+  kind: "mktChannel";
+  name: string; // 채널명
+  category: MarketingCategory; // 구분(국내·글로벌·SNS·콘텐츠·결제·매장오프라인·상시 운영·품질 루틴)
+  region?: string; // 권역·주기(네이버·영문권·중화권·방한 외국인·주 1회·일일 KPI 등)
+  status: MarketingStatus; // 등록 상태
+  url?: string; // 등록·관리 URL
+  memo?: string; // 메모·비고
+  owner?: string; // 담당자
+  lastChecked?: string; // 최종 점검일 YYYY-MM-DD
+  sort?: number; // 표시 순서
+  seedKey?: string; // 기본 시드 채널 구분 키(중복 시드 방지)
+}
+
 export interface StoreSettings extends Base {
   kind: "settings";
   dailyTarget: number; // 홀·배달 목표를 나눠 적으면 그 합
@@ -339,7 +359,7 @@ export interface AlimtalkSettings extends Base {
 
 export type AnyRecord =
   | Tx | Batch | Template | FixedCost | Vendor | Ingredient | Recipe | MenuSale | StockCount
-  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | QrCard | CheckTemplate | CheckItem | Content | Review | StoreSettings
+  | CashCount | PosMonth | PosHourly | Reservation | TableDef | Staff | Shift | Attendance | QrCard | CheckTemplate | CheckItem | Content | Review | MarketingChannel | StoreSettings
   | ComplianceRecord | MenuCostEntry | DeliverySettlement | AlimtalkSettings;
 
 export type Mode = "demo" | "live";

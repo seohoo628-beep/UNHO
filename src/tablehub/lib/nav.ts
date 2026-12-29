@@ -20,6 +20,7 @@ export const NAV: NavItem[] = [
   { href: "/tablehub/members", label: "가입 승인·권한", short: "승인", group: "TEAM & OPERATIONS", need: "members" },
   { href: "/tablehub/checklist", label: "업무 체크리스트", short: "체크", group: "TEAM & OPERATIONS" },
   { href: "/tablehub/marketing", label: "마케팅·리뷰", short: "마케팅", group: "GROWTH" },
+  { href: "/tablehub/marketing/checklist", label: "마케팅 체크리스트", short: "채널체크", group: "GROWTH" },
   { href: "/tablehub/channels", label: "채널 허브", short: "채널", group: "GROWTH" },
   { href: "/tablehub/billing", label: "구독·결제", short: "구독", group: "GROWTH" },
   { href: "/tablehub/settings", label: "설정·알림", short: "설정", group: "GROWTH" },
@@ -36,6 +37,17 @@ export function navAllowed(n: NavItem, role: Role | string | null | undefined, s
   if (n.need && !can[n.need]) return false;
   if (n.hq && !hqBoardAccess(role, stores).allowed) return false;
   return true;
+}
+
+/**
+ * 지금 경로가 속한 사이드바·전체 메뉴 항목 하나(가장 긴 경로 우선).
+ * 중첩 경로(/tablehub/marketing/checklist)에서 부모 메뉴(/tablehub/marketing)까지 함께 켜지지 않게 한다.
+ */
+export function activeNavHref(path: string, items: readonly NavItem[] = NAV): string | null {
+  const hit = items
+    .filter((n) => (n.href === "/tablehub" ? path === n.href : path === n.href || path.startsWith(`${n.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return hit ? hit.href : null;
 }
 
 /**

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV as ALL_NAV, navAllowed } from "../lib/nav";
+import { activeNavHref, NAV as ALL_NAV, navAllowed } from "../lib/nav";
 import { STORES, invitePath, storeTabs } from "../lib/stores";
 import { useTh } from "../lib/store";
 import { ROLE_LABEL, type CheckItem } from "../lib/types";
@@ -47,9 +47,11 @@ function useScrollHints(key: string) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const th = useTh();
-  const on = (href: string) => (href === "/tablehub" ? path === href : path.startsWith(href));
   const todo = th.of<CheckItem>("checkItem").filter((c) => c.date === th.today && !c.done).length;
   const NAV = ALL_NAV.filter((n) => navAllowed(n, th.role, th.stores, th.can));
+  // 중첩 경로(/tablehub/marketing/checklist)에서는 가장 긴 메뉴 하나만 켠다.
+  const activeHref = activeNavHref(path, NAV);
+  const on = (href: string) => href === activeHref;
   const groups = [...new Set(NAV.map((n) => n.group))];
   // 매장별 초대 링크로 들어온 체험(로그인 전) 화면은 그 매장 하나만 쓴다.
   const invite = th.mode === "demo" && th.stores.length === 1 ? th.stores[0] : null;

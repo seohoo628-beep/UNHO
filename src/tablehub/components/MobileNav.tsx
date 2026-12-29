@@ -4,7 +4,7 @@
 // 하단 탭: 홈 · 장부 · [사진 촬영] · 매출분석 · 출퇴근. 매장 등록·관리와 직원·급여를 포함한 나머지 메뉴는 상단 메뉴 버튼(≡)으로 연다.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV, mobileTabOn as isOn, navAllowed } from "../lib/nav";
+import { activeNavHref, NAV, mobileTabOn as isOn, navAllowed } from "../lib/nav";
 import { useTh } from "../lib/store";
 import { Modal } from "./ui";
 import { openPhotoSheet } from "./PhotoSheet";
@@ -58,6 +58,7 @@ export function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () 
   const path = usePathname();
   if (!open) return null;
   const list = NAV.filter((n) => navAllowed(n, th.role, th.stores, th.can));
+  const activeHref = activeNavHref(path, list);
   const groups = [...new Set(list.map((n) => n.group))];
   return (
     <Modal title="전체 메뉴" onClose={onClose}>
@@ -67,7 +68,7 @@ export function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () 
             <h3 className="th-mmenu-h">{GROUP_KO[g] ?? g}</h3>
             <div className="th-mmenu-grid">
               {list.filter((n) => n.group === g).map((n) => (
-                <Link key={n.href} href={n.href} onClick={onClose} className={`th-mmenu-item${isOn(path, n.href) ? " on" : ""}`}>
+                <Link key={n.href} href={n.href} onClick={onClose} className={`th-mmenu-item${activeHref === n.href ? " on" : ""}`}>
                   {n.href === "/tablehub" ? "홈" : n.label}
                   {n.href === "/tablehub/members" && th.pending > 0 && <span className="cnt">{th.pending}</span>}
                 </Link>
