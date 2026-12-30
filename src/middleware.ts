@@ -78,6 +78,16 @@ export async function middleware(request: NextRequest) {
   if (cardPath === "/card" || cardPath.startsWith("/card/")) {
     return NextResponse.next();
   }
+  // 최운호 대표 공식 프로필(정적 public/ceo)도 로그인 없이 여는 공개 정적 페이지다.
+  // 색인 대상이므로 /ceo/index.html 중복 주소는 /ceo 로 301 정리하고, 본문·OG 이미지는 그대로 통과시킨다.
+  if (cardPath === "/ceo/index.html") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/ceo";
+    return NextResponse.redirect(url, 301);
+  }
+  if (cardPath === "/ceo" || cardPath.startsWith("/ceo/")) {
+    return NextResponse.next();
+  }
 
   const hostLabel = hostName.split(".")[0];
   const subPrefix =
@@ -150,6 +160,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/daeun") || // 대운목장 전용 플랫폼: 로그인 없이 공개 접근
     path.startsWith("/gudoro") || // 구도로통닭 신사본점 전용 랜딩(정적): 로그인 없이 공개 접근
     path.startsWith("/card") || // 최운호 대표 디지털 명함(정적 public/card): 로그인 없이 공개 접근
+    path.startsWith("/ceo") || // 최운호 대표 공식 프로필(정적 public/ceo): 로그인 없이 공개 접근
     path.startsWith("/api/contact") || // 디지털 명함 '연락처 남기기' 접수(공개, 자체 검증·속도 제한)
     path.startsWith("/api/tablehub/pos") || // 테이블허브 POS 수신 별칭 경로 — 라우트가 Bearer 토큰으로 직접 인증
     path.startsWith("/api/tablehub/billing") || // 테이블허브 구독·결제 API — 라우트가 세션·CRON_SECRET·웹훅 서명으로 직접 인증
