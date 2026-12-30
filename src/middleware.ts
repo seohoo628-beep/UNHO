@@ -72,6 +72,22 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/";
     return NextResponse.redirect(url);
   }
+  // 운호컴퍼니 도메인(unho.*·프리뷰 등, daeunmokjang 제외) 검색 로봇 파일.
+  // public/robots.txt·sitemap.xml 은 대운목장 홈페이지(daeunmokjang.vercel.app)용이라
+  // 이 호스트에서는 /ceo 를 안내하는 전용 robots·sitemap 으로 바꿔 내보낸다. (로그인 게이트·세션 조회보다 먼저 통과)
+  if (!hostName.includes("daeunmokjang")) {
+    const seoPath = request.nextUrl.pathname;
+    if (seoPath === "/robots.txt") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/robots-unho.txt";
+      return NextResponse.rewrite(url);
+    }
+    if (seoPath === "/sitemap.xml") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/sitemap-unho.xml";
+      return NextResponse.rewrite(url);
+    }
+  }
   // 최운호 대표 디지털 명함(정적 public/card)은 누구나 QR로 바로 여는 공개 정적 페이지다.
   // Supabase 세션 클라이언트를 만들기 전에 즉시 통과시켜, 세션 조회·네트워크 지연이 페이지 로딩을 막지 않게 한다.
   const cardPath = request.nextUrl.pathname;

@@ -1,0 +1,16 @@
+# 운호컴퍼니 공식 프로필 (https://unho.vercel.app/ceo) — 검색 로봇용 robots.txt
+# 검색 로봇에는 공개 정적 페이지만 열어 두고, 사내 운영 앱 경로는 차단한다.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /login
+Disallow: /logout
+Disallow: /portal
+Disallow: /partner
+Disallow: /print
+Disallow: /daeun/
+Disallow: /store-manifest/
+Disallow: /icons/
+
+Sitemap: https://unho.vercel.app/sitemap.xml

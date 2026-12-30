@@ -11,14 +11,23 @@ const html = src("../public/ceo/index.html");
 const nextConfig = src("../next.config.mjs");
 const middleware = src("../src/middleware.ts");
 
-function ldPerson(): Record<string, unknown> {
+function ldGraph(): Record<string, unknown>[] {
   const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(m, "JSON-LD script block");
   const data = JSON.parse(m![1]);
-  const graph = Array.isArray(data["@graph"]) ? data["@graph"] : [data];
-  const person = graph.find((n: Record<string, unknown>) => n["@type"] === "Person");
+  return Array.isArray(data["@graph"]) ? data["@graph"] : [data];
+}
+
+function ldPerson(): Record<string, unknown> {
+  const person = ldGraph().find((n) => n["@type"] === "Person");
   assert.ok(person, "Person node in JSON-LD");
-  return person;
+  return person!;
+}
+
+function ldOrganization(id = "https://unho.vercel.app/ceo#organization"): Record<string, unknown> {
+  const org = ldGraph().find((n) => n["@type"] === "Organization" && n["@id"] === id);
+  assert.ok(org, `Organization node in JSON-LD: ${id}`);
+  return org!;
 }
 
 function i18nKeys(): string[] {
@@ -62,9 +71,86 @@ test("공식 프로필: Person JSON-LD가 최서후·Unho Choi·주당최대표�
   assert.ok(sameAs.includes("https://www.instagram.com/choiunho_/"));
   assert.ok(sameAs.includes("https://unho.vercel.app/card"));
   assert.ok(sameAs.some((u) => u.includes("youtube.com/@")));
-  const org = p.worksFor as Record<string, unknown>;
-  assert.equal(org.name, "주식회사 운호컴퍼니");
+  // worksFor 는 @graph 의 Organization 노드를 @id 로 가리킨다
+  assert.deepEqual(p.worksFor, { "@id": "https://unho.vercel.app/ceo#organization" });
+  assert.equal(ldOrganization().name, "주식회사 운호컴퍼니");
   assert.ok(String(p.award).includes("제2026-4823호"));
+});
+
+test("공식 프로필: Organization JSON-LD가 운호컴퍼니·대표·브랜드·계열사를 연결한다", () => {
+  const p = ldPerson();
+  const org = ldOrganization();
+  const beautybomb = ldOrganization("https://unho.vercel.app/ceo#beautybomb");
+
+  assert.equal(org["@type"], "Organization");
+  assert.equal(org.name, "주식회사 운호컴퍼니");
+  assert.equal(org.legalName, "주식회사 운호컴퍼니");
+  const alt = org.alternateName as string[];
+  assert.ok(alt.includes("Unho Company"));
+  assert.ok(alt.includes("UNO Company"));
+  assert.equal(org.url, "https://unho.vercel.app/ceo");
+  assert.equal(org.logo, "https://unho.vercel.app/unho-logo.svg");
+  assert.equal(org.foundingDate, "2019");
+
+  // 대표(창업자·법정대표자)는 페이지의 Person @id 로 연결된다
+  assert.deepEqual(org.founder, { "@id": "https://unho.vercel.app/ceo#person" });
+  assert.deepEqual(org.legalRepresentative, { "@id": "https://unho.vercel.app/ceo#person" });
+  assert.deepEqual(p.worksFor, { "@id": "https://unho.vercel.app/ceo#organization" });
+
+  // 관계 브랜드 3개
+  const brands = org.brand as Record<string, unknown>[];
+  assert.ok(Array.isArray(brands));
+  for (const name of ["주당의비결", "무(無)당티", "코코보틀"]) {
+    const b = brands.find((x) => x.name === name);
+    assert.ok(b, `Brand 누락: ${name}`);
+    assert.equal(b!["@type"], "Brand");
+  }
+
+  // 계열 뷰티밤 주식회사
+  assert.equal(beautybomb.name, "뷰티밤 주식회사");
+  assert.deepEqual(beautybomb.founder, { "@id": "https://unho.vercel.app/ceo#person" });
+  assert.ok(String(org.description).includes("뷰티밤 주식회사"));
+
+  // sameAs 는 검증된 공식 링크만. 파킹 도메인(unocompany.net)은 절대 넣지 않는다.
+  assert.deepEqual(
+    [...(org.sameAs as string[])].sort(),
+    [
+      "https://patents.google.com/patent/KR102964775B1/ko",
+      "https://unho.vercel.app/card",
+      "https://unho.vercel.app/ceo",
+      "https://www.instagram.com/choiunho_/",
+      "https://www.youtube.com/@%EC%B5%9C%EB%8C%80%ED%91%9C_TV",
+    ].sort(),
+  );
+  assert.ok(!JSON.stringify(ldGraph()).includes("unocompany.net"));
+});
+
+test("공식 프로필: unho 호스트 robots·sitemap 이 /ceo 를 안내하고 대운목장 것은 그대로다", () => {
+  const robotsUnho = src("../public/robots-unho.txt");
+  const sitemapUnho = src("../public/sitemap-unho.xml");
+  const robotsDaeun = src("../public/robots.txt");
+  const sitemapDaeun = src("../public/sitemap.xml");
+
+  assert.ok(robotsUnho.includes("User-agent: *"));
+  assert.ok(robotsUnho.includes("Allow: /"));
+  assert.ok(!/Disallow:\s*\/(ceo|card)\b/.test(robotsUnho));
+  assert.ok(robotsUnho.includes("Sitemap: https://unho.vercel.app/sitemap.xml"));
+  assert.ok(!robotsUnho.includes("unocompany.net"));
+
+  assert.ok(sitemapUnho.includes("<loc>https://unho.vercel.app/ceo</loc>"));
+  assert.ok(!sitemapUnho.includes("/card")); // /card 는 noindex
+  assert.ok(!sitemapUnho.includes("daeunmokjang"));
+
+  // 대운목장 홈페이지 robots·sitemap 은 그대로
+  assert.ok(robotsDaeun.includes("Sitemap: https://daeunmokjang.vercel.app/sitemap.xml"));
+  assert.ok(sitemapDaeun.includes("<loc>https://daeunmokjang.vercel.app/</loc>"));
+
+  // 미들웨어가 대운목장 블록 뒤에서 호스트별로 갈라 내보낸다
+  const daeunBlock = middleware.indexOf('hostName.includes("daeunmokjang")');
+  const unhoBlock = middleware.indexOf('!hostName.includes("daeunmokjang")');
+  assert.ok(daeunBlock > 0 && unhoBlock > daeunBlock);
+  assert.ok(middleware.includes('url.pathname = "/robots-unho.txt"'));
+  assert.ok(middleware.includes('url.pathname = "/sitemap-unho.xml"'));
 });
 
 test("공식 프로필: 검증된 공개 팩트만 담고 민감 정보·파킹 도메인은 없다", () => {
