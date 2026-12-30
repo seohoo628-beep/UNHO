@@ -16,7 +16,7 @@ epNN/ep.json 예:
   "end_split_y": 150,                                 # 선택: end_split 위 상자의 y(기본 150). 상단 UI 때문에 100 아래로는 올리지 않는다(EP20 반려)
   "end_key_y": 1600                                   # 선택: end_split 아래 메시지 상자의 y(기본 1780). 릴스 하단 UI를 피해 1550~1620으로(EP20 반려)
 }
-결과: 1080x1920 30fps, 자막(컷마다 한 줄), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
+결과: 1080x1920 30fps, 자막(컷마다 한 줄, ASS shaping=complex), 마지막 1.5초 엔딩, 음악 −15 LUFS·피크 −1.5dB.
 """
 import json
 import os
@@ -91,7 +91,7 @@ def main():
                   f"crop=1080:1920,unsharp=5:5:0.5,setsar=1[v{i}]")
     cat = "".join(f"[v{i}]" for i in range(len(clips)))
     vf.append(f"{cat}concat=n={len(clips)}:v=1:a=0[vc]")
-    vf.append(f"[vc]ass={ass}:fontsdir={FONT_DIR}[vout]")
+    vf.append(f"[vc]ass={ass}:fontsdir={FONT_DIR}:shaping=complex[vout]")
     n = len(clips)
     music = os.path.join(ep, cfg["music"])
     af = (f"[{n}:a]atrim=0:{total},asetpts=PTS-STARTPTS,afade=t=out:st={total - 1.2}:d=1.2,"
