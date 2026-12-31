@@ -49,8 +49,8 @@ const fail = (e: unknown): { ok: false; error: string; status?: number } => {
 async function requireLive(need?: Need): Promise<Who> {
   const w = await who();
   if (w.mode !== "live") throw new Error("체험 모드에서는 저장되지 않습니다. 로그인 후 이용해 주세요.");
-  const err = needError(w.role, need);
-  // 장부(ledger)는 대표 권한만 — 403 Forbidden 상태를 붙여 돌려보낸다.
+  const err = needError(w.role, need, w.ledger);
+  // 장부(ledger)는 대표 또는 장부 권한을 받은 매니저만 — 403 Forbidden 상태를 붙여 돌려보낸다.
   if (err) throw need === "ledger" ? forbidden(err) : new Error(err);
   return w;
 }
@@ -58,11 +58,11 @@ function needStore(w: Who, storeId: string) {
   const err = storeAccessError(w.stores, storeId);
   if (err) throw new Error(err);
 }
-/** 기록 종류별 쓰기 권한. 급여·근태 수정은 매니저 이상, 매장 설정·장부는 대표 이상. */
+/** 기록 종류별 쓰기 권한. 급여·근태 수정은 매니저 이상, 매장 설정은 대표 이상, 장부는 대표 또는 장부 권한을 받은 매니저. */
 function needKind(w: Who, kind: string) {
-  // 장부 기록(거래·고정비·가져오기 이력/양식·거래처·현금 시재·POS 매출 집계)은 대표(owner·master)만 → 403 Forbidden.
-  if (isLedgerKind(kind) && !canOf(w.role).ledger) throw forbidden(LEDGER_MSG);
-  const err = kindWriteError(w.role, kind);
+  // 장부 기록(거래·고정비·가져오기 이력/양식·거래처·현금 시재·POS 매출 집계)은 대표 또는 장부 권한을 받은 매니저만 → 403 Forbidden.
+  if (isLedgerKind(kind) && !canOf(w.role, w.ledger).ledger) throw forbidden(LEDGER_MSG);
+  const err = kindWriteError(w.role, kind, w.ledger);
   if (err) throw new Error(err);
   // 아래 두 줄은 lib/tenant.ts kindWriteError 와 같은 규칙을 서버 경계에서 한 번 더 확인한다(기존 소스 감사 유지).
   const can = canOf(w.role);
@@ -74,11 +74,12 @@ function needKind(w: Who, kind: string) {
 }
 
 
-export interface Bootstrap { mode: Mode; role: Role; name: string; stores: StoreId[]; member: boolean; pending: number; records: AnyRecord[]; dbReady: boolean; ai: boolean; sms: boolean; error?: string }
+export interface Bootstrap { mode: Mode; role: Role; name: string; stores: StoreId[]; member: boolean; pending: number; ledger: boolean; records: AnyRecord[]; dbReady: boolean; ai: boolean; sms: boolean; error?: string }
 
 export async function thBootstrap(): Promise<Bootstrap> {
   const w = await who();
-  const base = { mode: w.mode, role: w.role, name: w.name, stores: w.stores, member: !!w.memberId, pending: 0 };
+  // ledger = 이 계정이 장부를 쓸 수 있는지(대표이거나, 대표가 장부 권한을 켜 준 매니저).
+  const base = { mode: w.mode, role: w.role, name: w.name, stores: w.stores, member: !!w.memberId, pending: 0, ledger: canOf(w.role, w.ledger).ledger };
   if (w.mode === "demo") return { ...base, records: [], dbReady: true, ai: false, sms: false };
   let ai = false, sms = false;
   try { ai = !!(await getAnthropicKey()); } catch { /* 키 없음 */ }
@@ -86,8 +87,9 @@ export async function thBootstrap(): Promise<Bootstrap> {
   try {
     const canStaff = canOf(w.role).staff;
     // 직원·게스트에게는 직원 명부(급여·근로계약 조건·서명·급여명세서 교부 기록)·매니저 전용 기록을 내려 보내지 않는다(hiddenKindsFor).
+    // 장부 기록은 대표 또는 장부 권한을 받은 매니저에게만 내려간다(hiddenKindsFor(role, ledgerGrant)).
     // 직원(staff) 역할에는 근태(attendance)도 본인 기록만 내려준다(타 직원·타 매장 조회 차단).
-    const records = visibleRecordsFor({ role: w.role, stores: w.stores, name: w.name, memberId: w.memberId }, await loadAll(hiddenKindsFor(w.role)));
+    const records = visibleRecordsFor({ role: w.role, stores: w.stores, name: w.name, memberId: w.memberId, ledger: w.ledger }, await loadAll(hiddenKindsFor(w.role, w.ledger)));
     let pending = 0;
     if (w.role === "master") {
       const { count } = await createSupabaseServiceClient().from("th_records").select("id", { count: "exact", head: true }).eq("kind", "member").eq("data->>status", "pending");
@@ -519,8 +521,8 @@ export async function thAiText(task: "resv" | "tx" | "reply" | "content", input:
     if (!input.trim()) throw new Error("내용을 입력해 주세요.");
     if (input.length > 12000) throw new Error("내용이 너무 깁니다. 나눠서 넣어 주세요.");
     const year = todayKst().slice(0, 4);
-    // 거래(장부) 문자 파싱은 대표 권한만 — 매니저·직원 403 Forbidden.
-    if (task === "tx" && !canOf(w.role).ledger) throw forbidden(LEDGER_MSG);
+    // 거래(장부) 문자 파싱은 대표 또는 장부 권한을 받은 매니저만 — 그 밖의 매니저·직원 403 Forbidden.
+    if (task === "tx" && !canOf(w.role, w.ledger).ledger) throw forbidden(LEDGER_MSG);
     if (task === "resv") return { ok: true, data: await askJson("예약 알림 문구에서 예약을 추출해 JSON 배열만 출력한다. 문구에 없는 값은 빈 문자열로 둔다.", [{ type: "text", text: `연도가 없으면 ${year}년. 형식: [{"name":"","phone":"숫자만","date":"YYYY-MM-DD","time":"HH:mm","party":0,"channel":"캐치테이블|네이버|전화|기타","request":"","resvNo":""}]\n\n${input}` }]) };
     if (task === "tx") return { ok: true, data: await askJson("카드 승인·입출금·배달앱 알림 문구에서 거래를 추출해 JSON 배열만 출력한다. 문구에 없는 값은 지어내지 않는다.", [{ type: "text", text: `연도가 없으면 ${year}년. 형식: [{"date":"YYYY-MM-DD","time":"HH:mm","amount":0,"type":"매출|지출","vendor":"","pay":"카드|계좌|현금|기타","memo":""}]\n\n${input}` }]) };
     if (task === "reply") return { ok: true, data: await askJson("식당 리뷰에 사장님 답글 초안을 쓴다. 정중하고 담백하게, 3문장 이내. 사실로 확인되지 않은 보상·약속은 쓰지 않는다. JSON만 출력.", [{ type: "text", text: `매장: ${ctx}\n형식: {"reply":""}\n\n리뷰: ${input}` }], 600) };
@@ -1000,7 +1002,7 @@ export async function thMembers(): Promise<Res<Member[]>> {
   } catch (e) { return fail(e); }
 }
 
-export interface MemberPatch { status?: "approved" | "rejected" | "pending"; role?: MemberRole; stores?: StoreId[]; password?: string; remove?: boolean }
+export interface MemberPatch { status?: "approved" | "rejected" | "pending"; role?: MemberRole; stores?: StoreId[]; password?: string; remove?: boolean; /** 매니저 전용 장부 권한(장부 열람·작성·수정·지출 입력). 매니저가 아니면 저장하지 않는다. */ ledger?: boolean }
 /** 가입 승인·반려, 권한·매장 변경, 비밀번호 재설정, 계정 삭제. 마스터만 한다. */
 export async function thMemberUpdate(id: string, p: MemberPatch): Promise<Res<Member | null>> {
   try {
@@ -1015,6 +1017,9 @@ export async function thMemberUpdate(id: string, p: MemberPatch): Promise<Res<Me
     }
     const d: MemberData = { ...row.data };
     if (p.role) { if (!ROLES.includes(p.role)) throw new Error("권한을 선택해 주세요."); d.role = p.role; }
+    if (p.ledger != null) d.ledger = !!p.ledger;
+    // 장부 권한은 매니저 전용 — 매니저가 아니게 되면 함께 끈다.
+    if (d.role !== "manager" || !d.ledger) delete d.ledger;
     if (p.stores) { const st = [...new Set(p.stores)].filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)); if (!st.length) throw new Error("매장을 한 곳 이상 선택해 주세요."); d.stores = st; }
     if (p.status) { d.status = p.status; d.decidedAt = new Date().toISOString(); }
     if (p.password != null) { if (p.password.length < 8 || p.password.length > 72) throw new Error("비밀번호는 8자 이상으로 정해 주세요."); Object.assign(d, hashPassword(p.password), { fails: 0, lockUntil: undefined }); }

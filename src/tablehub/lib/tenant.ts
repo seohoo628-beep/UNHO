@@ -28,15 +28,15 @@ export const STORE_MSG = "매장을 선택해 주세요.";
 export const UI_WRITE_DENIED_MSG = "이 기록은 화면에서 직접 바꿀 수 없습니다.";
 export const ATTENDANCE_WRITE_DENIED_MSG = "근태 기록은 출퇴근 버튼으로만 남길 수 있습니다. 수정은 매니저에게 요청해 주세요.";
 
-/** 역할이 요구 권한을 갖췄는지. 못 하면 사용자 안내 문장, 할 수 있으면 null. */
-export function needError(role: Role, need?: Need): string | null {
+/** 역할이 요구 권한을 갖췄는지. 못 하면 사용자 안내 문장, 할 수 있으면 null. ledgerGrant = 매니저가 따로 받은 장부 권한. */
+export function needError(role: Role, need?: Need, ledgerGrant?: boolean): string | null {
   if (!need) return null;
-  return canOf(role)[need] ? null : NEED_MSG[need];
+  return canOf(role, ledgerGrant)[need] ? null : NEED_MSG[need];
 }
 
-/** 장부(회계) 기록을 읽거나 쓸 수 있는 역할인지 — 대표(master·owner)만 true. */
-export function canUseLedger(role: Role | string | null | undefined): boolean {
-  return !!canOf((role || "guest") as Role).ledger;
+/** 장부(회계) 기록을 읽거나 쓸 수 있는 역할인지 — 대표(master·owner) 또는 장부 권한을 받은 매니저. */
+export function canUseLedger(role: Role | string | null | undefined, ledgerGrant?: boolean): boolean {
+  return !!canOf((role || "guest") as Role, ledgerGrant).ledger;
 }
 
 /** 그 매장이 이 계정에 배정돼 있는지. 배정되지 않았으면 안내 문장, 아니면 null. */
@@ -46,10 +46,10 @@ export function storeAccessError(stores: readonly string[] | null | undefined, s
 }
 
 /** 기록 종류별 쓰기 권한. 못 쓰면 안내 문장, 쓸 수 있으면 null. */
-export function kindWriteError(role: Role, kind: string): string | null {
-  const can = canOf(role);
+export function kindWriteError(role: Role, kind: string, ledgerGrant?: boolean): string | null {
+  const can = canOf(role, ledgerGrant);
   if (SYSTEM_KIND_SET.has(kind)) return UI_WRITE_DENIED_MSG;
-  // 장부(거래·고정비·가져오기 이력/양식·거래처·현금 시재·POS 매출 집계)는 대표(owner·master)만 쓸 수 있다.
+  // 장부(거래·고정비·가져오기 이력/양식·거래처·현금 시재·POS 매출 집계)는 대표 또는 장부 권한을 받은 매니저만 쓸 수 있다.
   if (LEDGER_KIND_SET.has(kind) && !can.ledger) return LEDGER_MSG;
   if (kind === "settings" && !can.settings) return NEED_MSG.settings;
   if ((kind === "staff" || kind === "shift") && !can.staff) return NEED_MSG.staff;
@@ -67,11 +67,11 @@ export function kindWriteError(role: Role, kind: string): string | null {
  * - 직원(staff) 역할에는 직원 명부(kind=staff)를 빼고, 근태(kind=attendance)는 본인 기록만 내려준다.
  */
 export function visibleRecordsFor(
-  viewer: { role: Role; stores: readonly string[]; name?: string; memberId?: string },
+  viewer: { role: Role; stores: readonly string[]; name?: string; memberId?: string; ledger?: boolean },
   records: readonly AnyRecord[],
 ): AnyRecord[] {
   const canStaff = canOf(viewer.role).staff;
-  const hidden = new Set<string>(hiddenKindsFor(viewer.role));
+  const hidden = new Set<string>(hiddenKindsFor(viewer.role, viewer.ledger));
   return records
     .filter((r) => viewer.stores.includes(r.storeId))
     .filter((r) => !hidden.has(r.kind))

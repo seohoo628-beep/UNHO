@@ -20,7 +20,7 @@ import { ledgerKpiCards } from "@th/lib/kpiLabels";
 import { toCsv } from "@th/lib/importer";
 import { applyPurchase } from "@th/lib/inventory";
 import { parseTxText } from "@th/lib/textparse";
-import { isChanged } from "@th/lib/audit";
+import { canDeleteRecord, isChanged } from "@th/lib/audit";
 import { mergeTxsAfterSave, receiptProfitFeedback } from "@th/lib/receiptFeedback";
 import { CHANNELS, DELIVERY_CHANNELS, type Batch, type CashCount, type Channel, type FixedCost, type Ingredient, type PosMonth, type StoreId, type StoreSettings, type Tx, type TxItem } from "@th/lib/types";
 import { thAiText, thReadReceipt, thReadSalesReceipt, thSavePhoto } from "@th/server/actions";
@@ -43,8 +43,8 @@ const noteOf = (t: Tx) => [t.vendor, t.memo, t.discount ? `할인 ${t.discount.t
 
 function Ledger() {
   const th = useTh();
-  // 장부(tx)는 대표 권한 전용 — 이 화면은 LedgerOnly 가 허용된 계정에서만 그린다.
-  const canDeleteTx = th.can.ledger;
+  // 장부(tx)는 대표 또는 장부 권한을 받은 매니저가 이 화면을 쓴다(LedgerOnly). 삭제는 대표만.
+  const canDeleteTx = canDeleteRecord(th.role, "tx");
   const qs = useSearchParams();
   const router = useRouter();
   // 홈 카드·인건비·식자재·지출 드릴다운: 주소의 period·date·filter·category 로 기간·필터를 바로 건다.
@@ -760,7 +760,7 @@ function PasteTx({ onClose }: { onClose: () => void }) {
 
 function Batches({ onClose }: { onClose: () => void }) {
   const th = useTh();
-  const canDeleteTx = th.can.ledger; // 되돌리기는 장부 삭제 — 대표 권한만
+  const canDeleteTx = canDeleteRecord(th.role, "tx"); // 되돌리기는 장부 삭제 — 대표 권한만
   const list = useMemo(() => th.all<Batch>("batch").slice().sort((a, b) => (b.createdAt ?? b.id).localeCompare(a.createdAt ?? a.id)), [th]);
   return (
     <Modal title="가져오기 이력" onClose={onClose}>

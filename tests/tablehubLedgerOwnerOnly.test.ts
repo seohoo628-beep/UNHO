@@ -109,7 +109,7 @@ test("모바일 하단 탭·사이드바·전체 메뉴: 하단 「장부」 탭
 test("장부 전용 화면 4곳은 대표가 아니면 「대표 권한만 열람할 수 있습니다」 안내로 차단한다", () => {
   const guard = src("../src/tablehub/components/LedgerOnly.tsx");
   assert.ok(guard.includes("대표 권한만 열람할 수 있습니다"));
-  assert.ok(guard.includes("canViewLedger(th.role, th.mode)"));
+  assert.ok(guard.includes("canViewLedger(th.role, th.mode, th.can.ledger)"));
   assert.ok(guard.includes("<LedgerLocked />"));
   assert.ok(guard.includes("data-ledger-locked"));
   for (const p of ["ledger", "pnl", "report", "analysis"]) {
@@ -117,9 +117,9 @@ test("장부 전용 화면 4곳은 대표가 아니면 「대표 권한만 열�
     assert.ok(page.includes("LedgerOnly"), `${p} 페이지에 LedgerOnly 가드`);
     assert.ok(/export default function \w+\(\) \{ return <LedgerOnly>/.test(page), `${p} 기본 내보내기를 LedgerOnly 로 감쌌다`);
   }
-  // 장부 화면의 삭제 권한 표시도 대표 기준
+  // 장부 화면의 삭제 권한 표시는 역할 기준 그대로(장부 권한을 받은 매니저도 삭제는 못 한다)
   const ledger = src("../src/app/tablehub/ledger/page.tsx");
-  assert.ok(ledger.includes("const canDeleteTx = th.can.ledger;"));
+  assert.ok(ledger.includes('const canDeleteTx = canDeleteRecord(th.role, "tx");'));
   assert.equal(ledger.includes("const canDeleteTx = th.can.staff;"), false);
 });
 
@@ -128,9 +128,9 @@ test("서버(Server Action) 경계: 장부 조회·수정·삭제·가져오기�
   // 403 Forbidden 상태 부착
   assert.ok(a.includes("function forbidden(message: string): Error & { status: number }"));
   assert.ok(a.includes("const st = (e as { status?: number })?.status;"));
-  assert.ok(a.includes("if (isLedgerKind(kind) && !canOf(w.role).ledger) throw forbidden(LEDGER_MSG);"));
+  assert.ok(a.includes("if (isLedgerKind(kind) && !canOf(w.role, w.ledger).ledger) throw forbidden(LEDGER_MSG);"));
   // 부트스트랩: 장부 기록은 hiddenKindsFor 로 빠진다
-  assert.ok(a.includes("visibleRecordsFor({ role: w.role, stores: w.stores, name: w.name, memberId: w.memberId }, await loadAll(hiddenKindsFor(w.role)))"));
+  assert.ok(a.includes("visibleRecordsFor({ role: w.role, stores: w.stores, name: w.name, memberId: w.memberId, ledger: w.ledger }, await loadAll(hiddenKindsFor(w.role, w.ledger)))"));
   // thSave·thRemove·thUpdateTx·thImport 모두 needKind/checkRecord 를 거친다
   const block = (name: string) => { const s = a.indexOf(`export async function ${name}(`); const n = a.indexOf("\nexport ", s + 1); return a.slice(s, n < 0 ? undefined : n); };
   assert.ok(block("thSave").includes("records.forEach((r) => checkRecord(r, w))"));
@@ -143,7 +143,7 @@ test("서버(Server Action) 경계: 장부 조회·수정·삭제·가져오기�
   // 영수증·매출 영수증 AI 읽기, 거래 문자 파싱, 알림톡 미리보기(장부 숫자 포함)
   assert.ok(block("thReadReceipt").includes('requireLive("ledger")'));
   assert.ok(block("thReadSalesReceipt").includes('requireLive("ledger")'));
-  assert.ok(block("thAiText").includes('if (task === "tx" && !canOf(w.role).ledger) throw forbidden(LEDGER_MSG);'));
+  assert.ok(block("thAiText").includes('if (task === "tx" && !canOf(w.role, w.ledger).ledger) throw forbidden(LEDGER_MSG);'));
   assert.ok(block("thAlimtalkDryRun").includes('requireLive("ledger")'));
   // 감사 로그는 기존대로 대표 이상(settings)
   assert.ok(block("thAuditLog").includes('requireLive("settings")'));
