@@ -2,6 +2,7 @@
 // 화면 저장(thSave)으로는 건드릴 수 없고, thAuditLog 로 대표 이상만 읽는다.
 import type { AnyRecord, Role, Tx } from "./types";
 import { canOf } from "./types";
+import { isLedgerKind } from "./tenant";
 
 export const AUDIT_KIND = "audit";
 export type AuditAction = "update" | "delete";
@@ -34,12 +35,13 @@ const num = (n: number) => {
 };
 
 /**
- * 장부(tx) 기록은 대표(owner·master)만 삭제할 수 있다(2026-12-29 장부 대표 권한 전용).
- * 매니저·직원·게스트는 needKind 단계(kindWriteError)에서도 막히고, 여기서도 한 번 더 막는다.
+ * 장부 기록(LEDGER_KINDS: 거래·고정비·가져오기·양식·거래처·현금 시재·POS 집계)은 대표(owner·master)만 삭제할 수 있다.
+ * 2026-12-31 장부 권한을 받은 매니저는 장부를 조회·작성·수정할 수 있지만 삭제(되돌리기 포함)는 열리지 않는다 —
+ * 역할만 보고 판단하며(ledgerGrant 를 받지 않는다), needKind 단계에서도 막히지 않은 종류라면 여기서 한 번 더 막는다.
  * 그 밖의 기록 종류는 기존대로 needKind 권한만 본다.
  */
 export function canDeleteRecord(role: Role, kind: string): boolean {
-  if (kind === "tx") return canOf(role).ledger;
+  if (isLedgerKind(kind)) return canOf(role).ledger;
   return true;
 }
 

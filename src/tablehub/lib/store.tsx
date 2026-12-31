@@ -46,7 +46,7 @@ function readInviteStore(): StoreId | null {
 
 export function ThProvider({ children }: { children: React.ReactNode }) {
   const [records, setRecords] = useState<AnyRecord[]>([]);
-  const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false, stores: [] as StoreId[], member: false, pending: 0 });
+  const [meta, setMeta] = useState({ ready: false, mode: "demo" as Mode, role: "guest" as Role, userName: "게스트", dbReady: true, ai: false, sms: false, stores: [] as StoreId[], member: false, pending: 0, ledger: false });
   const [scope, setScopeState] = useState<Scope>("all");
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   // 화면은 배포 때 미리 만들어지므로 오늘 날짜를 그때 계산하면 하루가 지나 하이드레이션이 어긋난다.
@@ -69,14 +69,14 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
         // 로그인 전 체험 화면: 매장별 초대 링크로 들어온 매장 하나만 보여 준다. 링크가 없으면 매장명을 하나도 보여 주지 않는다.
         const stores: StoreId[] = invite ? [invite] : [];
         setRecords(invite ? buildSeed(today).filter((r) => r.storeId === invite) : []);
-        setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: true, ai: false, sms: false, stores, member: false, pending: 0 });
+        setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: true, ai: false, sms: false, stores, member: false, pending: 0, ledger: false });
         return;
       }
       // 사업자등록증으로 만든 새 매장은 설정 기록에 이름·업종이 있다. 화면의 매장 목록(STORES)에 먼저 붙여야
       // 매장 선택 바·카드·설정 화면이 저장된 이름을 그대로 보여 준다.
       registerStoresFromSettings(b.records.filter((r): r is StoreSettings => r.kind === "settings"));
       setRecords(b.records);
-      setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: b.dbReady, ai: b.ai, sms: b.sms, stores: b.stores, member: b.member, pending: b.pending });
+      setMeta({ ready: true, mode: b.mode, role: b.role, userName: b.name, dbReady: b.dbReady, ai: b.ai, sms: b.sms, stores: b.stores, member: b.member, pending: b.pending, ledger: !!b.ledger });
     }).catch(() => {
       if (alive) {
         const stores: StoreId[] = invite ? [invite] : [];
@@ -187,7 +187,8 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
 
   const storeIds = useMemo(() => (scope === "all" || !meta.stores.includes(scope) ? meta.stores : [scope]), [scope, meta.stores]);
   // 체험 모드는 예시(샘플) 데이터라 모든 화면을 볼 수 있게 한다(실제 장부 아님).
-  const can = useMemo<Can>(() => (meta.mode === "demo" ? { staff: true, settings: true, members: false, ledger: true } : canOf(meta.role)), [meta.mode, meta.role]);
+  // 실사용은 서버가 내려 준 ledger(대표이거나, 대표가 장부 권한을 켜 준 매니저)로 장부 권한을 정한다.
+  const can = useMemo<Can>(() => (meta.mode === "demo" ? { staff: true, settings: true, members: false, ledger: true } : { ...canOf(meta.role), ledger: meta.ledger }), [meta.mode, meta.role, meta.ledger]);
   const byKind = useMemo(() => { const m = new Map<Kind, AnyRecord[]>(); for (const r of records) { const a = m.get(r.kind); if (a) a.push(r); else m.set(r.kind, [r]); } return m; }, [records]);
   const all = useCallback(<T extends AnyRecord>(kind: T["kind"]) => (byKind.get(kind) ?? []) as T[], [byKind]);
   const of = useCallback(<T extends AnyRecord>(kind: T["kind"]) => ((byKind.get(kind) ?? []) as T[]).filter((r) => storeIds.includes(r.storeId)), [byKind, storeIds]);

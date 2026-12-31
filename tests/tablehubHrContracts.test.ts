@@ -397,7 +397,7 @@ test("권한 가드: 직원(staff)·게스트는 계약서·급여명세서 목�
   const staffPage = src("../src/app/tablehub/staff/page.tsx");
   assert.ok(staffPage.includes("if (!th.can.staff)"));
   const actions = src("../src/tablehub/server/actions.ts");
-  assert.ok(actions.includes("loadAll(hiddenKindsFor(w.role))"));
+  assert.ok(actions.includes("loadAll(hiddenKindsFor(w.role, w.ledger))"));
   assert.ok(actions.includes('(kind === "staff" || kind === "shift") && !can.staff'));
 });
 

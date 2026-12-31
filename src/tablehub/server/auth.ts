@@ -12,8 +12,8 @@ import { SESSION_DAYS, makeSession, readSession } from "./authCore";
 export { checkPassword, hashPassword, memberIdOf, normEmail } from "./authCore";
 export const SESSION_COOKIE = "th_sess";
 
-export interface MemberData { email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; salt: string; hash: string; fails?: number; lockUntil?: number; decidedAt?: string; google?: boolean; googleSub?: string }
-export interface Who { mode: Mode; role: Role; name: string; stores: StoreId[]; memberId?: string }
+export interface MemberData { email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; salt: string; hash: string; fails?: number; lockUntil?: number; decidedAt?: string; google?: boolean; googleSub?: string; /** 매니저에게만 따로 켜 주는 장부 권한(대표가 가입 승인·권한 화면에서 켠다) */ ledger?: boolean }
+export interface Who { mode: Mode; role: Role; name: string; stores: StoreId[]; memberId?: string; /** 매니저 장부 권한 플래그(승인된 매니저 계정의 data.ledger) */ ledger?: boolean }
 
 export function setSessionCookie(memberId: string) {
   cookies().set(SESSION_COOKIE, makeSession(memberId), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86400 });
@@ -21,7 +21,7 @@ export function setSessionCookie(memberId: string) {
 export function clearSessionCookie() { cookies().delete(SESSION_COOKIE); }
 
 export function toMember(id: string, d: MemberData, createdAt?: string): Member {
-  return { id, email: d.email, name: d.name, phone: d.phone, stores: (d.stores ?? []).filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)), reqRole: d.reqRole, role: d.role, status: d.status, createdAt, decidedAt: d.decidedAt, google: !!(d.google || d.googleSub) || undefined };
+  return { id, email: d.email, name: d.name, phone: d.phone, stores: (d.stores ?? []).filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)), reqRole: d.reqRole, role: d.role, status: d.status, createdAt, decidedAt: d.decidedAt, google: !!(d.google || d.googleSub) || undefined, ledger: d.role === "manager" && d.ledger ? true : undefined };
 }
 
 export async function getMemberRow(id: string): Promise<{ id: string; data: MemberData; created_at: string } | null> {
@@ -45,7 +45,7 @@ export async function who(): Promise<Who> {
   if (sid) {
     const row = await getMemberRow(sid).catch(() => null);
     const stores = scopedStores(row?.data.role ?? "", (row?.data.stores ?? []).filter((s) => STORE_IDS.includes(s) || isCustomStoreId(s)));
-    if (row && row.data.status === "approved" && stores.length) return { mode: "live", role: row.data.role, name: row.data.name, stores, memberId: row.id };
+    if (row && row.data.status === "approved" && stores.length) return { mode: "live", role: row.data.role, name: row.data.name, stores, memberId: row.id, ledger: row.data.role === "manager" && row.data.ledger === true };
   }
   return { mode: "demo", role: "guest", name: "게스트", stores: [] };
 }

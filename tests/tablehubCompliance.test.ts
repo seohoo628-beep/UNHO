@@ -171,7 +171,7 @@ test("화면·권한·OCR: 서류 만료 관리 페이지, 홈 탑 배너, 직�
 
   // 서버: 직원(staff)에게는 compliance·menucost·dlvsettle 를 내려보내지 않고(hiddenKindsFor) 저장도 막는다
   const actions = src("../src/tablehub/server/actions.ts");
-  assert.ok(actions.includes("loadAll(hiddenKindsFor(w.role))"));
+  assert.ok(actions.includes("loadAll(hiddenKindsFor(w.role, w.ledger))"));
   // 2026-12-29 장부 대표 권한 전용: hiddenKindsFor 는 매니저 이상에게도 장부 기록(LEDGER_KINDS)을 내려보내지 않는다.
   assert.ok(src("../src/tablehub/lib/types.ts").includes('export const LEDGER_KINDS: readonly Kind[] = ["tx", "fixed", "batch", "template", "vendor", "cashcount", "posmonth", "poshourly"];'));
   assert.ok(src("../src/tablehub/lib/types.ts").includes('if (!can.ledger) hidden.push(...LEDGER_KINDS);'));

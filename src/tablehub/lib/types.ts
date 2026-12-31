@@ -369,16 +369,27 @@ export type MemberRole = "owner" | "manager" | "staff";
 export const ROLE_LABEL: Record<Role, string> = { master: "마스터", owner: "대표", manager: "매니저", staff: "직원", guest: "게스트" };
 export type MemberStatus = "pending" | "approved" | "rejected";
 /** 가입 계정(화면용). 비밀번호 정보는 서버 밖으로 나가지 않는다. */
-export interface Member { id: string; email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; createdAt?: string; decidedAt?: string; google?: boolean }
+export interface Member { id: string; email: string; name: string; phone?: string; stores: StoreId[]; reqRole: MemberRole; role: MemberRole; status: MemberStatus; createdAt?: string; decidedAt?: string; google?: boolean; /** 매니저에게만 따로 켜 주는 장부 권한 */ ledger?: boolean }
+/** 매니저가 대표에게 따로 받은 장부 권한(가입 승인·권한 화면의 「장부·지출입력 권한」)인지. manager 에게만 적용한다. */
+export function hasLedgerGrant(role: Role | string | null | undefined, ledgerGrant?: boolean | null): boolean {
+  return role === "manager" && !!ledgerGrant;
+}
 export interface Can { staff: boolean; settings: boolean; members: boolean; ledger: boolean }
-export function canOf(role: Role): Can {
+/**
+ * 역할별 권한. ledger(장부 열람·작성·수정, 지출 입력)는 대표(master·owner) 또는
+ * 대표가 「장부 권한」을 따로 켜 준 매니저(ledgerGrant)만 true 다(2026-12-31 대표 지시).
+ * 장부 권한을 받아도 설정·가입 승인·매장 관리(settings·members)는 열리지 않고, 보이는 범위는 그 계정에 배정된 매장으로 한정된다.
+ * 장부 기록 삭제(되돌리기 포함)는 ledgerGrant 로 열리지 않는다(canDeleteRecord 는 역할만 본다).
+ */
+export function canOf(role: Role, ledgerGrant?: boolean): Can {
   const leader = role === "master" || role === "owner";
-  // ledger(장부 열람·수정)는 대표(master·owner)만 — 매니저·직원·게스트는 장부 기록을 한 줄도 받지 못한다.
-  return { staff: role === "master" || role === "owner" || role === "manager", settings: leader, members: role === "master", ledger: leader };
+  // ledger(장부 열람·수정)는 대표(master·owner) 또는 장부 권한을 받은 매니저만.
+  return { staff: role === "master" || role === "owner" || role === "manager", settings: leader, members: role === "master", ledger: leader || hasLedgerGrant(role, ledgerGrant) };
 }
 
 /**
- * 장부(회계) 기록 종류 — 대표(master·owner) 권한만 조회·수정·열람한다(2026-12-29 대표 지시 "테이블허브 장부는 대표 권한만 볼 수 있게").
+ * 장부(회계) 기록 종류 — 대표(master·owner) 또는 장부 권한을 받은 매니저만 조회·수정·열람한다
+ * (2026-12-29 대표 지시 "테이블허브 장부는 대표 권한만 볼 수 있게", 2026-12-31 장부 권한을 받은 매니저 허용).
  * 거래(tx: 매출·매입·지출) · 고정비 · 장부 가져오기 이력/양식 · 거래처 · 현금 시재 · POS 매출 집계(posmonth·poshourly).
  */
 export const LEDGER_KINDS: readonly Kind[] = ["tx", "fixed", "batch", "template", "vendor", "cashcount", "posmonth", "poshourly"];
@@ -386,10 +397,10 @@ export const LEDGER_KINDS: readonly Kind[] = ["tx", "fixed", "batch", "template"
 /**
  * 서버가 화면으로 내려 주지 않는 기록 종류. 직원·게스트에게는 직원 명부(kind="staff")를 아예 보내지 않는다.
  * 근로계약서 조건·서명·급여명세서 교부 기록·급여 정보가 모두 직원 명부에 들어 있어, 목록·타인 급여 열람이 원천 차단된다.
- * 장부 기록(LEDGER_KINDS)은 대표가 아니면(매니저·직원·게스트) 한 줄도 내려가지 않는다.
+ * 장부 기록(LEDGER_KINDS)은 대표가 아니면(매니저·직원·게스트) 한 줄도 내려가지 않는다 — 장부 권한을 받은 매니저(ledgerGrant)에게는 내려간다.
  */
-export function hiddenKindsFor(role: Role): Kind[] {
-  const can = canOf(role);
+export function hiddenKindsFor(role: Role, ledgerGrant?: boolean): Kind[] {
+  const can = canOf(role, ledgerGrant);
   // 위생 서류(compliance)·메뉴 원가/마진(menucost)·배달 실정산(dlvsettle)·알림톡 설정(alimtalk)도 매니저 이상만 본다.
   const hidden: Kind[] = can.staff ? [] : ["staff", "compliance", "menucost", "dlvsettle", "alimtalk"];
   if (!can.ledger) hidden.push(...LEDGER_KINDS);

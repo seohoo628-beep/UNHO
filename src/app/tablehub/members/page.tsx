@@ -43,6 +43,7 @@ export default function Members() {
       <div className="th-card">
         <h2>권한 구분</h2>
         <p className="th-muted" style={{ margin: "8px 0 0" }}>직원: 매출·매입, 식자재, 예약, 체크리스트 입력과 본인 출퇴근. 매니저: 직원 권한에 직원·급여, 근무표, 근태 수정 추가. 대표: 매니저 권한에 매장 설정·위치·알림 추가. 가입 승인과 계정 관리는 마스터만 합니다. 모든 계정은 승인받은 매장의 기록만 봅니다.</p>
+        <p className="th-muted" style={{ margin: "8px 0 0" }}>매니저에게는 <b>장부 권한</b>을 따로 켜서 장부(돈 들어온 것·나간 것)·손익·매출 분석 열람과 지출 입력을 맡길 수 있습니다. 장부 권한을 켜도 설정·가입 승인·매장 관리와 장부 기록 삭제는 열리지 않고, 승인받은 매장의 장부만 보입니다.</p>
       </div>
     </>
   );
@@ -51,8 +52,12 @@ export default function Members() {
 function MemberRow({ m, onPatch }: { m: Member; onPatch: (m: Member, p: MemberPatch, msg: string) => Promise<void> }) {
   const [role, setRole] = useState<MemberRole>(m.role);
   const [stores, setStores] = useState<StoreId[]>(m.stores);
-  const changed = role !== m.role || stores.join() !== m.stores.join();
+  // 장부 권한은 매니저 전용 — 매니저가 아니면 켜 둔 값도 쓰지 않는다.
+  const [ledger, setLedger] = useState(role === "manager" && !!m.ledger);
+  const ledgerOn = role === "manager" && ledger;
+  const changed = role !== m.role || stores.join() !== m.stores.join() || ledgerOn !== (m.role === "manager" && !!m.ledger);
   const toggle = (id: StoreId) => setStores(stores.includes(id) ? stores.filter((s) => s !== id) : STORES.map((s) => s.id).filter((s) => s === id || stores.includes(s)));
+  const patchWith = (p: MemberPatch) => onPatch(m, { ...p, ledger: ledgerOn }, `${m.name}님의 권한을 바꿨습니다.`);
   return (
     <div className="th-row" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
       <div className="grow" style={{ minWidth: 220 }}>
@@ -61,11 +66,18 @@ function MemberRow({ m, onPatch }: { m: Member; onPatch: (m: Member, p: MemberPa
         <div className="th-actions" style={{ flexWrap: "wrap", marginTop: 8 }}>
           {STORES.map((s) => <label key={s.id} className={`th-btn sm${stores.includes(s.id) ? " pri" : ""}`} style={{ cursor: "pointer" }}><input type="checkbox" checked={stores.includes(s.id)} onChange={() => toggle(s.id)} style={{ marginRight: 6 }} />{s.name}</label>)}
         </div>
+        {role === "manager" && (
+          <div className="th-actions" style={{ flexWrap: "wrap", marginTop: 8 }}>
+            <label className={`th-btn sm${ledgerOn ? " pri" : ""}`} style={{ cursor: "pointer" }} title="장부(돈 들어온 것·나간 것)·손익·매출 분석 열람과 지출 입력을 허용합니다. 삭제·설정 변경은 열리지 않습니다.">
+              <input type="checkbox" checked={ledgerOn} onChange={() => setLedger((v) => !v)} style={{ marginRight: 6 }} />장부·지출입력 권한
+            </label>
+          </div>
+        )}
       </div>
       <div className="th-actions" style={{ flexWrap: "wrap" }}>
-        <select value={role} onChange={(e) => setRole(e.target.value as MemberRole)} aria-label="권한">{(["staff", "manager", "owner"] as MemberRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
-        {m.status !== "approved" && <button className="th-btn sm pri" disabled={!stores.length} onClick={() => onPatch(m, { status: "approved", role, stores }, `${m.name}님을 ${ROLE_LABEL[role]} 권한으로 승인했습니다.`)}>승인</button>}
-        {m.status === "approved" && changed && <button className="th-btn sm pri" disabled={!stores.length} onClick={() => onPatch(m, { role, stores }, "권한과 매장을 바꿨습니다.")}>변경 저장</button>}
+        <select value={role} onChange={(e) => { const r = e.target.value as MemberRole; setRole(r); if (r !== "manager") setLedger(false); }} aria-label="권한">{(["staff", "manager", "owner"] as MemberRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+        {m.status !== "approved" && <button className="th-btn sm pri" disabled={!stores.length} onClick={() => onPatch(m, { status: "approved", role, stores, ledger: ledgerOn }, `${m.name}님을 ${ROLE_LABEL[role]} 권한으로 승인했습니다.`)}>승인</button>}
+        {m.status === "approved" && changed && <button className="th-btn sm pri" disabled={!stores.length} onClick={() => patchWith({ role, stores })}>변경 저장</button>}
         {m.status === "pending" && <button className="th-btn sm" onClick={() => onPatch(m, { status: "rejected" }, "신청을 반려했습니다.")}>반려</button>}
         {m.status === "approved" && <button className="th-btn sm" onClick={() => { if (confirm(`${m.name}님의 접속을 막을까요? 다시 승인할 수 있습니다.`)) onPatch(m, { status: "rejected" }, "접속을 막았습니다."); }}>접속 차단</button>}
         {m.status === "approved" && <button className="th-btn sm ghost" onClick={() => { const pw = prompt(`${m.name}님의 새 비밀번호(8자 이상)`); if (pw) onPatch(m, { password: pw }, "비밀번호를 재설정했습니다. 본인에게 전달해 주세요."); }}>비밀번호 재설정</button>}

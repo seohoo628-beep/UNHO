@@ -346,7 +346,7 @@ test("권한: staff·guest 는 알림톡 설정 조회·변경 불가(매니저 
   assert.ok(settingsPage.includes("<AlimtalkPanel />"));
   const typesSrc = src("../src/tablehub/lib/types.ts");
   assert.ok(typesSrc.includes("export interface AlimtalkSettings"));
-  assert.ok(typesSrc.includes("export function hiddenKindsFor(role: Role): Kind[]"));
+  assert.ok(typesSrc.includes("export function hiddenKindsFor(role: Role, ledgerGrant?: boolean): Kind[]"));
 });
 
 // ── 5. 크론·설정·문서 ───────────────────────────────────────────────

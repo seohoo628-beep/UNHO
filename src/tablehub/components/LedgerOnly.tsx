@@ -1,7 +1,7 @@
 "use client";
 
-// 장부(회계) 화면 공통 가드 — 대표(owner·master) 권한만 내용을 그린다.
-// 대표가 아니면(매니저·직원 등) 직접 URL 로 들어와도 「대표 권한만 열람할 수 있습니다」 안내만 보여 주고 화면(장부 데이터)을 그리지 않는다.
+// 장부(회계) 화면 공통 가드 — 대표(owner·master) 또는 대표가 장부 권한을 켜 준 매니저만 내용을 그린다.
+// 권한이 없으면(장부 권한 없는 매니저·직원 등) 직접 URL 로 들어와도 「대표 권한만 열람할 수 있습니다」 안내만 보여 주고 화면(장부 데이터)을 그리지 않는다.
 // 서버 쪽도 thBootstrap(visibleRecordsFor/hiddenKindsFor)에서 장부 기록을 내려보내지 않고 thSave·thImport·thUpdateTx·thRemove 를 막는다.
 import Link from "next/link";
 import { useTh } from "../lib/store";
@@ -11,7 +11,7 @@ import { LEDGER_DENIED_MSG, LEDGER_DENIED_SUB, canViewLedger } from "../lib/ledg
 export function LedgerOnly({ children }: { children: React.ReactNode }) {
   const th = useTh();
   if (!th.ready) return null;
-  if (!canViewLedger(th.role, th.mode)) return <LedgerLocked />;
+  if (!canViewLedger(th.role, th.mode, th.can.ledger)) return <LedgerLocked />;
   return <>{children}</>;
 }
 
