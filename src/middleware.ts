@@ -63,9 +63,16 @@ export async function middleware(request: NextRequest) {
       url.pathname = "/";
       return NextResponse.redirect(url, 301);
     }
+    // 파비콘·애플 터치 아이콘(public/daeun-home 전용 파일): 루트 요청을 매장 홈페이지 아이콘으로 연결한다.
+    // (네이버 검색광고 비즈채널 검수에서 /favicon.ico 200 응답을 확인한다.)
+    if (p === "/favicon.ico" || p === "/apple-touch-icon.png") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/daeun-home" + p;
+      return NextResponse.rewrite(url);
+    }
     // 매장 홈페이지 자체 경로와 검색 로봇용 파일(robots.txt·sitemap.xml), 구도로통닭 랜딩은 그대로 내보낸다.
     // (검색엔진이 robots.txt·sitemap.xml을 못 받으면 색인·수집 요청이 막힌다.)
-    if (p.startsWith("/daeun-home/") || p.startsWith("/gudoro/") || p === "/robots.txt" || p === "/sitemap.xml" || p === "/favicon.ico") {
+    if (p.startsWith("/daeun-home/") || p.startsWith("/gudoro/") || p === "/robots.txt" || p === "/sitemap.xml") {
       return NextResponse.next();
     }
     const url = request.nextUrl.clone();
@@ -77,6 +84,10 @@ export async function middleware(request: NextRequest) {
   // 이 호스트에서는 /ceo 를 안내하는 전용 robots·sitemap 으로 바꿔 내보낸다. (로그인 게이트·세션 조회보다 먼저 통과)
   if (!hostName.includes("daeunmokjang")) {
     const seoPath = request.nextUrl.pathname;
+    // 파비콘은 매장 홈페이지(daeunmokjang) 전용 아이콘이라 다른 호스트에서는 예전처럼 그대로 404로 둔다(로그인 리다이렉트 금지).
+    if (seoPath === "/favicon.ico") {
+      return NextResponse.next();
+    }
     if (seoPath === "/robots.txt") {
       const url = request.nextUrl.clone();
       url.pathname = "/robots-unho.txt";
@@ -231,5 +242,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // 정적 자원과 이미지 최적화 요청은 제외
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // /favicon.ico 는 호스트별로 나눠 내보내야 해서(대운목장 홈페이지 전용) 미들웨어를 거치게 둔다.
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
