@@ -815,7 +815,7 @@ def _read_ibsheet_rows(fr, log: Logger, mode: str = "", d_from_ov: str = "", d_t
               if (d1) d1.value = '{d_from}';
               if (d2) d2.value = '{d_to}';
               const ps = document.getElementById('page_size');
-              if (ps && ps.options.length > 0) ps.selectedIndex = ps.options.length - 1;
+              if (ps && ps.options && ps.options.length > 0) ps.selectedIndex = ps.options.length - 1;
             }}""")
             log(f"  [{mode}] 조회 기간 설정: {d_from} ~ {d_to}")
         except Exception as e:

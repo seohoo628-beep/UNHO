@@ -60,6 +60,8 @@ test("스크립트: menu 는 하루씩 조회해 그 날짜로 저장한다(오�
   assert.ok(py.includes("menu_days_look_unfiltered(per_day)"));
   // 하루치 기본값: menu 는 override 없이 부를 때도 오늘 하루만(기간 합계를 한 날짜로 몰지 않게)
   assert.ok(py.includes('days_back = 29 if mode == "daily" else 0'));
+  // page_size 가 <select> 가 아닌 화면(상품별 000029)에서 나던 JS 예외 방지 — 날짜를 넣은 뒤 evaluate 가 끝까지 가야 조회가 돈다
+  assert.ok(py.includes("ps && ps.options && ps.options.length > 0"));
   // 환경변수 문서
   const ex = src("../scripts/firstpos-sync/.env.example");
   assert.ok(ex.includes("FIRSTPOS_MENU_DAYS_BACK=7"));
