@@ -31,6 +31,7 @@ export interface PosSyncRequest {
   mode: PosSyncMode | null;
   store: string | null; // 본문에 적힌 매장(선택). 토큰 매장과 다르면 거절한다.
   list: unknown[];
+  dates: string[]; // menu 전용(선택): 이 날짜들의 기존 메뉴 기록을 먼저 지우고 새로 쓴다(매출 0인 날 정리용)
   errors: string[];
 }
 
@@ -52,12 +53,13 @@ function looksLikeRecord(mode: PosSyncMode, b: Record<string, unknown>): boolean
  * 수신 본문을 읽는다.
  *   { "mode": "daily",   "records": [ { "date", "netSales", ... } ] }
  *   { "mode": "monthly", "records": [ { "year", "month", "netSales", ... } ] }
- *   { "mode": "menu",    "records": [ { "date", "menuName", "qty", "sales" } ] }
+ *   { "mode": "menu",    "records": [ { "date", "menuName", "qty", "sales" } ], "dates"?: ["YYYY-MM-DD"] }
  *   { "mode": "hourly",  "records": [ { "date", "hour", "netSales", "count" } ] }
  * records 대신 daily·monthly·menu·hourly·rows·items 배열도 받고, 배열 없이 mode 와 기록 필드만 있는 단건 객체도 받는다.
+ * menu 의 dates(선택)는 records 에 없는(매출 0인) 날짜까지 그 날의 옛 메뉴 기록을 지우게 한다.
  */
 export function posSyncRequestOf(body: unknown): PosSyncRequest {
-  const out: PosSyncRequest = { mode: null, store: null, list: [], errors: [] };
+  const out: PosSyncRequest = { mode: null, store: null, list: [], dates: [], errors: [] };
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     out.errors.push('본문은 JSON 객체여야 합니다. 예: { "mode": "daily", "records": [ ... ] }');
     return out;
@@ -70,6 +72,10 @@ export function posSyncRequestOf(body: unknown): PosSyncRequest {
   }
   out.mode = m as PosSyncMode;
   if (b.store != null && String(b.store).trim() !== "") out.store = String(b.store).trim();
+  if (out.mode === "menu" && Array.isArray(b.dates)) {
+    const dates = (b.dates as unknown[]).map((d) => String(d ?? "").trim()).filter(isYmd);
+    out.dates = [...new Set(dates)].sort().slice(0, POS_SYNC_MENU_MAX_DATES);
+  }
   for (const k of LIST_KEYS[out.mode]) {
     if (Array.isArray(b[k])) { out.list = b[k] as unknown[]; break; }
   }
@@ -219,6 +225,16 @@ export function normalizePosSyncMonthly(storeId: StoreId, list: unknown[]): { re
 export const posSyncMenuId = (storeId: StoreId, date: string, menu: string) => `firstpos-menu-${storeId}-${date}-${shortHash(menu.trim())}`;
 export const posSyncMenuPrefix = (storeId: StoreId, date: string) => `firstpos-menu-${storeId}-${date}-`;
 export const posSyncMenuDedupKey = (storeId: StoreId, date: string, menu: string) => `firstpos-menu:${storeId}:${date}:${menu.trim()}`;
+/** menu 요청 본문의 dates(지울 날짜) 상한. */
+export const POS_SYNC_MENU_MAX_DATES = 400;
+
+/**
+ * menu 동기화에서 새로 쓰기 전에 지울 날짜 목록 = records 에 담긴 날짜 + 요청의 dates(선택).
+ * dates 덕분에 그날 매출이 0이어(records 에 줄이 없어) 옛 기록이 남는 날도 지워진다.
+ */
+export function posSyncMenuClearDates(datesFromRecords: readonly string[], extraDates: readonly string[] = []): string[] {
+  return [...new Set([...datesFromRecords, ...extraDates].filter(isYmd))].sort();
+}
 
 export interface PosSyncMenuNormalized { menus: MenuSale[]; dates: string[]; errors: string[] }
 

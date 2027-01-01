@@ -39,7 +39,7 @@ export async function handlePosSyncBody(storeId: StoreId, body: unknown, via: "e
       const r = await receivePosSyncHourly(storeId, p.list);
       return posJson({ ok: r.saved > 0 || !r.errors.length, mode: p.mode, store: storeId, via, ...r }, r.errors.length && !r.saved ? 400 : 200);
     }
-    const r = await receivePosSyncMenu(storeId, p.list);
+    const r = await receivePosSyncMenu(storeId, p.list, p.dates);
     return posJson({ ok: r.saved > 0 || !r.errors.length, mode: p.mode, store: storeId, via, ...r }, r.errors.length && !r.saved ? 400 : 200);
   } catch (e) {
     return posJson({ ok: false, mode: p.mode, error: (e as { message?: string })?.message ?? "저장하지 못했습니다." }, 400);

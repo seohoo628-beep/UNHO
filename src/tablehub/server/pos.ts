@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { normalizePosSales, POS_MAX, type PosSaleIn } from "../lib/pos";
 import { normalizePosMonths } from "../lib/posMonth";
-import { normalizePosSyncDaily, normalizePosSyncHourly, normalizePosSyncMenu, posSyncMenuPrefix } from "../lib/posSync";
+import { normalizePosSyncDaily, normalizePosSyncHourly, normalizePosSyncMenu, posSyncMenuClearDates, posSyncMenuPrefix, POS_SYNC_MENU_MAX_DATES } from "../lib/posSync";
 import { matchSyncToken, parsePosKeyStoreId } from "../lib/posSyncAuth";
 import { toRow } from "./db";
 import type { StoreId } from "../lib/types";
@@ -117,14 +117,20 @@ export async function receivePosSyncDaily(storeId: StoreId, list: unknown[]): Pr
   return { saved: n.txs.length, failed: n.errors.length, errors: n.errors, warnings: n.warnings };
 }
 
-/** POS 메뉴별 판매(FirstPOS 자동 동기화 mode: menu) 수신. 보낸 날짜들의 기존 메뉴 줄을 지우고 새로 쓴다. */
-export async function receivePosSyncMenu(storeId: StoreId, list: unknown[]): Promise<{ saved: number; failed: number; errors: string[] }> {
+/** POS 메뉴별 판매(FirstPOS 자동 동기화 mode: menu) 수신. 보낸 날짜들의 기존 메뉴 줄을 지우고 새로 쓴다.
+ * clearDates(선택)는 records 에 없는 날짜까지 지운다 — 그날 매출이 0이면 보낼 줄이 없어 옛 기록이 남기 때문. */
+export async function receivePosSyncMenu(storeId: StoreId, list: unknown[], clearDates: string[] = []): Promise<{ saved: number; failed: number; errors: string[] }> {
   const n = normalizePosSyncMenu(storeId, list);
-  if (!n.menus.length) return { saved: 0, failed: n.errors.length, errors: n.errors };
+  const dates = posSyncMenuClearDates(n.dates, clearDates.slice(0, POS_SYNC_MENU_MAX_DATES));
+  if (!n.menus.length && !dates.length) return { saved: 0, failed: n.errors.length, errors: n.errors };
   const svc = createSupabaseServiceClient();
-  for (const date of n.dates) {
+  for (const date of dates) {
     const { error } = await svc.from("th_records").delete().eq("kind", "menusale").eq("store_id", storeId).like("id", `${posSyncMenuPrefix(storeId, date)}%`);
     if (error) throw new Error(error.message);
+  }
+  if (!n.menus.length) {
+    await touchPosKey(storeId, { count: 0, vendor: "firstpos", errors: n.errors });
+    return { saved: 0, failed: n.errors.length, errors: n.errors };
   }
   const rows = n.menus.map((r) => toRow(r, "FirstPOS 자동연동"));
   for (let i = 0; i < rows.length; i += 500) {
