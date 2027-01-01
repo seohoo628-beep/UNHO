@@ -108,6 +108,12 @@ function UnsureBanner({ unsure }: { unsure: string[] }) {
 
 const unCls = (unsure: string[], key: string) => (unsure.includes(key) ? " unsure" : "");
 
+/** 저장(서버 액션) 요청이 응답 없이 끊겨도 버튼이 「반영 중…」에 갇히지 않게 안내 문구를 만든다. */
+function saveFailedText(e: unknown): string {
+  const m = String((e as { message?: unknown })?.message ?? "").trim();
+  return `저장하지 못했습니다${m ? `: ${m}` : ""}. 연결을 확인하고 다시 시도해 주세요.`;
+}
+
 /** 등록 직후 접수 문자(고객·대표)를 보내고 화면에 띄울 결과 문구를 돌려준다(예약 알림 붙여넣기와 같은 흐름). */
 async function notifyReservation(mode: Mode, ids: string[], done: string): Promise<string> {
   if (mode !== "live") return `${done} (체험 모드에서는 문자를 보내지 않습니다)`;
@@ -165,15 +171,26 @@ export function ReservationPhotoModal({ initialFile, onClose, onSaved }: { initi
     if (saving) return;
     if (!picked.length) return th.toast("등록할 예약을 확인하거나 체크해 주세요.", true);
     setSaving(true);
-    const { fresh, dup: skipped } = buildPhotoReservations(storeId, rows, all, () => uid("rs"));
-    if (!fresh.length) { setSaving(false); return th.toast("이미 등록된 예약입니다.", true); }
-    const ok = await th.save(fresh);
-    setSaving(false);
-    if (!ok) return;
-    const dates = [...new Set(fresh.map((r) => r.date))].sort();
-    onClose();
-    onSaved?.(dates);
-    th.toast(await notifyReservation(th.mode, fresh.map((r) => r.id), `${fresh.length}건 등록${skipped ? ` · 중복 ${skipped}건 제외` : ""}`));
+    try {
+      const { fresh, dup: skipped } = buildPhotoReservations(storeId, rows, all, () => uid("rs"));
+      if (!fresh.length) return th.toast("이미 등록된 예약입니다.", true);
+      const ok = await th.save(fresh);
+      if (!ok) return;
+      const dates = [...new Set(fresh.map((r) => r.date))].sort();
+      onClose();
+      onSaved?.(dates);
+      // 예약은 이미 저장됐다. 접수 문자 알림이 실패해도 「저장하지 못했습니다」로 안내하지 않는다.
+      const done = `${fresh.length}건 등록${skipped ? ` · 중복 ${skipped}건 제외` : ""}`;
+      let msg = done;
+      try { msg = await notifyReservation(th.mode, fresh.map((r) => r.id), done); }
+      catch (e) { msg = `${done} (접수 문자는 보내지 못했습니다: ${(e as Error)?.message ?? "오류"})`; }
+      th.toast(msg);
+    } catch (e) {
+      // 서버 액션이 거절·타임아웃되면 여기서 풀어 준다 — saving 이 true 로 남으면 다시 찍어도 버튼이 잠긴다.
+      th.toast(saveFailedText(e), true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -291,12 +308,18 @@ export function IngredientPhotoModal({ initialFile, onClose }: { initialFile: Fi
     const records = applyPhotoIngredients(allIngs, storeId, picked.map((r) => ({ name: r.name, unit: r.unit, qty: r.qty, unitPrice: r.unitPrice, vendor: r.vendor, expiry: r.expiry, category: r.category, matchId: r.matchId || undefined })), () => uid("ing"));
     if (!records.length) return th.toast("반영할 품목을 확인해 주세요.", true);
     setSaving(true);
-    const ok = await th.save(records);
-    setSaving(false);
-    if (!ok) return;
-    const created = records.filter((r) => !before.has(r.id)).length;
-    onClose();
-    th.toast(`식자재 ${records.length}개 반영 · 신규 ${created}개 · 업데이트 ${records.length - created}개`);
+    try {
+      const ok = await th.save(records);
+      if (!ok) return;
+      const created = records.filter((r) => !before.has(r.id)).length;
+      onClose();
+      th.toast(`식자재 ${records.length}개 반영 · 신규 ${created}개 · 업데이트 ${records.length - created}개`);
+    } catch (e) {
+      // 서버 액션이 거절·타임아웃되면 여기서 풀어 준다 — saving 이 true 로 남으면 다시 찍어도 버튼이 잠긴다.
+      th.toast(saveFailedText(e), true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -408,15 +431,21 @@ export function ShiftPhotoModal({ initialFile, onClose, onSaved }: { initialFile
     if (!picked.length) return th.toast("저장할 근무를 확인해 주세요. 직원이 매칭되지 않은 줄은 직원을 골라 주세요.", true);
     if (blocked) return th.toast(`체크한 줄 중 ${blocked}건은 직원·날짜·시간이 비어 저장할 수 없습니다.`, true);
     setSaving(true);
-    const { save, overwrite } = buildPhotoShifts(picked.map((r) => ({ date: r.date, staffName: r.staffName, start: r.start, end: r.end, breakMin: r.breakMin, staffId: r.staffId })), staffAll, shiftsAll, () => uid("sh"));
-    if (!save.length) { setSaving(false); return th.toast("저장할 근무를 확인해 주세요.", true); }
-    const ok = await th.save(save);
-    setSaving(false);
-    if (!ok) return;
-    const first = [...save].sort((a, b) => a.date.localeCompare(b.date))[0]?.date;
-    onClose();
-    if (first) onSaved?.(first);
-    th.toast(`근무 ${save.length}건 저장${overwrite ? ` · 기존 ${overwrite}건 덮어씀` : ""}`);
+    try {
+      const { save, overwrite } = buildPhotoShifts(picked.map((r) => ({ date: r.date, staffName: r.staffName, start: r.start, end: r.end, breakMin: r.breakMin, staffId: r.staffId })), staffAll, shiftsAll, () => uid("sh"));
+      if (!save.length) return th.toast("저장할 근무를 확인해 주세요.", true);
+      const ok = await th.save(save);
+      if (!ok) return;
+      const first = [...save].sort((a, b) => a.date.localeCompare(b.date))[0]?.date;
+      onClose();
+      if (first) onSaved?.(first);
+      th.toast(`근무 ${save.length}건 저장${overwrite ? ` · 기존 ${overwrite}건 덮어씀` : ""}`);
+    } catch (e) {
+      // 서버 액션이 거절·타임아웃되면 여기서 풀어 준다 — saving 이 true 로 남으면 다시 찍어도 버튼이 잠긴다.
+      th.toast(saveFailedText(e), true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
