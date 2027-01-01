@@ -539,7 +539,7 @@ def sync_url() -> str:
     return base + SYNC_PATH
 
 
-def post_records(mode: str, records: list[dict], token: str, store: str, log: Logger) -> dict:
+def post_records(mode: str, records: list[dict], token: str, store: str, log: Logger, extra: dict | None = None) -> dict:
     url = sync_url()
     saved = failed = 0
     errors: list[str] = []
@@ -548,6 +548,9 @@ def post_records(mode: str, records: list[dict], token: str, store: str, log: Lo
         body: dict = {"mode": mode, "records": chunk}
         if store:
             body["store"] = store
+        if i == 0 and extra:
+            # extra(menu 의 dates)는 첫 요청에만 싣는다 — 서버는 dates 를 받으면 그 날짜의 기존 줄을 지우고 새로 쓴다.
+            body.update(extra)
         status, text = http_post_json(url, token, body)
         try:
             res = json.loads(text)
@@ -801,7 +804,9 @@ def _read_ibsheet_rows(fr, log: Logger, mode: str = "", d_from_ov: str = "", d_t
             if d_from_ov and d_to_ov:
                 d_from, d_to = d_from_ov, d_to_ov
             else:
-                days_back = int(env("FIRSTPOS_MENU_DAYS_BACK", "7") or "7") if mode == "menu" else (0 if mode == "hourly" else 29)
+                # menu(상품별 000029)는 행에 날짜가 없어 여러 날을 한 번에 조회하면 기간 합계를 날짜 하나로 몰아넣게 된다.
+                # 그래서 menu 는 override 없이 부를 때도 '오늘 하루'만 조회한다(날짜별 반복은 browser_sync_direct 가 한다).
+                days_back = 29 if mode == "daily" else 0
                 d_from = (dt.date.today() - dt.timedelta(days=max(0, days_back))).isoformat()
                 d_to = dt.date.today().isoformat()
             fr.evaluate(f"""() => {{
@@ -949,9 +954,13 @@ def _convert_ibsheet_monthly(rows: list[dict]) -> list[dict]:
 
 
 
-def _convert_ibsheet_menu(rows: list[dict]) -> list[dict]:
-    """FirstPOS 상품별(000029) IBSheet 행을 menu 레코드로 자동 변환한다."""
-    today_s = dt.date.today().isoformat()
+def _convert_ibsheet_menu(rows: list[dict], default_date: str = "") -> list[dict]:
+    """FirstPOS 상품별(000029) IBSheet 행을 menu 레코드로 변환한다.
+
+    상품별 표는 '기간 합계'라 행마다 날짜가 없다 → 조회한 그 하루(default_date)를 날짜로 쓴다.
+    (예전에는 무조건 오늘 날짜로 채워, 7일 조회 결과가 하루 실적처럼 저장돼 '최근 7일'이 7~8배 과대했다.)
+    """
+    fallback = default_date or dt.date.today().isoformat()
     out = []
     agg: dict[tuple[str, str], list[int]] = {}
     for r in rows:
@@ -969,7 +978,7 @@ def _convert_ibsheet_menu(rows: list[dict]) -> list[dict]:
             if d:
                 break
         if not d:
-            d = today_s
+            d = fallback
         qty = 0
         for k in ("TOT_SALE_QTY", "SALE_QTY", "QTY", "SELL_QTY", "PROD_QTY"):
             if k in r and r.get(k) not in (None, ""):
@@ -990,6 +999,37 @@ def _convert_ibsheet_menu(rows: list[dict]) -> list[dict]:
     for (d, name), (q, s) in agg.items():
         out.append({"date": d, "menuName": name, "qty": q, "sales": s})
     return out
+
+
+def menu_days(today: dt.date, days_back: int) -> list[str]:
+    """menu 동기화가 하루씩 조회할 날짜 목록 — 오래된 날 → 오늘 순서(오늘 포함 days_back+1 일)."""
+    n = max(0, int(days_back))
+    return [(today - dt.timedelta(days=i)).isoformat() for i in range(n, -1, -1)]
+
+
+def convert_menu_by_day(per_day: list[tuple[str, list[dict]]]) -> list[dict]:
+    """하루씩 조회한 상품별(000029) 행 묶음 [(날짜, 행들)] → (날짜, 메뉴) 단위 menu 레코드."""
+    agg: dict[tuple[str, str], dict] = {}
+    for day, rows in per_day:
+        for rec in _convert_ibsheet_menu(rows, default_date=day):
+            key = (rec["date"], rec["menuName"])
+            cur = agg.get(key)
+            if cur:
+                cur["qty"] += rec["qty"]
+                cur["sales"] += rec["sales"]
+            else:
+                agg[key] = dict(rec)
+    return [agg[k] for k in sorted(agg)]
+
+
+def menu_days_look_unfiltered(per_day: list[tuple[str, list[dict]]]) -> bool:
+    """날짜별 조회 결과가 서로 똑같으면 날짜 필터가 먹지 않은 것(기간 합계가 날마다 반복) → 저장하면 안 된다.
+
+    같은 기간 합계를 날마다 복제해 넣으면 '최근 7일' 합계가 다시 7배로 부풀려진다.
+    판매가 있는 날이 둘 이상인데 (메뉴, 수량, 매출)이 전부 같을 때만 의심한다.
+    """
+    sigs = [tuple(sorted((r["menuName"], r["qty"], r["sales"]) for r in recs)) for _, recs in per_day if recs]
+    return len(sigs) >= 2 and len(set(sigs)) == 1
 
 
 # ── 시간대별 매출 (mode: hourly) — IBSheet · 모바일 표 ───────────
@@ -1186,6 +1226,24 @@ def browser_sync_direct(token: str, store: str, log: Logger) -> tuple[int, int]:
                         if not records:
                             records = _read_mobile_hourly(page, log, today_d.isoformat())
                         records.sort(key=lambda r: (r["date"], r["hour"]))
+                    elif mode == "menu":
+                        # 상품별(000029)은 행에 날짜가 없고 한 번 조회하면 그 기간 '합계'만 준다.
+                        # → 하루씩 날짜를 바꿔 조회해 그 날짜로 저장한다(7일 합계가 하루 실적이 되던 버그 수정).
+                        days_back = int(env("FIRSTPOS_MENU_DAYS_BACK", "7") or "7")
+                        today_d = dt.date.today()
+                        per_day: list[tuple[str, list[dict]]] = []
+                        day_list = menu_days(today_d, days_back)
+                        for day in day_list:
+                            per_day.append((day, _convert_ibsheet_menu(_read_ibsheet_rows(fr, log, mode, day, day), default_date=day)))
+                            page.wait_for_timeout(400)
+                        if menu_days_look_unfiltered(per_day):
+                            log("  [menu] 날짜별 조회 결과가 모두 같습니다 — 날짜 필터가 먹지 않은 것(기간 합계 반복)으로 보여 저장하지 않습니다.")
+                            _save_diag(page, mode, log)
+                            fail_cnt += 1
+                            continue
+                        records = convert_menu_by_day(per_day)
+                        rows = [r for _, day_rows in per_day for r in day_rows]
+                        menu_dates = day_list  # 매출 0인 날도 서버가 옛 기록을 지우도록 날짜를 함께 보낸다
                     elif mode == "daily":
                         # FirstPOS 일자별(000199)은 date_period1=31 제한이 있어 30일씩 3구간(총 90일) 백필
                         days_total = int(env("FIRSTPOS_DAILY_DAYS_BACK", "90") or "90")
@@ -1211,7 +1269,7 @@ def browser_sync_direct(token: str, store: str, log: Logger) -> tuple[int, int]:
                         log(f"  [{mode}] 변환된 유효 행이 0건 (추출행={len(rows)}, 컬럼={cols_seen})")
                         _save_diag(page, mode, log)
                         continue
-                    res = post_records(mode, records, token, store, log)
+                    res = post_records(mode, records, token, store, log, {"dates": menu_dates} if mode == "menu" else None)
                     log(f"  [{mode}] 전송 완료: {len(records)}건 -> {res}")
                     ok_cnt += 1
                 except Exception as e:
