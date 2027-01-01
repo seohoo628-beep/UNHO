@@ -141,6 +141,18 @@ function auditEntryOf(w: Who, action: AuditAction, target: AnyRecord, next?: Any
   return { who: w.name, whoId: w.memberId ?? null, whoRole: w.role, when: new Date().toISOString(), storeId: target.storeId, targetId: target.id, targetKind: target.kind, action, prevSummary: summarizeRecord(target), ...(nextSummary ? { nextSummary } : {}) };
 }
 
+/**
+ * 알림함·기기 알림 같은 부가 작업이 저장 응답을 붙잡지 않게 시간을 제한한다.
+ * (예: 푸시 구독 엔드포인트가 응답하지 않으면 web-push 가 오래 매달려 저장 버튼이 「반영 중…」에 갇혔다.)
+ * 실패·지연은 무시하고 제한 시간이 지나면 저장은 성공으로 끝낸다.
+ */
+function settleWithin(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    p.catch(() => undefined).then(() => { clearTimeout(t); resolve(); });
+  });
+}
+
 export async function thSave(records: AnyRecord[]): Promise<Res<number>> {
   try {
     const w = await requireLive();
@@ -154,7 +166,8 @@ export async function thSave(records: AnyRecord[]): Promise<Res<number>> {
     // 기존 기록을 실제로 바꾼 저장만 감사 로그에 남긴다(새 기록·내용이 같은 재저장은 남기지 않는다). 수정 전·후 요약을 함께 남긴다.
     const changed = records.filter((r) => { const prev = existing.get(r.id); return !!prev && isChanged(prev, r); });
     await writeAudit(changed.map((r) => auditEntryOf(w, "update", existing.get(r.id)!, r))).catch(() => undefined);
-    if (w.role !== "master") await noticeForSave(records, w.name);
+    // 저장은 이미 끝냈다. 알림함·푸시는 최대 4초만 기다리고, 실패하거나 늦어도 저장 성공을 뒤집지 않는다.
+    if (w.role !== "master") await settleWithin(noticeForSave(records, w.name), 4000);
     return { ok: true, data: records.length };
   } catch (e) { return fail(e); }
 }

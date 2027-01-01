@@ -92,22 +92,33 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
   const setScope = useCallback((s: Scope) => { setScopeState(s); try { localStorage.setItem("th-scope", s); } catch { /* 무시 */ } }, []);
   const merge = useCallback((list: AnyRecord[]) => setRecords((prev) => { const ids = new Set(list.map((r) => r.id)); return [...prev.filter((r) => !ids.has(r.id)), ...list]; }), []);
 
+  // 서버 액션 요청이 응답 없이 끊기면(타임아웃·네트워크 오류·배포 중) 예외가 그대로 올라가 화면이 「저장 중…」에 갇힌다.
+  // 실제 모드의 호출은 여기서 모두 잡아 안내 토스트를 띄우고 false 를 돌려준다.
+  const callFailed = useCallback((what: string, e: unknown) => {
+    const m = String((e as { message?: unknown })?.message ?? "").trim();
+    toast(`${what}하지 못했습니다${m ? `: ${m}` : ""}. 연결을 확인하고 다시 시도해 주세요.`, true);
+  }, [toast]);
+
   const save = useCallback(async (r: AnyRecord | AnyRecord[]) => {
     const list = Array.isArray(r) ? r : [r];
     if (meta.mode === "live") {
-      const res = await thSave(list);
-      if (!res.ok) { toast(res.error, true); return false; }
+      try {
+        const res = await thSave(list);
+        if (!res.ok) { toast(res.error, true); return false; }
+      } catch (e) { callFailed("저장", e); return false; }
     }
     merge(list);
     return true;
-  }, [meta.mode, merge, toast]);
+  }, [meta.mode, merge, toast, callFailed]);
 
   const updateTx = useCallback(async (id: string, input: TxEditInput) => {
     if (meta.mode === "live") {
-      const res = await thUpdateTx(id, input);
-      if (!res.ok) { toast(res.error, true); return false; }
-      merge([res.data]);
-      return true;
+      try {
+        const res = await thUpdateTx(id, input);
+        if (!res.ok) { toast(res.error, true); return false; }
+        merge([res.data]);
+        return true;
+      } catch (e) { callFailed("수정", e); return false; }
     }
     const prev = records.find((r) => r.id === id && r.kind === "tx") as Tx | undefined;
     if (!prev) { toast("수정할 거래를 찾지 못했습니다.", true); return false; }
@@ -117,45 +128,52 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     else { next.channel = undefined; next.category = input.category?.trim() || prev.category || "기타"; }
     merge([next]);
     return true;
-  }, [meta.mode, merge, records, toast]);
+  }, [meta.mode, merge, records, toast, callFailed]);
 
   const remove = useCallback(async (id: string | string[]) => {
     const ids = Array.isArray(id) ? id : [id];
     if (meta.mode === "live") {
-      const res = await thRemove(ids);
-      if (!res.ok) { toast(res.error, true); return false; }
+      try {
+        const res = await thRemove(ids);
+        if (!res.ok) { toast(res.error, true); return false; }
+      } catch (e) { callFailed("삭제", e); return false; }
     }
     setRecords((prev) => prev.filter((r) => !ids.includes(r.id)));
     return true;
-  }, [meta.mode, toast]);
+  }, [meta.mode, toast, callFailed]);
 
   const importRows = useCallback(async (batch: AnyRecord, rows: AnyRecord[]) => {
     if (meta.mode === "live") {
-      const res = await thImport(batch, rows);
-      if (!res.ok) { toast(res.error, true); return null; }
-      merge(res.data.saved);
-      return { saved: res.data.saved.length - 1, skipped: res.data.skipped };
+      try {
+        const res = await thImport(batch, rows);
+        if (!res.ok) { toast(res.error, true); return null; }
+        merge(res.data.saved);
+        return { saved: res.data.saved.length - 1, skipped: res.data.skipped };
+      } catch (e) { callFailed("가져오기", e); return null; }
     }
     const have = new Set(records.map((p) => p.dedupKey).filter(Boolean));
     const fresh = rows.filter((x) => !x.dedupKey || !have.has(x.dedupKey));
     const main = (list: AnyRecord[]) => list.filter((r) => r.kind !== "menusale" || (batch as { target?: string }).target === "menusale").length;
     setRecords((prev) => [...prev, ...fresh, { ...batch, count: main(fresh), skipped: main(rows) - main(fresh) } as AnyRecord]);
     return { saved: fresh.length, skipped: rows.length - fresh.length };
-  }, [meta.mode, merge, toast, records]);
+  }, [meta.mode, merge, toast, records, callFailed]);
 
   const undoBatch = useCallback(async (batchId: string) => {
     if (meta.mode === "live") {
-      const res = await thUndoBatch(batchId);
-      if (!res.ok) { toast(res.error, true); return false; }
+      try {
+        const res = await thUndoBatch(batchId);
+        if (!res.ok) { toast(res.error, true); return false; }
+      } catch (e) { callFailed("되돌리기", e); return false; }
     }
     setRecords((prev) => prev.filter((r) => r.batchId !== batchId || r.kind === "batch").map((r) => (r.id === batchId ? ({ ...r, undone: true } as AnyRecord) : r)));
     return true;
-  }, [meta.mode, toast]);
+  }, [meta.mode, toast, callFailed]);
 
   // 사업자등록증으로 새 매장 등록: 실제 모드에서는 서버에 설정 기록을 만들고, 체험 모드에서는 이 탭 안에서만 만든다(새로고침하면 사라짐).
   const createStore = useCallback(async (input: BizCertCreateInput): Promise<{ ok: true; storeId: StoreId } | { ok: false; error: string }> => {
     if (meta.mode === "live") {
-      const res = await thCreateStore(input);
+      let res: Awaited<ReturnType<typeof thCreateStore>>;
+      try { res = await thCreateStore(input); } catch (e) { callFailed("매장 등록", e); return { ok: false, error: "매장을 등록하지 못했습니다." }; }
       if (!res.ok) { toast(res.error, true); return { ok: false, error: res.error }; }
       const { storeId, settings, store } = res.data;
       registerStoreDef(store);
@@ -183,7 +201,7 @@ export function ThProvider({ children }: { children: React.ReactNode }) {
     setMeta((m) => ({ ...m, stores: [...m.stores, storeId] }));
     setScope(storeId);
     return { ok: true, storeId };
-  }, [meta.mode, merge, setScope, toast]);
+  }, [meta.mode, merge, setScope, toast, callFailed]);
 
   const storeIds = useMemo(() => (scope === "all" || !meta.stores.includes(scope) ? meta.stores : [scope]), [scope, meta.stores]);
   // 체험 모드는 예시(샘플) 데이터라 모든 화면을 볼 수 있게 한다(실제 장부 아님).

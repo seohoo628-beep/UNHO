@@ -30,6 +30,8 @@ function ensure(): boolean {
 }
 export const pushReady = () => ensure();
 
+const PUSH_TIMEOUT_MS = 3000; // 푸시 서버가 응답하지 않아도 저장·알림 흐름을 붙잡지 않는다(web-push 기본값은 무한 대기).
+
 async function send(rows: { id: string; data: PushData }[], msg: PushMsg): Promise<number> {
   if (!rows.length || !ensure()) return 0;
   const svc = createSupabaseServiceClient();
@@ -37,7 +39,7 @@ async function send(rows: { id: string; data: PushData }[], msg: PushMsg): Promi
   let sent = 0;
   await Promise.all(rows.map(async (r) => {
     try {
-      await webpush.sendNotification({ endpoint: r.data.endpoint, keys: { p256dh: r.data.p256dh, auth: r.data.auth } }, payload);
+      await webpush.sendNotification({ endpoint: r.data.endpoint, keys: { p256dh: r.data.p256dh, auth: r.data.auth } }, payload, { timeout: PUSH_TIMEOUT_MS });
       sent++;
     } catch (e) {
       const code = (e as { statusCode?: number })?.statusCode;
