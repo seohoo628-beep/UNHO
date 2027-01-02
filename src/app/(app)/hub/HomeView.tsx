@@ -219,7 +219,7 @@ export default function HomeView(p: HomeViewProps) {
           </ul>
 
           <p className="uh-card-foot">
-            ERP 연동 = 운호 ERP 실주문 집계 · 매일 06:50 자동 동기화 · 공구 = 공구 발주서 반영 · 결제 금액(취소·반품 제외, VAT 포함) · 주문자 정보는 저장하지 않습니다.
+            ERP 연동 = 운호 ERP 실주문 집계 · 카페24 = 매일 06:50 자동 동기화 · 공구 = 공구 발주서 반영 · 결제 금액(취소·반품 제외, VAT 포함) · 주문자 정보는 저장하지 않습니다.
           </p>
           {isFinance && <Link href="/channel-sales" className="uh-link">채널 매출 연동 자세히 보기 ›</Link>}
         </section>

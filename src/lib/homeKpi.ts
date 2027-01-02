@@ -91,7 +91,9 @@ function latestIso(values: (string | null | undefined)[]): string | null {
 
 /**
  * channel_sales_daily 행 + 채널 연동 상태 + 마지막 실행 기록으로 홈의 매출 요약을 만든다.
- * 숫자가 하나도 없으면 null 을 돌려준다(화면에서 0원이 아니라 "—"로 정직하게 표시).
+ * 실적 행이 하나도 없으면 null 을 돌려준다(화면에서 0원이 아니라 "—"로 정직하게 표시).
+ * rows 는 월 경계로 자르지 않고 최근 행을 넘긴다 — 월초에 이번 달 행이 아직 없어도 지난달까지의 실적·연동이
+ * 있으면 이번 달·오늘 합계를 0원으로 보여 주고(첫 동기화 대기가 아님), 한 번도 실적이 없는 채널만 null 로 둔다.
  */
 export function buildHomeChannelSummary({
   rows,
@@ -108,6 +110,8 @@ export function buildHomeChannelSummary({
   const valid = rows.filter((r) => r && typeof r.sale_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.sale_date));
   const monthRows = valid.filter((r) => r.sale_date.startsWith(month));
   const todayRows = valid.filter((r) => r.sale_date === today);
+  // 실적 행이 하나라도 있으면 데이터가 있는 것이다(호출부가 월 경계로 자르지 않고 최근 행을 넘긴다).
+  // 월초(1일)라 이번 달 행이 아직 없어도 '—·첫 동기화 대기'가 아니라 0원으로 보여 주기 위함이다.
   const hasData = valid.length > 0;
 
   const sumRev = (list: HomeSaleRow[]) => list.reduce((s, r) => s + num(r.revenue), 0);
@@ -128,7 +132,8 @@ export function buildHomeChannelSummary({
     const log = latestLog(key);
     const chMonth = monthRows.filter((r) => r.channel === key);
     const chToday = todayRows.filter((r) => r.channel === key);
-    const hasRows = chMonth.length > 0 || chToday.length > 0;
+    // 이 채널이 한 번이라도 실적을 남긴 적이 있는지(이번 달이 아니어도) — 있으면 이번 달·오늘 합계는 0원으로 확정한다.
+    const hasRows = valid.some((r) => r.channel === key);
     const logOk = !!log?.ok;
     // 직접 API 키가 없어도 ERP 동기화로 실제 매출 행·성공 실행 기록이 있으면 연동으로 본다(예: 스마트스토어).
     // 키도 없고 행도 기록도 없는 채널은 숫자를 지어내지 않고 미연동(공구는 기록 전)으로 둔다.

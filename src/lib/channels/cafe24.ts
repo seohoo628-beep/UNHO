@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSettings } from "@/lib/settings";
 import { kstDate, okJson, type Fetcher, type OrderLine } from "@/lib/channelSales";
 import { CHANNEL_KEYS, readKey, readKeys } from "./config";
 
@@ -36,10 +36,14 @@ export async function cafe24AdminGet(url: string, token: string, what: string): 
 
 async function saveTokens(j: Record<string, unknown>) {
   if (!j.access_token || !j.refresh_token) throw new Error("카페24 토큰 응답에 access_token·refresh_token 이 없습니다.");
-  await setSetting("cafe24_access_token", String(j.access_token));
-  await setSetting("cafe24_refresh_token", String(j.refresh_token));
-  // 응답의 expires_at 은 시간대 표시가 없는 한국 시각이라 그대로 쓰면 9시간 어긋난다. 발급 시점 + 110분으로 직접 잡는다.
-  await setSetting("cafe24_access_expires", new Date(Date.now() + 110 * 60000).toISOString());
+  // 세 값을 한 번의 upsert 로 저장한다. 나눠 쓰면 그 사이 다른 실행이 '새 access + 옛 refresh' 를 읽어
+  // 이미 회전된 refresh_token 으로 갱신하다 invalid_grant 로 실패한다(2027-01-02 06:50 실측).
+  await setSettings({
+    cafe24_access_token: String(j.access_token),
+    cafe24_refresh_token: String(j.refresh_token),
+    // 응답의 expires_at 은 시간대 표시가 없는 한국 시각이라 그대로 쓰면 9시간 어긋난다. 발급 시점 + 110분으로 직접 잡는다.
+    cafe24_access_expires: new Date(Date.now() + 110 * 60000).toISOString(),
+  });
 }
 
 /** 어느 키가 비어 있는지 화면 메시지에 그대로 보여 주기 위한 짧은 메모(값은 담지 않는다). */
@@ -58,14 +62,86 @@ export async function exchangeCafe24Code(code: string, redirectUri: string): Pro
   await saveTokens(j);
 }
 
-async function accessToken(k: Record<string, string>): Promise<string> {
-  const [tk, exp, refresh] = await Promise.all([getSetting("cafe24_access_token"), getSetting("cafe24_access_expires"), getSetting("cafe24_refresh_token")]);
-  if (tk && exp && Date.parse(exp) - Date.now() > 5 * 60000) return tk;
-  if (!refresh) throw new Error("카페24 승인이 필요합니다. 채널 매출 연동 화면에서 ‘카페24 연결’을 누르세요.");
+export const CAFE24_REFRESH_WHAT = "카페24 토큰 갱신(2주 넘게 쓰지 않았다면 다시 연결)";
+
+/** 카페24 토큰 갱신이 400 invalid_grant — 이 refresh_token 이 이미 회전됐거나 만료됐다는 응답. */
+export function isCafe24InvalidGrant(status: number, body: string): boolean {
+  return status === 400 && /invalid_grant/i.test(body);
+}
+
+/** 저장된 access token 이 지금 쓸 수 있는지(만료 5분 전까지는 새로 받는다). */
+export function cafe24TokenUsable(access: string | null, expires: string | null, now: number): boolean {
+  if (!access || !expires) return false;
+  const t = Date.parse(expires);
+  return Number.isFinite(t) && t - now > 5 * 60000;
+}
+
+export type RefreshRetryPlan = "use_stored" | "retry_stored_refresh" | "fail";
+
+/**
+ * refresh_token 갱신이 invalid_grant 로 실패했을 때 다음에 할 일.
+ * refresh_token 은 쓸 때마다 새 값으로 회전한다 — 방금 쓴 토큰이 이미 다른 실행(크론·수동 동기화·ERP 주문 API)에서
+ * 회전돼 저장돼 있으면, 지금 저장된 access token(아직 유효)이나 새 refresh token 으로 한 번 더 시도해 성공한 쪽 토큰을 되찾는다.
+ */
+export function planRefreshRetry(input: { usedRefresh: string; storedAccess: string | null; storedExpires: string | null; storedRefresh: string | null; now: number }): RefreshRetryPlan {
+  const { usedRefresh, storedAccess, storedExpires, storedRefresh, now } = input;
+  if (cafe24TokenUsable(storedAccess, storedExpires, now)) return "use_stored";
+  if (storedRefresh && storedRefresh !== usedRefresh) return "retry_stored_refresh";
+  return "fail";
+}
+
+async function readCafe24Tokens(): Promise<{ access: string | null; expires: string | null; refresh: string | null }> {
+  const [access, expires, refresh] = await Promise.all([getSetting("cafe24_access_token"), getSetting("cafe24_access_expires"), getSetting("cafe24_refresh_token")]);
+  return { access, expires, refresh };
+}
+
+type RefreshResult = { ok: true; access: string } | { ok: false; invalidGrant: boolean; message: string };
+
+async function requestTokenRefresh(k: Record<string, string>, refresh: string): Promise<RefreshResult> {
   const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh });
-  const j = await okJson(await fetch(`${base(k.cafe24_mall_id)}/oauth/token`, { method: "POST", headers: { Authorization: basic(k.cafe24_client_id, k.cafe24_client_secret), "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" }), "카페24 토큰 갱신(2주 넘게 쓰지 않았다면 다시 연결)");
+  const res = await fetch(`${base(k.cafe24_mall_id)}/oauth/token`, { method: "POST", headers: { Authorization: basic(k.cafe24_client_id, k.cafe24_client_secret), "content-type": "application/x-www-form-urlencoded" }, body, cache: "no-store" });
+  const text = await res.text();
+  if (!res.ok) {
+    return { ok: false, invalidGrant: isCafe24InvalidGrant(res.status, text), message: `${CAFE24_REFRESH_WHAT} 실패 (${res.status}) ${text.slice(0, 300)}` };
+  }
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    return { ok: false, invalidGrant: false, message: `${CAFE24_REFRESH_WHAT}: JSON이 아닌 응답 ${text.slice(0, 120)}` };
+  }
   await saveTokens(j);
-  return String(j.access_token);
+  return { ok: true, access: String(j.access_token) };
+}
+
+async function refreshAccessToken(k: Record<string, string>, refreshUsed: string): Promise<string> {
+  const first = await requestTokenRefresh(k, refreshUsed);
+  if (first.ok) return first.access;
+  if (!first.invalidGrant) throw new Error(first.message);
+  // 동시 갱신 경합이었는지 저장된 토큰을 다시 읽어 본다(방금 성공한 다른 실행이 새 토큰을 저장했다).
+  const now = Date.now();
+  const stored = await readCafe24Tokens();
+  const plan = planRefreshRetry({ usedRefresh: refreshUsed, storedAccess: stored.access, storedExpires: stored.expires, storedRefresh: stored.refresh, now });
+  if (plan === "use_stored") return stored.access as string;
+  if (plan === "retry_stored_refresh") {
+    const second = await requestTokenRefresh(k, stored.refresh as string);
+    if (second.ok) return second.access;
+    throw new Error(second.message);
+  }
+  throw new Error(first.message);
+}
+
+/** 한 프로세스(서버리스 인스턴스) 안에서 동시에 여러 요청이 들어와도 토큰 갱신은 한 번만 한다. */
+let refreshInFlight: Promise<string> | null = null;
+
+async function accessToken(k: Record<string, string>): Promise<string> {
+  const cur = await readCafe24Tokens();
+  if (cafe24TokenUsable(cur.access, cur.expires, Date.now())) return cur.access as string;
+  if (!cur.refresh) throw new Error("카페24 승인이 필요합니다. 채널 매출 연동 화면에서 ‘카페24 연결’을 누르세요.");
+  if (!refreshInFlight) {
+    refreshInFlight = refreshAccessToken(k, cur.refresh).finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
 }
 
 /**
