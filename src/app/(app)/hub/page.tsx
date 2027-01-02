@@ -47,17 +47,17 @@ export default async function Page() {
   const isFinance = canViewFinance(user);
   const svc = createSupabaseServiceClient();
   const today = seoulToday();
-  const monthStart = today.slice(0, 8) + "01";
   const weekTo = addDays(today, 7);
   const hourKst = (new Date().getUTCHours() + 9) % 24;
 
   // ── 채널 매출·주문(기존 백엔드 channel_sales_daily) ─────────────────────
+  // 월 경계로 자르지 않고 최근 500행(채널 4개 × 약 4개월)을 읽는다: 월초에 이번 달 행이 아직 없어도
+  // 채널이 연동·과거 실적이 있는지 판단해 '—·첫 동기화 대기' 대신 0원으로 보여 주려고(합계는 이번 달 행만 더한다).
   const [channelRows, channelLogs, channelConfigured, fc] = await Promise.all([
     safe(async () => {
       const { data, error } = await svc
         .from("channel_sales_daily")
         .select("channel, sale_date, orders, qty, revenue, canceled, fetched_at")
-        .gte("sale_date", monthStart)
         .order("sale_date", { ascending: false })
         .limit(500);
       if (error) return [] as HomeSaleRow[];

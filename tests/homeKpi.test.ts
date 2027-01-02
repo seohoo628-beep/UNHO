@@ -198,6 +198,60 @@ test("홈 KPI: 채널은 연동됐지만 마지막 실행이 실패하면 '동�
   assert.equal(ss.lastSyncAt, "2026-12-26T21:50:00Z");
 });
 
+test("홈 KPI: 새 달 1일, 이번 달 행이 아직 없어도 지난달까지 실적이 있으면 '—·첫 동기화 대기'가 아니라 0원으로 보여 준다", () => {
+  // 2027-01-02 대표 제보 화면: 1월 행이 없어 오늘 매출·이번 달 누적이 전부 '—'로 떴다.
+  const rows: HomeSaleRow[] = [
+    row("smartstore", "2026-12-31", 37800, 1, "2026-12-31T10:00:00Z"),
+    row("smartstore", "2026-12-30", 93050, 1, "2026-12-31T10:00:00Z"),
+    row("cafe24", "2026-12-27", 32850, 1, "2026-12-28T01:35:06Z"),
+    row("groupbuy", "2026-12-30", 143900, 2, "2026-12-30T01:00:00Z"),
+  ];
+  const logs: HomeSyncLog[] = [
+    { channel: "smartstore", ran_at: "2026-12-31T10:00:00Z", ok: true, message: "운호 ERP 동기화 · 45일치 · 주문 29건" },
+    { channel: "cafe24", ran_at: "2026-12-28T01:35:06Z", ok: true, message: "3일치 · 주문 1건" },
+    { channel: "groupbuy", ran_at: "2026-12-30T01:00:00Z", ok: true, message: "공구 발주서 반영 · 3일치 · 주문 21건 · 1,124,300원" },
+  ];
+  const cfg = { smartstore: false, cafe24: true, coupang: false };
+  const s = buildHomeChannelSummary({ rows, logs, today: "2027-01-01", configured: cfg });
+  assert.equal(s.hasData, true);
+  assert.equal(s.todayRevenue, 0);
+  assert.equal(s.monthRevenue, 0);
+  assert.equal(s.todayOrders, 0);
+  assert.equal(s.monthOrders, 0);
+  const byKey = Object.fromEntries(s.channels.map((c) => [c.key, c]));
+  assert.equal(byKey.smartstore.monthRevenue, 0);
+  assert.equal(byKey.smartstore.todayRevenue, 0);
+  assert.equal(byKey.smartstore.stateLabel, "ERP 연동");
+  assert.equal(byKey.cafe24.monthRevenue, 0);
+  assert.equal(byKey.groupbuy.monthRevenue, 0);
+  assert.equal(byKey.groupbuy.stateLabel, "발주서 반영");
+  // 한 번도 실적이 없고 연동도 안 된 채널만 그대로 null("—")로 둔다.
+  assert.equal(byKey.coupang.monthRevenue, null);
+  assert.equal(byKey.coupang.stateLabel, "미연동");
+
+  // 1월 1일에 카페24 주문이 들어오면 바로 오늘·이번 달 합계가 된다(2027-01-02 실데이터: 36,000원 1건).
+  const s2 = buildHomeChannelSummary({ rows: [...rows, row("cafe24", "2027-01-01", 36000, 1)], logs, today: "2027-01-01", configured: cfg });
+  assert.equal(s2.todayRevenue, 36000);
+  assert.equal(s2.monthRevenue, 36000);
+  assert.equal(s2.todayOrders, 1);
+
+  // 실적 행이 전혀 없으면(연동 전) 예전처럼 null 이다.
+  const none = buildHomeChannelSummary({ rows: [], logs: [], today: "2027-01-01", configured: { smartstore: false, cafe24: false, coupang: false } });
+  assert.equal(none.hasData, false);
+  assert.equal(none.todayRevenue, null);
+});
+
+test("홈 KPI: 홈 페이지는 channel_sales_daily 를 월 경계로 자르지 않고 최근 행을 읽는다", () => {
+  const page = src("../src/app/(app)/hub/page.tsx");
+  assert.ok(page.includes('from("channel_sales_daily")'));
+  assert.ok(!page.includes('.gte("sale_date", monthStart)'));
+  assert.ok(page.includes(".limit(500)"));
+  // 홈 하단 문구는 실제 동기화 경로(카페24=매일 06:50 · 스마트토어/쿠팡=ERP)와 맞는다.
+  const view = src("../src/app/(app)/hub/HomeView.tsx");
+  assert.ok(view.includes("카페24 = 매일 06:50 자동 동기화"));
+  assert.ok(!view.includes("ERP 연동 = 운호 ERP 실주문 집계 · 매일 06:50 자동 동기화"));
+});
+
 test("지연 정리: 30일 초과는 보관함 건수로만, Top 3는 오늘·이번 주 마감을 먼저 보여 준다", () => {
   const it = (id: string, due: string, text = id) => ({ id, text, due, kind: "업무투두", href: "/todos" });
   const items = [

@@ -49,7 +49,7 @@ export default function ChannelSalesView({ today, days, rows, status, isOwner, c
         <div className="cs-top-txt">
           <div className="cs-eyebrow">매출 연동 · 운호컴퍼니</div>
           <h1>채널 매출 연동</h1>
-          <p>스마트스토어 · 카페24 · 쿠팡 주문을 매일 06:50에 가져와 채널별 일 매출로 합칩니다. 공구는 공구 발주서 집계를 반영합니다. 금액은 결제 금액(VAT 포함, 취소·반품 제외)이고 주문자 정보는 저장하지 않습니다.</p>
+          <p>카페24 주문은 매일 06:50에 자동으로, 스마트스토어·쿠팡 주문은 운호 ERP 실주문 동기화로 가져와 채널별 일 매출로 합칩니다. 공구는 공구 발주서 집계를 반영합니다. 금액은 결제 금액(VAT 포함, 취소·반품 제외)이고 주문자 정보는 저장하지 않습니다.</p>
         </div>
         <div className="cs-actions">
           <SyncAllButton />
@@ -147,7 +147,7 @@ export default function ChannelSalesView({ today, days, rows, status, isOwner, c
         </section>
       )}
 
-      <p className="cs-foot">매일 06:50 자동 동기화 · 주문자 정보는 저장하지 않습니다</p>
+      <p className="cs-foot">카페24는 매일 06:50 자동 동기화 · 스마트스토어·쿠팡은 운호 ERP 동기화 · 주문자 정보는 저장하지 않습니다</p>
     </div>
   );
 }
